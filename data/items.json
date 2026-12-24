@@ -1,0 +1,11 @@
+﻿{
+  "schemaVersion": 1,
+  "items": [
+    {"id":"bucket","name":"木桶","category":"tool","capacityL":20,"costMon":0,"weightKg":2,"unlock":"start"},
+    {"id":"liner","name":"防水衬层","category":"build","costMon":12,"coverageM2":1,"leakMultiplier":0.08,"unlock":"first_guest"},
+    {"id":"pipe","name":"温泉管","category":"network","costMon":8,"maxFlowLPerMinute":12,"leakFractionPerTilePerMinute":0.001,"unlock":"hire_cleaner"},
+    {"id":"pump","name":"引泉泵","category":"network","costMon":60,"flowLPerMinute":12,"powerlessFlowLPerMinute":0,"unlock":"hire_cleaner"},
+    {"id":"valve","name":"分水阀","category":"network","costMon":4,"flowLPerMinute":12,"unlock":"hire_cleaner"},
+    {"id":"brush","name":"清池刷","category":"tool","costMon":2,"cleanLoadPerMinute":3,"unlock":"first_guest"}
+  ]
+}
