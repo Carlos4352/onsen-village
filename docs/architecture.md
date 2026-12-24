@@ -1,74 +1,129 @@
-# BOR 温泉乡：技术架构与策划
+# BOR 温泉乡：架构与并行开发契约
 
-## 1. 产品纵向切片
-中文桌面浏览器原型，目标输入为键鼠，第一人称苦工开局。玩家先找到泉眼，再逐铲开挖；水按地形流动、越界流失。玩家在前台旁挖池并逐桶搬水，接待灵客，处理变脏的水和排泄污染；有盈利后雇工、铺管供水。俯视 tile 工具负责整地和放置，自由形池由轮廓定义并程序化生成池壁/池岸，允许池中岛台与树木。玩法必须让地形、水、卫生、服务和经营共享同一套可存档状态。
+## 1. 统一策划基线
 
-首个可玩切片验收：新档从泉眼找到开始；逐铲改地形，水可溢出场地边界并计入损失；桶从泉装水到池有可见运输时间；灵客到达后使用池并改变水质；清洁可恢复水质；收入可支付雇工；水管连接后在明确流量/容量限制下持续供水。任何视觉动画不得改变这些数值规则。
+采用体验文档的核心承诺：第一人称探泉、逐铲挖掘、逐桶搬水、迎客、清洁；俯视模式整地、画自由形池并放岛台/树；收入逐步换来清洁员工与管线。首日流程是引导目标而非硬性时间锁。玩家开门才启动经营客流；未开门可探索施工且不扣员工工资。第一位客人脚本目标在游戏分钟 18 到店，完成服务结算目标为分钟 26；真实世界节奏由 balance 的 `realSecondsPerGameMinute` 控制。
 
-## 2. 核心技术决策
+### 跨文档/数值统一
 
-### 渲染
-采用锁定版本的 Three.js `three/webgpu` `WebGPURenderer` 作为统一 renderer：默认尝试 WebGPU，设备不支持时自动回退到 WebGL 2 backend；测试时用 `forceWebGL: true` 验证后备。统一使用其支持的材质和 TSL 能力子集，避免依赖只在某后端工作的自定义 shader、旧式后处理链或 WebGPU-only 特性。初始化异步完成后再启动 `setAnimationLoop`；启动 UI 显示实际 backend 与初始化错误。若目标 Three.js 版本官方文档显示兼容性/稳定性不满足切片，允许改用两个显式 renderer adapter，但必须先更新本决策和双后端验收。
+- 唯一单位：游戏分钟、L、m、m²、mon、L/min、摄氏度、水质指数 0–100。固定步进 `tickMinutes=1`，1 游戏分钟对应 1 真实秒（可暂停/减速，但模拟只在 tick 边界推进）。
+- 网格：`tileSizeM=1`，格索引整数 `(i,j)`；右手世界 X 东、Y 上、Z 北，地面 XZ，场地原点西南角。池面积 1 m²、目标水深 0.5 m，体积 500 L；最低营业深度 0.3 m，即至少 300 L。旧流程提到 250/260 L 的首客脚本与此门槛冲突，统一为首客最低 300 L；13 桶可搬 260 L，不满足开门，故剧本改为至少 15 桶=300 L，或者有泉水直接导入。策划 UI 需展示达标容量。
+- balance 的 `firstOrderMinute=18` 表示首客到店/点单；服务 8 分钟，首笔结账为 minute 26。文档里“18 分钟开门”调整成 minute 18 点单目标，开门需玩家可提前准备，具体首日开门引导仍建议 minute 15 左右。
+- 污染参数只由 `water.contaminationPerGuestMinute` 驱动，去掉 guests 中同义重复源。客人泡浴持续 8 分钟，基础污染负荷 0.15/客分钟；水质 index 由污物负荷和水量推导，`minimumQuality=45`、`dirtyThreshold=55`。视觉反馈不写回数值。
+- 现金：opening 240 mon；清洁工解锁收入阈值 72 mon，雇佣费 90 mon；泵 60 + 3 管格×8 = 84 mon。 scenario 的“累计营业收入 72”不是现金余额；购买 84 和雇员 90 是不同阶段选项，不能同一笔 72 收入同时支付。第一阶段先允许买泵管，清洁工延后至可负担；招聘条件为已解锁且当前现金足够。
+- 开门、首客时点和员工门槛必须使用同一游戏时钟。scenario 旧回放中 minute 0 挖掘、minute 3 发现泉、minute 18 开门互相冲突；改为 minute 0 可探索/施工，开门后 18 分钟触发首客的脚本表述，确定性 fixture 可直接以 tick 18 注入首客事件，不假装这是开门时点。
+- 员工 `workMinutesPerDay=600` 只在营业/排班工作分钟累计；关闭营业不计工资/工作分钟。工资 0.12 mon/工作分钟，清洁工清洁速率 2.5 load/min；通用手刷 3 load/min。数值若需调整只能改权威 JSON 并更新回放断言。
 
-理由：官方 Three.js 手册明确说明此类 renderer 的 WebGPU 默认与 WebGL 2 后备、`forceWebGL` 测试选项、异步初始化及 TSL 跨后端编译能力。后备是同一 renderer 的 WebGL 2 backend，不等同于旧 `WebGLRenderer`。选用能力交集以降低双实现成本；后处理先以轻量色调映射、雾、软阴影和局部水面反射为主，昂贵效果按质量档关闭。
+## 2. 渲染与美术管线
 
-### 地形和池岸
-模拟空间用整数格高程场 `height[cell]`；物理单位固定为米，网格边长建议 0.5 m（配置可调）。每格保存固体地面高程、地表水深及地表/地下标记。挖掘命令一次只移除有限体积，显式成本和产出；输入命令经领域层校验并产出事件。
+用锁定版本的 Three.js `three/webgpu` `WebGPURenderer`，默认 WebGPU，不支持时用内置 WebGL 2 backend；双路径测试用 `forceWebGL: true`。它不是旧 `WebGLRenderer`。保持材质在两 backend 支持子集，优先 TSL/标准材质；先不依赖仅 WebGPU 特性。renderer 异步 init 后启动 `setAnimationLoop`，状态栏显示 backend。源：[Three.js WebGPURenderer 手册](https://threejs.org/manual/pages/webgpurenderer)。
 
-自由形池用有向简单多边形定义边界，参考栅格/多边形相交计算池底高程与可装水容量。生成池岸时对闭合轮廓做等距偏移和约束三角剖分，外环为岸缘、内环为池壁/池底过渡；遇自交、窄于最小岸宽、岛台重叠或越界必须拒绝并给出原因。保持原始轮廓为权威数据，网格可重建；不要把渲染顶点当存档。岛台是池内保留高程的地形多边形，可挂树木锚点。接受标准：随机生成的简单多边形边界闭合；无非流形/翻面三角形；池容差与栅格积分误差不超过一个边界格体积；撤销重建后 hash 稳定。
+地形为 tile 高程快照；静态可见块 chunk mesh、重复灯/石/树 InstancedMesh。水和灵客状态由领域数据派生视图，动画只表现状态。自由池用简单闭合多边形作为权威边界；领域几何校验面积、越界、自交、最小宽度、岛台相交，renderer 将边界样条/约束三角化为外岸湿润带、内池壁和水面。生成失败明确返回错误，不存渲染顶点。美术按 `art-direction.md` 的细腻非低模材质和可读轮廓验收。
 
-### 水流与卫生
-MVP 不做昂贵真实流体/粒子法。用确定性固定步长的浅水体积转移：每 tick 遍历邻接格，按自由液面差与坡度形成候选出流；每边限流、每格总出流不得超过可用水量，按稳定边序分配，守恒到舍入容差。另有泉源、雨/管线输入、桶搬运、蒸发、溢出边界作为具名源汇，水量账本记录输入、储量变化、流失及误差。池面渲染从水深/表面高度采样，波纹只做着色/法线动画，不参与流量。
+水流 MVP 是确定性离散体积转移，不做流体粒子。固定 tick 中按稳定格/边排序计算自由液面差出流，单边有限流，每格总出流不超过可用量；源汇显式列账：泉/管输入、桶搬运、蒸发、管漏、边界溢流。封闭无源水量守恒至 1e-6 L 或累计舍入阈值。水面波纹不影响模拟。
 
-水质以池/连通水体为单位维护水量、污物负荷、温度与污染来源；灵客使用和排泄按配置产污，清洁移除污物并消耗时间/资源。阈值分级只由模拟状态计算，客户端不得根据画面效果推断卫生。
+## 3. TypeScript 模块接口
 
-验收：无源封闭盆地静置不凭空增水；所有注水/流失账目闭合至浮点容差；连通水位趋向稳定；越界流失可复现；换帧率不改变固定 tick 结果；相同存档、命令序列和 seed 产生相同状态 hash。
+统一公共基础类型：
 
-## 3. 分层和目录契约
-
-```text
-src/
-  app/                 # 启动、状态机、场景切换、依赖装配
-  domain/              # 纯规则：地形、水、卫生、灵客、经济、时间
-  application/         # 用例与命令：挖掘、搬桶、接待、清洁、雇工、铺管
-  ports/               # 领域仓储、时钟、随机源、导航等接口/DTO
-  adapters/
-    persistence/       # 存档版本迁移
-    input/             # 键鼠、建造工具交互
-    renderer/          # Three.js 后端、相机、地形/水/灵客视图
-    audio/             # 音频事件适配器
-  ui/                  # HUD、建造面板、经营面板；仅发命令/读 view model
-  content/             # 参数表、灵客/设施定义、文本
-  tests/               # 浏览器集成夹具（纯域单测邻近各模块）
-public/assets/         # 许可明确的原创美术音频；大文件按需加载
+```ts
+type Tile = Readonly<{ i: number; j: number }>;
+type Vec2 = Readonly<{ x: number; z: number }>; // 世界水平米
+type PoolId = string;
+type Tick = number; // 从新档开始的整数游戏分钟 tick
+type Result<T, E extends string> = { ok: true; value: T } | { ok: false; error: E };
+type Event = Readonly<{ type: string; tick: Tick; entityId?: string; data: Readonly<Record<string, unknown>> }>;
 ```
 
-依赖方向：`ui/adapters -> application -> domain`；`domain` 不导入 Three、DOM、存储或 UI；ports 在 application/domain 边界定义，adapters 实现。只允许 app 组合根装配实现。配置表与业务算法分离；基础组件（输入、时间、事件、存档、渲染资源管理）不拥有玩法业务规则。美术 scene 实例由 renderer 拥有并释放，实体 ID 与领域状态不依赖 Object3D。
+### 模拟层（`src/domain`, `src/application`）
 
-各域模块公开窄接口：`TerrainService`（`dig(cell, volume)`、采样、快照）、`WaterSimulation`（`step(tick, commands)`、水账本快照）、`BathQualityService`（污染/清洁命令与分级）、`GuestService`（到访/使用/离开事件）、`EconomyService`（交易/雇佣）、`PipeNetwork`（连接图与输送容量）。公共 DTO 版本化；跨域通过应用用例协调，避免模块彼此写内部状态。每个接口至少含边界失败类型和确定性测试。
+```ts
+interface TerrainPort {
+  snapshot(): TerrainSnapshot;
+  dig(tile: Tile, depthM: number): Result<{ soilM3: number; events: Event[] }, "OUT_OF_BOUNDS" | "BEDROCK" | "INVALID_DEPTH">;
+  restore(tile: Tile, volumeM3: number): Result<{ restoredM3: number; events: Event[] }, "OUT_OF_BOUNDS" | "NO_SOIL">;
+}
+interface WaterPort {
+  snapshot(): WaterSnapshot;
+  step(tick: Tick, commands: readonly WaterCommand[]): WaterStepReport;
+  fillBucket(sourceId: string, bucketId: string, maxL: number): Result<{ filledL: number }, "NO_SOURCE" | "EMPTY_SOURCE" | "INVALID_AMOUNT">;
+  pour(bucketId: string, poolId: PoolId, amountL: number): Result<{ acceptedL: number; spilledL: number }, "NO_BUCKET" | "NO_POOL">;
+}
+interface PoolPort {
+  createPolygon(vertices: readonly Vec2[], islands: readonly (readonly Vec2[])[]): Result<{ id: PoolId; areaM2: number; capacityL: number; events: Event[] }, "SELF_INTERSECTION" | "OUT_OF_BOUNDS" | "TOO_NARROW" | "ISLAND_OVERLAP" | "INVALID_POLYGON">;
+}
+interface BathPort {
+  snapshot(poolId: PoolId): BathSnapshot;
+  clean(poolId: PoolId, load: number): Result<{ removedLoad: number; quality: number }, "NO_POOL" | "INVALID_AMOUNT">;
+  addGuestUse(poolId: PoolId, guestId: string, minutes: number): Event[];
+}
+interface EconomyPort {
+  snapshot(): EconomySnapshot;
+  transact(id: string, deltaMon: number, reason: string): Result<EconomySnapshot, "INSUFFICIENT_CASH" | "INVALID_AMOUNT">;
+  hire(roleId: string): Result<{ staffId: string; events: Event[] }, "LOCKED" | "INSUFFICIENT_CASH" | "UNKNOWN_ROLE">;
+}
+interface PipePort {
+  connect(sourceId: string, poolId: PoolId, tiles: readonly Tile[]): Result<{ connected: boolean; flowLPerMinute: number }, "NO_SOURCE" | "NO_POOL" | "DISCONNECTED" | "INSUFFICIENT_CASH">;
+}
+```
 
-### 可并行工作包
-1. 领域模拟：地形/水/卫生与 fixtures；2. 建造工具：tile 操作/自由形池 UI 与几何输入；3. 渲染美术：场景、材质、雾、程序化池岸视图；4. 经营流程：灵客/经济/HUD；5. 工程底座：启动、存档、自动化测试、Pages。并行前先固定 DTO、事件和坐标约定；每组只改自己的目录，通过 PR/分支集成。不得让 renderer 和 UI 直接改变 domain 状态。
+`TerrainSnapshot`, `WaterSnapshot`, `BathSnapshot`, `EconomySnapshot` 是只读、无渲染引用、可 JSON 序列化的 DTO，带 `schemaVersion: 1`。坐标和单位按本文件约定；应用层 `GameCommands` 负责授权、扣款顺序和跨域协调，领域端口只接收已校验的原子操作。所有随机行为须注入 seed/random port，tick 和命令顺序相同则快照 hash 相同。领域模块不得读 wall clock。
 
-## 4. 预算和性能验收
-首阶段参考桌面 1080p、独显/现代集显基线：目标常态 60 fps，最低支持档 30 fps；每帧 CPU 主线程 < 12 ms（P95），GPU < 16 ms（P95），首屏可交互 < 8 s，初始 JS gzip < 2 MB（Three.js 计入），首场景显存目标 < 512 MB。基准场景：8k 地形格、100 个灵客、2k 可见装饰实例、一个池、默认阴影；两种后端、质量档分别采样 60 秒并记录硬件/浏览器/分辨率。低档降低 DPR 至最多 1.0、关闭软阴影/反射并减少装饰，不能更改模拟精度或 tick。
+### 3D 美术组（`src/adapters/renderer`）
 
-采用 chunk 化网格、合并静态几何、实例化重复装饰、视锥裁剪、LOD、按需加载和显式 dispose；限制实时阴影灯数量。池水动画仅更新少量 uniform。超预算时先优化 draw call/过度绘制和 DPR，再降低特效；不得悄悄减少可玩规则精度。
+```ts
+interface RendererAdapter {
+  init(canvas: HTMLCanvasElement, opts: { forceWebGL: boolean; quality: "low" | "high" }): Promise<{ backend: "webgpu" | "webgl2" }>;
+  render(frame: RenderFrame): void;
+  resize(width: number, height: number, dpr: number): void;
+  dispose(): void;
+}
+type RenderFrame = Readonly<{ terrain: TerrainSnapshot; water: WaterSnapshot; baths: readonly BathSnapshot[]; guests: readonly GuestView[]; selection?: SelectionView; tick: Tick }>;
+```
 
-## 5. 自动化测试
-- 领域单测：挖掘体积、边界拒绝、池几何退化、流量守恒、污染阈值、经济不足、管线容量；固定 seed 与固定 tick。
-- 属性测试：随机合法多边形三角化；水量账本、状态不变量与 save/load 往返；确定性重放 hash。
-- Playwright Chromium：从新档走完挖泉/搬桶/灵客/污染/清洁/雇人/铺管 happy path，断言 HUD 数值及错误提示。
-- Renderer smoke：Chromium WebGPU 启用路径和 `forceWebGL: true` 路径各启动、渲染截图并检查无 console 错误；环境不支持真实 WebGPU 时将该项记为未运行，不把 WebGL 测试冒充 WebGPU 通过。可用浏览器/device CI 矩阵按能力标注。
-- CI 对 PR 运行 lint/typecheck/unit/property/e2e/smoke；性能基准为独立可复测 job，提供 P95、bundle 大小和 baseline 差异，起初告警不阻止合并，稳定后设回归阈值（>15% 阻断）。
+renderer 只消费快照/视图并发出渲染事件（如加载错误），不调用 `dig/pour/clean/hire`。相机/地形/池岸/水面/角色各自 renderer 子模块，资源创建和 dispose 归 renderer。3D 组可在 renderer 目录内拆分，不改 DTO。
 
-## 6. GitHub Pages 路径策略
-Vite project site 的 `base` 使用 `'/<repository-name>/'`，用户/组织站或自定义域才用 `'/'`。资产路径交给 Vite `import.meta.env.BASE_URL`/模块导入，禁止硬编码从根开始的 `/assets/...`。路由选 hash 模式，避免 Pages 静态服务器对深层路径刷新 404；存档用 IndexedDB/LocalStorage 与部署路径无关。构建后以仓库子路径启动静态预览并检查 JS/CSS、字体、贴图加载；页面名称变化时同步 `base` 和 Pages Actions 配置。此阶段只规划，后续发布任务再加 workflow/启用 Pages。
+### 交互 HUD 组（`src/ui`, `src/adapters/input`）
 
-## 7. 验收清单
-- 设计：闭环玩法可由 UI 看懂，三个核心对象（地形格、水体、池轮廓）有稳定 ID 和存档表示。
-- 架构：依赖方向无反向引用；每域规则有单测；模块可在无 renderer 环境下运行。
-- 后端：WebGPU 与强制 WebGL 2 均能启动同一场景，明确显示所用 backend；故障提示可读。
-- 水：守恒账本、溢流、污染、清洁及管线限流均由自动化覆盖。
-- 页面：`/<repo>/` 子路径所有资源 200，刷新不丢入口；不发布到根域假设。
-- 内容：原创细腻温暖日式奇幻汤屋视觉，水、木、石、蒸汽有材质层次；避免低模简化、现成版权角色/纹样和素材混用。
+```ts
+interface GameCommandBus { dispatch(command: GameCommand): Promise<Result<CommandReceipt, CommandError>>; }
+interface ViewModelPort { subscribe(listener: (vm: HudViewModel) => void): () => void; getSnapshot(): HudViewModel; }
+interface InputAdapter { attach(canvas: HTMLCanvasElement, bus: GameCommandBus): () => void; setMode(mode: "firstPerson" | "build" | "ledger"): void; }
+```
+
+HUD 只读 view model、派发命令；建造预览是临时 UI 状态，确认后才发 `CreatePool`/`SetTileHeight`/`PlaceDecoration`，取消和撤销只影响未结算编辑或提交明确反向命令。所有失败原因映射到可见中文提示。
+
+### 入口集成组（`src/app`, `src/ports`, `src/adapters/persistence`, `src/content`）
+
+组合根 `createGameApp(deps: AppDependencies): Promise<GameApp>` 注入各 port、固定 tick 时钟、命令总线、存档和事件总线；`GameApp.start/stop/save/load` 管生命周期。集成组维护 JSON schema 校验与数据加载，生成领域快照和 HUD view model，定义 `GameCommand` discriminated union、事件契约及跨域事务顺序。不可偷偷修改策划数值或在 app 中复制领域规则。
+
+## 4. 目录与并行边界
+
+```text
+src/app/                         # 入口集成/组合根
+src/domain/{terrain,water,bath,guest,economy,pipes}/
+src/application/                 # 用例、命令总线、DTO 转换
+src/ports/                       # 稳定公开接口与 DTO
+src/adapters/renderer/           # 3D 美术
+src/adapters/input/              # 输入适配
+src/adapters/persistence/        # 存档
+src/ui/                          # HUD 与建造面板
+src/content/                     # JSON schema / 加载
+data/{balance,scenario,items,staff}.json
+docs/{experience,flows,architecture,art-direction}.md
+```
+
+并行包：A 模拟层（domain/application）；B 3D 美术（renderer/assets）；C 交互 HUD（ui/input）；D 入口集成（app/ports/persistence/content/测试构建）。各包先按上述接口开发，若接口需变更，先提交契约修改并通知依赖组；除集成负责人外不写他组目录，不共改数值 JSON。C 盘只读迁移备份不再作为开发位置。
+
+## 5. 性能、自动化和部署
+
+桌面 1080p 基线：常态 60 fps、低档 ≥30 fps；CPU 主线程 P95 <12 ms，GPU P95 <16 ms；首屏可交互 <8 s；JS 初始 gzip <2 MB（含 Three.js）；首场景显存目标 <512 MB。测试场景 8k tiles、100 灵客、2k 装饰实例、一池；两后端各跑 60 秒，记录设备/浏览器/分辨率。低档 DPR ≤1、关闭反射和软阴影、降低远景装饰，模拟 tick 不变。用 chunk mesh、实例化、LOD、视锥裁剪和显式 dispose 控预算。
+
+测试：领域单元测挖掘边界、池多边形、守恒/溢流、污染清洁、现金门槛与管线流量；属性测多边形三角化、状态存档往返、seed 重放 hash。Playwright 首日流程断言首客 18、结账 26、最低水量 300 L、UI 反馈。renderer smoke 测默认 backend 与 forceWebGL；无 WebGPU 设备标注未运行，不冒充通过。CI 性能回归稳定后 >15% 阻断。
+
+GitHub Pages/Vite project site `base='/<repo>/'`；用户站或自定义域才是 `/`。资源通过 Vite BASE_URL/import 导入，不硬编码根 `/assets`；hash 路由避免刷新 404。当前只规划，不创建发布 workflow、不发布。
+
+## 6. 官方技术来源
+
+- [Three.js WebGPURenderer](https://threejs.org/manual/pages/webgpurenderer)：WebGPU 默认、WebGL 2 后备、forceWebGL、异步 init/TSL。
+- [Vite 静态部署](https://vite.dev/guide/static-deploy)：GitHub Pages project site 设置 `/<REPO>/` base。
