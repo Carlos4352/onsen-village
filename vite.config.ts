@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  base: process.env.GITHUB_ACTIONS ? '/onsen-village/' : '/',
+  base: './',
   server: { host: '127.0.0.1' },
   test: { environment: 'node', include: ['src/**/*.test.ts', 'tests/**/*.test.ts'] },
 });

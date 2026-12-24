@@ -1,7 +1,5 @@
 name: Build GitHub Pages
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +18,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run build
+      - name: Require integrated gameplay before deployment
+        run: |
+          test -f src/app/runtime.ts
+          test -d src/adapters/renderer
+          test -d src/ui
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

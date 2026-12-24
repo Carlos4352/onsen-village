@@ -23,12 +23,11 @@ export interface AppDependencies {
 }
 
 export function createGameApp(deps: AppDependencies): GameApp {
-  let running = false;
   return {
     commands: deps.commands,
     viewModel: deps.viewModel,
-    start() { running = true; },
-    stop() { running = false; deps.renderer?.dispose(); },
+    start() { deps.viewModel.getSnapshot(); },
+    stop() { deps.renderer?.dispose(); },
     async save() { return JSON.stringify({ schemaVersion: 1, viewModel: deps.viewModel.getSnapshot() }); },
     async load(serialized: string) {
       const parsed: unknown = JSON.parse(serialized);
