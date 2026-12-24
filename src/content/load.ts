@@ -6,6 +6,9 @@ import staff from '../../data/staff.json';
 export const content = { balance, items, scenario, staff } as const;
 
 export function validateContent(): void {
+  if (!Number.isFinite(balance.player.interactionRangeM) || balance.player.interactionRangeM <= 0) {
+    throw new Error('现场操作距离必须大于零');
+  }
   if (balance.schemaVersion !== 1 || items.schemaVersion !== 1 || scenario.schemaVersion !== 1 || staff.schemaVersion !== 1) {
     throw new Error('策划数据版本不匹配');
   }

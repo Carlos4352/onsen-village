@@ -6,7 +6,8 @@ import { content } from '../content/load';
 import { createGameApp, bucketId, sourceId, spring, type SaveGame } from './app';
 import { frameFor, poolAt } from './frame';
 import { nextAction } from './guide';
-import type { GameCommandBus, HudViewModel, Tile, Vec2 } from '../ports/types';
+import { interactionRangeM, laborReach, nearestBank } from './reach';
+import type { GameCommandBus, HudViewModel, Vec2 } from '../ports/types';
 
 export async function start(root: HTMLElement) {
   const store = new LocalSaveStore();
@@ -19,7 +20,7 @@ export async function start(root: HTMLElement) {
   const hud = document.createElement('div');
   const controls = document.createElement('section');
   controls.className = 'work';
-  controls.innerHTML = '<div class="work-note"></div><button class="do"></button><button class="save">存档</button><button class="speed">1×</button><div class="work-detail" role="status"></div>';
+  controls.innerHTML = '<div class="work-note"></div><div class="work-row"><span class="reach"></span><button class="do"></button><button class="assist" aria-pressed="false" title="主动开启后，按 F 会先走到目标附近。鼠标操作仍须自己靠近。">助行关</button><button class="save">存档</button><button class="speed">1×</button></div><div class="work-detail" role="status"></div>';
   const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const opts = new URLSearchParams(location.search);
   const renderer = createRendererAdapter();
@@ -38,7 +39,7 @@ export async function start(root: HTMLElement) {
   window.addEventListener('resize', resize, { signal });
   let mode: HudViewModel['mode'] | undefined;
   let buildTool = 'pool';
-  let speed = 1, dirty = false, busy = false;
+  let speed = 1, dirty = false, busy = false, assisted = false;
   let target: WorldPoint | undefined;
   let messageUntil = 0;
   const message = (text: string) => {
@@ -61,6 +62,11 @@ export async function start(root: HTMLElement) {
         if (vertices.length > 1 && vertices[0].x === vertices.at(-1)!.x && vertices[0].z === vertices.at(-1)!.z) vertices.pop();
         command = { type: 'CreatePool', vertices };
       }
+      const reach = mode !== 'build' ? laborReach(app, command) : undefined;
+      if (reach && !reach.allowed) {
+        message('距离 ' + reach.distance.toFixed(2) + ' 米 · ' + reach.direction + ' · 靠近至 ' + interactionRangeM + ' 米内');
+        return {ok:false, error:'OUT_OF_REACH'} as const;
+      }
       const result = await app.dispatch(command);
       if (result.ok) {
         dirty = true;
@@ -75,7 +81,7 @@ export async function start(root: HTMLElement) {
           if (e.type === 'PoolCreated') message('池岸已砌好，切回现场即可搬水');
         }
         if (command.type !== 'SetMode') save();
-      } else message(({ NOT_READY:'水量或水质未达标', NOT_FOUND:'请对准目标', INVALID_COMMAND:'请检查位置、池形或工具', LOCKED:'累计收入还未达到要求', INSUFFICIENT_CASH:'零钱不足' })[result.error]);
+      } else message(({ NOT_READY:'水量或水质未达标', NOT_FOUND:'请对准目标', INVALID_COMMAND:'请检查位置、池形或工具', LOCKED:'累计收入还未达到要求', INSUFFICIENT_CASH:'零钱不足', OUT_OF_REACH:'请走近目标' })[result.error]);
       return result;
     },
   };
@@ -109,7 +115,7 @@ export async function start(root: HTMLElement) {
         target: poolId ? 'pool' : isSpring ? 'spring' : 'terrain' };
       return target;
     },
-    getContext: () => ({ bucketId, springId: sourceId, poolId: target?.poolId ?? app.selected }),
+    getContext: () => ({ bucketId, springId: sourceId, poolId: target ? target.poolId : app.selected }),
   });
   const unmount = mountHud(hud, app, bus);
   const detach = input.attach(canvas, bus);
@@ -146,6 +152,15 @@ export async function start(root: HTMLElement) {
     renderer.setPosition(pose.x, 1.68 + Math.max(-.5, ground), pose.z);
     renderer.setLook(pose.yaw, pose.pitch);
   }
+  const compass = find('.reach');
+  function updateReach(action = nextAction(app)) {
+    const reach = mode === 'firstPerson' && !app.paused ? laborReach(app, action.command) : undefined;
+    compass.hidden = !reach;
+    if (!reach) return;
+    compass.dataset.allowed = String(reach.allowed);
+    compass.textContent = (reach.allowed ? '✓ ' : reach.direction + ' ') + reach.distance.toFixed(2) + ' m';
+    compass.title = '靠近至 ' + interactionRangeM + ' 米内即可操作';
+  }
   function sync(vm: HudViewModel) {
     if (mode !== vm.mode) {
       mode = vm.mode;
@@ -164,13 +179,17 @@ export async function start(root: HTMLElement) {
       } else if (mode !== 'ledger') panel.hidden = true;
     }
     const action = nextAction(app);
+    updateReach(action);
     const buildHint = buildTool === 'pool' ? '单击落点，双击收边 · 右键取消' : '单击地块操作 · 选择画池可继续描边';
     find('.work-note').textContent = app.paused ? '经营已暂停' : mode === 'build' ? buildHint : action.hint;
     find('.do').textContent = app.paused ? '继续经营' : mode === 'build' ? '返回现场' : action.label;
     if (performance.now() > messageUntil) {
       const pumped = app.selected && sim.automationReady(app.selected);
       const delivery = pumped ? '引泉运行中 · 已供 ' + sim.getWaterLedger().pipeInputL.toFixed(1) + ' L' : '木桶 ' + app.bucketL + ' L';
-      find('.work-detail').textContent = delivery + '　·　累计溢流 ' + sim.waterSnapshot().cumulativeSpillL.toFixed(1) + ' L';
+      const outOfReach = mode === 'firstPerson' && !compass.hidden && compass.dataset.allowed === 'false';
+      find('.work-detail').textContent = outOfReach && !assisted
+        ? 'WASD 走近至 ' + interactionRangeM + ' 米内 · F 操作 · 木桶 ' + app.bucketL + ' L'
+        : delivery + '　·　累计溢流 ' + sim.waterSnapshot().cumulativeSpillL.toFixed(1) + ' L';
     }
     find('.spring .pill').textContent = vm.springFlowLPerMinute ? '已出水' : '未发现';
     find('.spring p').textContent = vm.springFlowLPerMinute ? '热泉 ' + content.balance.spring.temperatureC + ' ℃' : '寻找庭院石圈上方的蒸汽';
@@ -206,6 +225,7 @@ export async function start(root: HTMLElement) {
     pose.yaw -= d.dx * .002;
     pose.pitch = Math.max(-1.1, Math.min(1.1, pose.pitch - d.dy * .002));
     placeCamera();
+    updateReach();
   });
   event<{ vertices: Vec2[] }>('preview', d => renderer.setBuildPreview(d.vertices));
   event('undo', () => {
@@ -219,7 +239,7 @@ export async function start(root: HTMLElement) {
   event('interact', () => void perform());
   event<{ tool:string }>('actionstart', d => { if (d.tool === 'interact') void perform(); });
   window.dispatchEvent(new CustomEvent('onsen:tool', { detail:{ tool: app.tool } }));
-  let walking: { to: Tile; done: () => void } | undefined;
+  let walking: { to: Vec2; look: Vec2; done: () => void } | undefined;
   async function perform() {
     if (app.paused) { togglePause(); return; }
     if (busy) return;
@@ -229,11 +249,30 @@ export async function start(root: HTMLElement) {
     busy = true;
     find('.do').setAttribute('disabled','');
     try {
-      if (destination) await new Promise<void>(done => { walking = { to: destination, done }; });
+      if (assisted && destination) {
+        let to = {x: destination.i + .5, z: destination.j + 1.9};
+        let look = {x: destination.i + .5, z: destination.j + .5};
+        if ('poolId' in command && app.pool) {
+          const bank = nearestBank(pose, app.pool.vertices);
+          if (bank && Math.hypot(bank.x - to.x, bank.z - to.z) > interactionRangeM) {
+            const d = Math.hypot(pose.x - bank.x, pose.z - bank.z) || 1;
+            look = bank;
+            to = {x: bank.x + (pose.x - bank.x) / d, z: bank.z + (pose.z - bank.z) / d};
+          }
+        }
+        await new Promise<void>(done => { walking = { to, look, done }; });
+      }
       if (mode === 'firstPerson' && !app.paused) await bus.dispatch(command);
     } finally { busy = false; find('.do').removeAttribute('disabled'); }
   }
   find('.do').addEventListener('click', () => void perform(), { signal });
+  find('.assist').addEventListener('click', () => {
+    assisted = !assisted;
+    find('.assist').setAttribute('aria-pressed', String(assisted));
+    find('.assist').textContent = assisted ? '助行开' : '助行关';
+    if (!assisted && walking) { walking.done(); walking = undefined; }
+    message(assisted ? '助行已开 · 按 F 先走近再操作' : '助行已关 · WASD 移动，F 就近操作');
+  }, { signal });
   find('.save').addEventListener('click', () => save(true), { signal });
   find('.speed').addEventListener('click', () => {
     speed = speed === 1 ? 3 : 1;
@@ -260,13 +299,14 @@ export async function start(root: HTMLElement) {
       if (mode === 'firstPerson') {
         const velocity = app.bucketL ? content.balance.water.bucketCarrySpeedMPerSecond : 3.4;
         if (walking) {
-          const dx = walking.to.i + .5 - pose.x, dz = walking.to.j + 1.9 - pose.z;
+          const dx = walking.to.x - pose.x, dz = walking.to.z - pose.z;
           const distance = Math.hypot(dx, dz), fraction = Math.min(1, velocity * dt / Math.max(.001, distance));
           pose.x += dx * fraction; pose.z += dz * fraction;
-          pose.yaw = Math.atan2(pose.x - walking.to.i - .5, pose.z - walking.to.j - .5);
+          pose.yaw = Math.atan2(pose.x - walking.look.x, pose.z - walking.look.z);
           pose.pitch = -.75;
           if (distance < .04) { walking.done(); walking = undefined; }
           placeCamera();
+          updateReach();
         } else if (keys.length) {
           const f = +keys.includes('w') - +keys.includes('s'), r = +keys.includes('d') - +keys.includes('a');
           const step = dt * velocity / Math.max(1, Math.hypot(f, r));
@@ -276,6 +316,7 @@ export async function start(root: HTMLElement) {
             pose.x = Math.max(.3, Math.min(19.7, x)); pose.z = Math.max(.3, Math.min(17.7, z));
           }
           placeCamera();
+          updateReach();
         }
       }
       elapsed += dt * speed;

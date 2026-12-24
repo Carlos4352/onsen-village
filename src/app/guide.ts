@@ -46,7 +46,7 @@ export function nextAction(app: GameApp): Action {
   };
   if (vm.staffCount && !sim.automationReady(pool.id)) {
     const tiles = routeTo(centerTile(app));
-    return { label: '安装泵和管线', hint: tiles.length + ' 格 · 共 ' + (tiles.length * content.balance.network.pipeBuildCostMonPerTile + content.balance.network.pumpCostMon) + ' mon',
+    return { label: '安装泵和管线', destination: centerTile(app), hint: tiles.length + ' 格 · 共 ' + (tiles.length * content.balance.network.pipeBuildCostMonPerTile + content.balance.network.pumpCostMon) + ' mon',
       command: { type:'ConnectPipe', poolId:pool.id, sourceId, tiles } };
   }
   const openedAt = app.actions.reduce((at,a) => a.command.type === 'OpenFrontDesk' ? a.tick : at, 0);

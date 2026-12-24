@@ -1,5 +1,6 @@
 ﻿{
   "schemaVersion": 1,
+  "player": {"interactionRangeM": 2.5},
   "units": {"time": "game_minute", "volume": "L", "length": "m", "area": "m2", "currency": "mon", "flow": "L/min", "temperature": "C", "quality": "0..100"},
   "simulation": {"tickMinutes": 1, "realSecondsPerGameMinute": 1, "dayMinutes": 1440, "openingCash": 240, "startingInventory": {"bucket": 1}},
   "terrain": {"tileSizeM": 1, "surfaceHeightM": 0, "bedrockHeightM": -3, "digCostMonPerM3": 0, "digRateM3PerMinute": 0.25, "soilCapacityLPerM3": 100, "excavationWaterCapacityLPerM3": 1000, "wallLeakBaseLPerM2PerMinute": 0.02, "linerLeakMultiplier": 0.08, "unlinedLeakMultiplier": 1, "overflowMarginM": 0.1},

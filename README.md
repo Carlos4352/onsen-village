@@ -6,7 +6,9 @@
 
 打开[网页版温泉乡](https://carlos4352.github.io/onsen-village/)即可从第一人称庭院开局。浏览器无法启用 WebGPU 时可直接打开 [WebGL 2 兼容模式](https://carlos4352.github.io/onsen-village/?backend=webgl2&quality=low)。新档从现场开始，存档会记住上次的视角。
 
-使用 Node 22，在仓库根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的本地地址。按 F 或点击底部动作逐步完成首单。WASD 移动、鼠标瞄准，1–4 切换工具，V 切换俯视，Tab 查账，空格暂停。进度保存在当前浏览器和站点。详见 [系统与操作](docs/systems.md)。
+按住 W 和 D 向右前方的泉眼走，底栏出现绿色对勾后按 F 或点动作按钮。每次现场劳动须在目标 2.5 米内。若想由角色先走到目标再操作，可主动点「助行关」切换为「助行开」。鼠标瞄准，1–4 切换工具，V 切换俯视，Tab 查账，空格暂停。进度保存在当前浏览器和站点。详见 [系统与操作](docs/systems.md)。
+
+本地运行需要 Node 22。在仓库根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的本地地址。
 
 ## 复核
 

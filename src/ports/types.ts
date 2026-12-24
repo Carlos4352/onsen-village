@@ -70,7 +70,7 @@ export type GameCommand =
   | Readonly<{ type: 'PlaceDecoration'; kind: 'island' | 'tree'; tile: Tile }>
   | Readonly<{ type: 'CreatePool'; vertices: readonly Vec2[] }>;
 
-export type CommandError = 'INVALID_COMMAND' | 'INSUFFICIENT_CASH' | 'LOCKED' | 'NOT_READY' | 'NOT_FOUND';
+export type CommandError = 'INVALID_COMMAND' | 'INSUFFICIENT_CASH' | 'LOCKED' | 'NOT_READY' | 'NOT_FOUND' | 'OUT_OF_REACH';
 export type CommandReceipt = Readonly<{ events: readonly DomainEvent[] }>;
 
 export interface GameCommandBus {

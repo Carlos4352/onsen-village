@@ -85,6 +85,8 @@ renderer 只消费快照/视图并发出渲染事件（如加载错误），不�
 
 ### 交互 HUD 组（`src/ui`, `src/adapters/input`）
 
+现场输入和引导动作共用 `src/app/runtime.ts` 的命令入口。`src/app/reach.ts` 按当前玩家位置和命令携带的格子、泉源、池编号计算水平距离。池岸按点到多边形各边的最短距离计算，避免大池或凹池中心不可达。距离超过 `balance.player.interactionRangeM` 会返回 `OUT_OF_REACH` 和方向提示，不提交模拟或写入命令记录。只有玩家主动开启助行才先行走后执行，落地后再次检查距离。俯视建造不受现场距离限制，重放历史存档时沿用已经获准的操作。
+
 ```ts
 interface GameCommandBus { dispatch(command: GameCommand): Promise<Result<CommandReceipt, CommandError>>; }
 interface ViewModelPort { subscribe(listener: (vm: HudViewModel) => void): () => void; getSnapshot(): HudViewModel; }

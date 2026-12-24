@@ -1,4 +1,16 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function walkUntil(page: Page, keys: string[], stop: (metres: number) => boolean) {
+  for (const key of keys) await page.keyboard.down(key);
+  try {
+    await expect.poll(async () => {
+      const metres = (await page.locator('.reach').innerText()).match(/([\d.]+) m/);
+      return !!metres && stop(Number(metres[1]));
+    }, {intervals: [20, 25, 30], timeout: 6000}).toBe(true);
+  } finally {
+    for (const key of keys) await page.keyboard.up(key);
+  }
+}
 
 const errors = new WeakMap<object, string[]>();
 test.beforeEach(async ({page}) => {
@@ -11,6 +23,65 @@ test.beforeEach(async ({page}) => {
 });
 test.afterEach(async ({page}) => {
   expect(errors.get(page)).toEqual([]);
+});
+
+for (const viewport of [{width:1280,height:720}, {width:1920,height:1080}]) {
+  test(viewport.width + ' 现场距离、助行默认关闭和紧凑底栏', async ({page}, info) => {
+    await page.setViewportSize(viewport);
+    await page.goto('?backend=webgl2&quality=low');
+    const action = page.locator('.do'), reach = page.locator('.reach');
+    await expect(action).toBeVisible({timeout:30000});
+    await expect(page.locator('.assist')).toHaveAttribute('aria-pressed','false');
+    await expect(reach).toContainText('右前 WD 7.84 m');
+    const bar = await page.locator('.work').boundingBox();
+    expect(bar!.height).toBeLessThanOrEqual(62);
+    expect(bar!.width).toBeLessThan(400);
+    await page.keyboard.press('f');
+    await expect(page.locator('.work-detail')).toContainText('7.84 米');
+    await expect(page.locator('.objective > p')).toContainText('0.00 米');
+    await page.screenshot({path:info.outputPath('far.png')});
+    await walkUntil(page,['w','d'], distance => distance < 1.65);
+    await expect(reach).toHaveAttribute('data-allowed','true');
+    for (let i=0;i<7;i++) await page.keyboard.press('f');
+    await expect(action).toHaveText('到泉边打水');
+    await walkUntil(page,['s','a'], distance => distance > 3);
+    await page.keyboard.press('f');
+    await expect(page.locator('.work-detail')).toContainText('靠近至 2.5 米内');
+    await expect(action).toHaveText('到泉边打水');
+    await walkUntil(page,['w','d'], distance => distance < 1.65);
+    await page.keyboard.press('f');
+    await expect(action).toHaveText('倒入汤池');
+    await walkUntil(page,['s','a'], distance => distance > 2.7);
+    await page.keyboard.press('f');
+    await expect(page.locator('.volume')).toHaveText('0');
+    await expect(action).toHaveText('倒入汤池');
+    await walkUntil(page,['w','d'], distance => distance < 1.6);
+    await page.keyboard.press('f');
+    await expect(page.locator('.volume')).toHaveText('20');
+    await expect(page.locator('.work-detail')).toContainText('木桶 0 L');
+    await page.screenshot({path:info.outputPath('near.png')});
+    console.log('纯手动远拒近成', {viewport, bar, finalAction:await action.innerText()});
+  });
+}
+
+test('俯视开挖不受限制，出生点瞄准已出水的泉眼不能隔空打水', async ({page}, info) => {
+  await page.goto('?backend=webgl2&quality=low');
+  await expect(page.locator('.do')).toBeVisible({timeout:30000});
+  await page.keyboard.press('v');
+  await page.locator('[data-build="dig"]').click();
+  // Look down on the steam ring and excavate the spring tile from the building view.
+  for (let i=0;i<4;i++) await page.mouse.click(813,542);
+  await page.keyboard.press('v');
+  await expect(page.locator('.pill')).toHaveText('已出水');
+  await page.keyboard.press('2');
+  await page.mouse.move(500,370);
+  await page.mouse.down({button:'right'});
+  await page.mouse.move(850,401,{steps:10});
+  await page.mouse.up({button:'right'});
+  await page.mouse.click(683,384);
+  await expect(page.locator('.work-detail')).toContainText('距离 7.84 米');
+  await page.screenshot({path: info.outputPath('distant-bucket.png')});
+  await expect(page.locator('.work-detail')).toContainText('木桶 0 L');
 });
 
 for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐桶注水、首单与刷新读档', async ({ page }, info) => {
@@ -42,6 +113,14 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
   await page.screenshot({ path: info.outputPath('overview.png') });
   await page.keyboard.press('v');
   await expect(page.locator('#app')).toHaveAttribute('data-mode','firstPerson');
+  await expect(page.locator('.assist')).toHaveAttribute('aria-pressed','false');
+  if (backend === 'webgl2') {
+    await page.locator('.assist').click();
+    await expect(page.locator('.assist')).toHaveAttribute('aria-pressed','true');
+  } else {
+    await walkUntil(page,['w','d'], distance => distance < 1.65);
+    await expect(page.locator('.reach')).toHaveAttribute('data-allowed','true');
+  }
   const action = page.locator('.do');
   async function act(label: string) {
     await expect(action).toHaveText(label, { timeout: 15000 });
@@ -153,6 +232,7 @@ test('现场用木桶瞄准泉眼取水，再瞄准试浴池倒水', async ({pag
   await page.goto('?backend=webgl2&quality=low');
   const action = page.locator('.do');
   await expect(action).toBeVisible({timeout:30000});
+  await page.locator('.assist').click();
   for (let i=0;i<4;i++) {
     await page.keyboard.press('f');
     await expect(action).toBeEnabled({timeout:20000});
