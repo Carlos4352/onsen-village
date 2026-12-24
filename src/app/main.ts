@@ -1,12 +1,12 @@
 import './style.css';
+import '../ui/hud.css';
+import { start } from './runtime';
 
-const root = document.querySelector<HTMLElement>('#app');
-if (!root) throw new Error('缺少应用挂载点 #app');
-
-root.innerHTML = `
-  <section class="welcome">
-    <p class="eyebrow">BOR · 温泉乡</p>
-    <h1>山雾之间，汤屋待你修复</h1>
-    <p>基础工程已启动。模拟、3D 场景与交互面板将按共享接口接入。</p>
-    <div class="status"><span></span> 本地原型骨架 · 未加载模拟模块</div>
-  </section>`;
+const root = document.querySelector<HTMLElement>('#app')!;
+start(root).catch((error: unknown) => {
+  console.error(error);
+  const message = document.createElement('section');
+  message.className = 'loading';
+  message.innerHTML = '<h1>汤屋暂时无法打开</h1><p>请启用浏览器硬件加速，或尝试兼容画面。</p><a href="?backend=webgl2&quality=low">使用 WebGL 2 重试</a>';
+  root.replaceChildren(message);
+});

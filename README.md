@@ -1,6 +1,14 @@
 # BOR 温泉乡
 
-中文优先的桌面单机温泉经营原型策划基线。当前阶段只整理产品体验、数值和技术/美术接口，尚未开始实现或发布。
+中文桌面温泉经营原型。用铲子探泉、在前院挖池、搬水开门，接待灵客并用营业收入雇人和搭管。浏览器优先使用 WebGPU，并提供 WebGL 2 兼容模式。
+
+## 开始游玩
+
+使用 Node 22，在仓库根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的本地地址。按 F 或点击底部动作逐步完成首单。WASD 移动、鼠标瞄准，1–4 切换工具，V 切换俯视，Tab 查账，空格暂停。进度保存在当前浏览器和站点。详见 [系统与操作](docs/systems.md)。
+
+## 复核
+
+`npm run typecheck` 检查接口，`npm test` 运行单测，`npm run build` 输出到 dist。安装 Playwright 的 Chromium 或将进程变量 `BROWSER_CHANNEL` 设为 `chrome` 后运行 `npm run test:e2e`，用生产构建验证双视角、首单和刷新恢复。
 
 ## 文档入口
 
@@ -25,4 +33,4 @@
 - 交互 HUD：`src/ui/**`、`src/adapters/input/**`，输入转命令、渲染 view model；不得越过应用用例修改领域对象。
 - 入口集成：`src/app/**`、`src/ports/**`、`src/adapters/persistence/**`、`src/content/**`、测试/构建配置。app 负责组合依赖、固定 tick、事件分发与存档装配。
 
-工作包开始前先在架构契约定稿 DTO；并行开发只在各自目录落文件。未实现阶段不要创建占位源码或发布配置。
+并行开发时，先核对 [共享类型](src/ports/types.ts)、[模拟服务](src/application/simulation.ts) 和 [场景帧适配](src/app/frame.ts)。工程命令见 [协作说明](AI_WORKFLOW.md)。

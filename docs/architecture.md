@@ -113,7 +113,7 @@ data/{balance,scenario,items,staff}.json
 docs/{experience,flows,architecture,art-direction}.md
 ```
 
-并行包：A 模拟层（domain/application）；B 3D 美术（renderer/assets）；C 交互 HUD（ui/input）；D 入口集成（app/ports/persistence/content/测试构建）。各包先按上述接口开发，若接口需变更，先提交契约修改并通知依赖组；除集成负责人外不写他组目录，不共改数值 JSON。C 盘只读迁移备份不再作为开发位置。
+并行包由 A 负责模拟层（domain/application），B 负责 3D 美术（renderer/assets），C 负责交互 HUD（ui/input），D 负责入口集成（app/ports/persistence/content/测试构建）。实际接口以源码和 [系统说明](systems.md) 为准。接口变更需要同步通知依赖组。
 
 ## 5. 性能、自动化和部署
 
@@ -121,7 +121,7 @@ docs/{experience,flows,architecture,art-direction}.md
 
 测试：领域单元测挖掘边界、池多边形、守恒/溢流、污染清洁、现金门槛与管线流量；属性测多边形三角化、状态存档往返、seed 重放 hash。Playwright 首日流程断言首客 18、结账 26、最低水量 300 L、UI 反馈。renderer smoke 测默认 backend 与 forceWebGL；无 WebGPU 设备标注未运行，不冒充通过。CI 性能回归稳定后 >15% 阻断。
 
-GitHub Pages/Vite project site `base='/<repo>/'`；用户站或自定义域才是 `/`。资源通过 Vite BASE_URL/import 导入，不硬编码根 `/assets`；hash 路由避免刷新 404。当前只规划，不创建发布 workflow、不发布。
+GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本地预览和仓库子路径加载。通过手动工作流 pages.yml 执行安装、测试、构建和发布，再用公开 URL 验证两种后端和刷新恢复。
 
 ## 6. 官方技术来源
 

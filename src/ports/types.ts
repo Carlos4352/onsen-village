@@ -13,13 +13,7 @@ export type DomainEvent = Readonly<{
   data: Readonly<Record<string, unknown>>;
 }>;
 
-export type TerrainSnapshot = Readonly<{
-  schemaVersion: 1;
-  width: number;
-  height: number;
-  tileSizeM: number;
-  elevationsM: readonly number[];
-}>;
+export type { TerrainSnapshot } from '../domain/types';
 
 export type WaterSnapshot = Readonly<{
   schemaVersion: 1;
@@ -32,6 +26,7 @@ export type BathSnapshot = Readonly<{
   schemaVersion: 1;
   poolId: PoolId;
   waterL: number;
+  capacityL?: number;
   quality: number;
   wasteLoad: number;
 }>;
@@ -52,6 +47,15 @@ export type HudViewModel = Readonly<{
   quality: number;
   statusText: string;
   hintText: string;
+  backend?: 'webgpu' | 'webgl2';
+  revenueMon?: number;
+  springFlowLPerMinute?: number;
+  bucketL?: number;
+  capacityL?: number;
+  minimumL?: number;
+  guestCount?: number;
+  staffCount?: number;
+  solidWaste?: number;
 }>;
 
 export type GameCommand =
@@ -62,6 +66,8 @@ export type GameCommand =
   | Readonly<{ type: 'Clean'; poolId: PoolId; load: number }>
   | Readonly<{ type: 'OpenFrontDesk'; open: boolean }>
   | Readonly<{ type: 'Hire'; roleId: string }>
+  | Readonly<{ type: 'ConnectPipe'; sourceId: string; poolId: PoolId; tiles: readonly Tile[] }>
+  | Readonly<{ type: 'PlaceDecoration'; kind: 'island' | 'tree'; tile: Tile }>
   | Readonly<{ type: 'CreatePool'; vertices: readonly Vec2[] }>;
 
 export type CommandError = 'INVALID_COMMAND' | 'INSUFFICIENT_CASH' | 'LOCKED' | 'NOT_READY' | 'NOT_FOUND';
