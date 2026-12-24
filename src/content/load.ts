@@ -1,3 +1,4 @@
+import { scenarioIssues } from '../domain/scenario';
 import balance from '../../data/balance.json';
 import items from '../../data/items.json';
 import scenario from '../../data/scenario.json';
@@ -18,21 +19,8 @@ export function validateContent(): void {
   if (balance.network.pipeMaxFlowLPerMinute !== items.items.find((item) => item.id === 'pipe')?.maxFlowLPerMinute) {
     throw new Error('管线流量与平衡表不一致');
   }
-  const cleaner = staff.roles.find(role => role.id === 'cleaner');
-  if (!cleaner || cleaner.hireCostMon !== balance.staff.hireCostMon ||
-      cleaner.wageMonPerMinute !== balance.staff.wageMonPerMinute ||
-      cleaner.unlockRevenueMon !== scenario.firstAutomation.unlockRevenueMon) {
-    throw new Error('清扫灵的价格、工资或解锁收入不一致');
-  }
-  const { starterPool, firstOrder, firstAutomation } = scenario;
-  const purchase = firstAutomation.recommendedPurchase;
-  if (starterPool.volumeL !== starterPool.areaM2 * starterPool.depthM * 1000 ||
-      firstOrder.priceMon !== balance.guests.basePriceMon ||
-      firstOrder.bathDurationMinutes !== balance.guests.bathDurationMinutes ||
-      firstOrder.minute !== balance.guests.firstOrderMinute ||
-      purchase.totalMon !== balance.network.pumpCostMon + purchase.pipesTiles * balance.network.pipeBuildCostMonPerTile) {
-    throw new Error('试浴池、首单或管线采购配置不一致');
-  }
+  const issues = scenarioIssues(content);
+  if (issues.length) throw new Error('策划数据不一致 — ' + issues.join('，'));
   if (!(balance.simulation.realSecondsPerGameMinute > 0) || balance.simulation.tickMinutes !== 1) {
     throw new Error('模拟时间设置无效');
   }

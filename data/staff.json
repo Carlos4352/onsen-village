@@ -1,4 +1,4 @@
-﻿{
+{
   "schemaVersion": 1,
   "roles": [
     {"id":"cleaner","name":"清扫灵","hireCostMon":90,"wageMonPerMinute":0.12,"workMinutesPerDay":600,"cleanLoadPerMinute":2.5,"priorities":["remove_solid_waste","clean_pool","refill_if_networked"],"requires":[],"unlockRevenueMon":72},

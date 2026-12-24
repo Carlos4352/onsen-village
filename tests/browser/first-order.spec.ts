@@ -12,6 +12,29 @@ async function walkUntil(page: Page, keys: string[], stop: (metres: number) => b
   }
 }
 
+// Follow only the visible direction and confirmation, with the same key events as a player.
+async function followMarker(page: Page) {
+  const reach = page.locator('.reach'), marker = page.locator('.waypoint');
+  if (!await reach.isVisible()) return;
+  await expect(marker).toBeVisible();
+  for (let leg = 0; leg < 20; leg++) {
+    const instruction = await marker.innerText();
+    if (instruction.includes('✓')) {
+      await expect(reach).toHaveAttribute('data-allowed', 'true');
+      return;
+    }
+    const keys = instruction.match(/[WASD]{1,2}/)?.[0].toLowerCase().split('');
+    if (!keys) throw Error('没有明确的行走方向 ' + instruction);
+    for (const key of keys) await page.keyboard.down(key);
+    try {
+      await expect.poll(() => marker.innerText(), { intervals:[25,35,45], timeout:5000 }).not.toBe(instruction);
+    } finally {
+      for (const key of keys) await page.keyboard.up(key);
+    }
+  }
+  throw Error('未能按标记走到目标附近');
+}
+
 const errors = new WeakMap<object, string[]>();
 test.beforeEach(async ({page}) => {
   const failures: string[] = [];
@@ -43,23 +66,39 @@ for (const viewport of [{width:1280,height:720}, {width:1920,height:1080}]) {
     await walkUntil(page,['w','d'], distance => distance < 1.65);
     await expect(reach).toHaveAttribute('data-allowed','true');
     await expect(page.locator('.work-detail')).not.toContainText('靠近至 2.5 米内', {timeout:500});
-    for (let i=0;i<7;i++) await page.keyboard.press('f');
-    await expect(action).toHaveText('到泉边打水');
-    await walkUntil(page,['s','a'], distance => distance > 3);
+    const marker = page.locator('.waypoint');
+    for (let i=0;i<4;i++) await page.keyboard.press('f');
+    await expect(marker).toContainText('试浴池');
+    await expect(reach).toHaveAttribute('data-allowed','false');
     await page.keyboard.press('f');
-    await expect(page.locator('.work-detail')).toContainText('靠近至 2.5 米内');
+    await expect(page.locator('.work-detail')).toContainText('挖掘距离');
+    await page.screenshot({path:info.outputPath('walk-to-starter.png')});
+    await followMarker(page);
+    for (let i=0;i<3;i++) await page.keyboard.press('f');
     await expect(action).toHaveText('到泉边打水');
-    await walkUntil(page,['w','d'], distance => distance < 1.65);
+    await expect(marker).toContainText('泉眼');
+    await expect(reach).toHaveAttribute('data-allowed','false');
+    await page.keyboard.press('f');
+    await expect(page.locator('.work-detail')).toContainText('取水距离');
+    await expect(action).toHaveText('到泉边打水');
+    await followMarker(page);
     await page.keyboard.press('f');
     await expect(action).toHaveText('倒入汤池');
-    await walkUntil(page,['s','a'], distance => distance > 2.7);
+    await expect(marker).toContainText('汤池岸边');
+    await expect(reach).toHaveAttribute('data-allowed','false');
     await page.keyboard.press('f');
+    await expect(page.locator('.work-detail')).toContainText('倒水距离');
     await expect(page.locator('.volume')).toHaveText('0');
     await expect(action).toHaveText('倒入汤池');
-    await walkUntil(page,['w','d'], distance => distance < 1.6);
+    await page.screenshot({path:info.outputPath('must-carry.png')});
+    await followMarker(page);
     await page.keyboard.press('f');
     await expect(page.locator('.volume')).toHaveText('20');
     await expect(page.locator('.work-detail')).toContainText('木桶 0 L');
+    await expect(reach).toHaveAttribute('data-allowed','false');
+    await page.keyboard.press('f');
+    await expect(page.locator('.work-detail')).toContainText('取水距离');
+    await expect(action).toHaveText('到泉边打水');
     await page.screenshot({path:info.outputPath('near.png')});
     console.log('纯手动远拒近成', {viewport, bar, finalAction:await action.innerText()});
   });
@@ -85,7 +124,7 @@ test('俯视开挖不受限制，出生点瞄准已出水的泉眼不能隔空�
   await expect(page.locator('.work-detail')).toContainText('木桶 0 L');
 });
 
-for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐桶注水、首单与刷新读档', async ({ page }, info) => {
+for (const backend of ['auto', 'webgl2']) test(backend + ' 庭院、俯视、逐桶注水、首单与刷新读档', async ({ page }, info) => {
   await page.goto('?backend=' + backend + '&quality=low');
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('#app')).toHaveAttribute('data-mode','firstPerson');
@@ -125,7 +164,10 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
   const action = page.locator('.do');
   async function act(label: string) {
     await expect(action).toHaveText(label, { timeout: 15000 });
-    await action.click();
+    if (backend === 'auto') {
+      await followMarker(page);
+      await page.keyboard.press('f');
+    } else await action.click();
     await expect(action).toBeEnabled({ timeout: 20000 });
   }
   for (let i=0;i<4;i++) await act('探挖泉眼');
@@ -133,14 +175,30 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
   await act('砌好池岸');
   await page.locator('.door').click();
   await expect(page.locator('.status')).toHaveText('闭店准备中');
+  await expect(page.locator('.threshold')).toContainText('300 L');
+  await page.locator('.guide').click();
+  await expect(page.locator('.goals')).toContainText('300 L，建议搬 16 桶');
+  await page.locator('.guide').click();
+  let walks = 0;
   for (let i=0;i<16;i++) {
-    await act('到泉边打水');
-    await act('倒入汤池');
+    for (const [label, marker] of [['到泉边打水','泉眼'],['倒入汤池','汤池岸边']]) {
+      await expect(page.locator('.waypoint')).toContainText(marker);
+      await expect(page.locator('.reach')).toHaveAttribute('data-allowed', 'false');
+      await act(label);
+      walks++;
+    }
+    if (i === 14) {
+      await expect(page.locator('.do')).toHaveText('到泉边打水');
+      await expect(page.locator('.status')).toHaveText('闭店准备中');
+    }
   }
+  console.log('新档逐桶往返', {backend, walks, assist:await page.locator('.assist').innerText(),
+    water:await page.locator('.volume').innerText(), clock:await page.locator('.clock').innerText()});
   await act('开门迎客');
   await page.locator('.speed').click();
   await expect(page.locator('.guests')).toContainText('1 /', { timeout: 30000 });
   await expect(page.locator('.revenue')).toHaveText('18 mon', { timeout: 30000 });
+  console.log('首客付款', {backend, money:await page.locator('.revenue').innerText(), clock:await page.locator('.clock').innerText()});
   await page.screenshot({ path: info.outputPath('first-order.png') });
   await page.locator('.save').click();
   await page.reload();
@@ -153,7 +211,7 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
   await page.keyboard.press('Tab');
   await expect(page.locator('.ledger-overlay')).toBeHidden();
   // Continue the same paid game. The management panel freezes time while hiring.
-  if (backend === 'webgl2') {
+  {
     const readNumber = async (selector: string) => Number.parseFloat(await page.locator(selector).innerText());
     for (const money of [36, 54, 72]) {
       await expect(page.locator('.revenue')).toHaveText(money + ' mon', { timeout: 18000 });
@@ -161,6 +219,7 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
     }
     await expect(page.locator('.threshold')).toContainText('污物 1 处');
     await page.locator('.staff-open').click();
+    await expect(page.locator('.ledger-overlay')).toContainText('开门后第 50 分钟可达');
     await expect(page.locator('.cash')).toHaveText('312 mon');
     const dirtyQuality = await readNumber('.quality');
     await page.screenshot({path: info.outputPath('fourth-guest.png')});
@@ -171,13 +230,13 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
     await expect(page.locator('.threshold')).not.toContainText('污物');
     await expect.poll(() => readNumber('.quality'), {timeout:5000}).toBeGreaterThan(dirtyQuality);
     const cleanQuality = await readNumber('.quality');
-    await expect(page.locator('.work-note')).toContainText('3 格 · 共 84 mon');
+    await expect(page.locator('.objective > p')).toContainText('7 格 · 共 116 mon');
     const volume = await readNumber('.volume');
     const before = await readNumber('.cash');
     await act('安装泵和管线');
     const after = await readNumber('.cash');
-    expect(before-after).toBeGreaterThanOrEqual(84);
-    expect(before-after).toBeLessThanOrEqual(85);
+    expect(before-after).toBeGreaterThanOrEqual(116);
+    expect(before-after).toBeLessThanOrEqual(117);
     await expect.poll(() => readNumber('.volume')).toBeGreaterThan(volume);
     await expect(page.locator('.work-detail')).toContainText('引泉运行中');
     const delivered = await readNumber('.volume');
@@ -188,9 +247,14 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
     await expect(page.locator('.work-detail')).toContainText('引泉运行中');
     await expect.poll(() => readNumber('.volume')).toBeGreaterThan(delivered);
     await expect(page.locator('.status')).toHaveText('营业中');
+    await expect(page.locator('.spring p')).toContainText('已供');
     console.log('四客后雇工、铺管与读档', {dirtyQuality,cleanQuality,before,after,volume,delivered,
       restored:await readNumber('.volume'), ledger:await page.locator('.work-detail').innerText()});
     await page.screenshot({path: info.outputPath('automation-restored.png')});
+    await page.locator('.speed').click();
+    await expect(page.locator('.revenue')).toHaveText('90 mon', {timeout:10000});
+    await expect(page.locator('.spring p')).toContainText('已供');
+    await expect.poll(() => readNumber('.volume')).toBeGreaterThan(delivered);
   }
 });
 

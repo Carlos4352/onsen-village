@@ -9,6 +9,9 @@ canvas { outline: none; }
 .work-row { display:flex; align-items:center; justify-content:center; gap:5px; }
 .reach { color:#f1cc81; font-size:11px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .reach[data-allowed="true"] { color:#ade4ba; }
+.waypoint { position:absolute; pointer-events:none; transform:translate(-50%,-100%); white-space:nowrap; padding:5px 11px; border-radius:15px; border:1px solid currentColor; background:#15251fe8; color:#ffe2a0; font-size:13px; font-weight:600; box-shadow:0 2px 8px #17272366; }
+.waypoint[data-located="true"]::after { content:""; position:absolute; left:50%; top:100%; margin-left:-5px; border:5px solid transparent; border-top-color:currentColor; }
+.waypoint[data-allowed="true"] { color:#b5edc3; }
 #app[data-mode="firstPerson"] .work-note, #app[data-mode="build"] .assist { display:none; }
 .work .assist[aria-pressed="true"] { color:#f7d492; border-color:#e2b66a; }
 .work-note, .work-detail { font-size:12px; line-height:1.5; color:#e8dbbd; }

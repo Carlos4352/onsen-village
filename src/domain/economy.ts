@@ -10,13 +10,13 @@ export class Economy {
   private readonly staff: { id: string; roleId: string; active: boolean }[] = [];
   private nextStaff = 1;
   private readonly unlocked = new Set<string>(['dig', 'first_guest']);
-  constructor(openingCash: number, private readonly roles: readonly StaffRole[], private readonly stageGates: readonly { id: string; cashGateMon: number }[], private readonly maxDebtMon = 0) { this.cash = openingCash; }
+  constructor(openingCash: number, private readonly roles: readonly StaffRole[], private readonly stageGates: readonly { id: string; revenueGateMon: number }[], private readonly maxDebtMon = 0) { this.cash = openingCash; }
   transact(deltaMon: number, _reason: string): Result<EconomySnapshot, EconomyError> {
     if (!Number.isFinite(deltaMon) || deltaMon === 0) return err('INVALID_AMOUNT');
     if (deltaMon < 0 && this.cash + deltaMon < -this.maxDebtMon) return err('INSUFFICIENT_CASH');
     this.cash += deltaMon;
     if (deltaMon > 0) this.revenue += deltaMon; else this.expenses -= deltaMon;
-    for (const stage of this.stageGates) if (this.revenue >= stage.cashGateMon) this.unlocked.add(stage.id);
+    for (const stage of this.stageGates) if (this.revenue >= stage.revenueGateMon) this.unlocked.add(stage.id);
     return ok(this.snapshot());
   }
   hire(roleId: string): Result<{ staffId: string }, EconomyError> {

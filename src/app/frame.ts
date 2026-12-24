@@ -5,6 +5,26 @@ import { content } from '../content/load';
 import type { Tile, Vec2 } from '../ports/types';
 import { pointInPolygon } from '../domain/geometry';
 
+/** Aim at water even when the vertex average lies in a concavity or on an island. */
+export function poolFocus(pool: {vertices: readonly Vec2[]; islands: readonly (readonly Vec2[])[]}) {
+  const zs = pool.vertices.map(p => p.z);
+  const z = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const crossings: number[] = [];
+  for (const loop of [pool.vertices, ...pool.islands]) {
+    for (let i = 0; i < loop.length; i++) {
+      const a = loop[i], b = loop[(i + 1) % loop.length];
+      if ((a.z > z) !== (b.z > z)) crossings.push(a.x + (z - a.z) * (b.x - a.x) / (b.z - a.z));
+    }
+  }
+  crossings.sort((a, b) => a - b);
+  let point = pool.vertices[0], width = 0;
+  for (let i = 0; i + 1 < crossings.length; i += 2) {
+    const span = crossings[i + 1] - crossings[i];
+    if (span > width) { width = span; point = { x: crossings[i] + span / 2, z }; }
+  }
+  return point;
+}
+
 export function poolAt(app: GameApp, point: Vec2) {
   return app.simulation.waterSnapshot().pools.find(({ id }) => {
     const pool = app.simulation.getPool(id);
@@ -43,7 +63,10 @@ export function frameFor(app: GameApp): RenderFrame {
       ledger: sim.getWaterLedger(),
     },
     baths: pools.map(p => ({ schemaVersion: 1 as const, poolId: p.id, ...p, waterL: p.volumeL, wasteLoad: p.dirtyLoad })),
-    guests: sim.guestsSnapshot.filter(g => g.state !== 'leaving' || g.endsAt === sim.currentTick),
+    guests: sim.guestsSnapshot.filter(g => g.state !== 'leaving' || g.endsAt === sim.currentTick).map(guest => {
+      const bath = guest.state === 'bathing' && pools.find(p => p.id === guest.poolId);
+      return bath ? { ...guest, bathPosition: poolFocus(bath) } : guest;
+    }),
     decorations: sim.decorationSnapshot, tick: sim.currentTick,
   };
   return frame;

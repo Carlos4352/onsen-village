@@ -1,4 +1,4 @@
-﻿{
+{
   "schemaVersion": 1,
   "player": {"interactionRangeM": 2.5},
   "units": {"time": "game_minute", "volume": "L", "length": "m", "area": "m2", "currency": "mon", "flow": "L/min", "temperature": "C", "quality": "0..100"},
@@ -7,9 +7,9 @@
   "spring": {"detectRadiusTiles": 2, "discoveryDepthM": -1, "initialFlowLPerMinute": 12, "flowMinLPerMinute": 4, "flowMaxLPerMinute": 24, "quality": 92, "temperatureC": 42, "wellPumpCapacityLPerMinute": 30},
   "water": {"bucketCapacityL": 20, "bucketFillSeconds": 3, "bucketCarrySpeedMPerSecond": 1.4, "poolTargetDepthM": 0.5, "poolMinimumGuestDepthM": 0.3, "evaporationLPerM2PerMinute": 0.001, "spillLossFractionOfExcessPerMinute": 1, "cleanWaterQuality": 100, "contaminationPerGuestMinute": 0.15, "soilDirtyLoadPerGuestMinute": 0.08, "manualDrainLPerMinute": 40, "drainDirtyLoadRemovalFraction": 0.8},
   "network": {"pipeMaxFlowLPerMinute": 12, "pipeBuildCostMonPerTile": 8, "pipeLeakFractionPerTilePerMinute": 0.001, "pumpCostMon": 60, "pumpFlowLPerMinute": 12, "pumpOperatingCostMonPerMinute": 0.02, "valveCostMon": 4},
-  "guests": {"firstOrderMinute": 18, "arrivalIntervalMinutes": 8, "maxQueue": 4, "basePriceMon": 18, "bathDurationMinutes": 8, "guestWaterUseLPerMinute": 0, "guestContaminationPerMinute": 0.15, "minimumQuality": 45, "dirtyThreshold": 55, "serviceRatingMinimum": 35, "paymentOnCompletion": true},
-  "staff": {"unlockMinuteByRevenue": 72, "hireCostMon": 90, "wageMonPerMinute": 0.12, "cleanerSkillLoadPerMinute": 1.5, "cleanerCleanLoadPerMinute": 2.5, "workerCarryCapacityL": 20, "workerPipeBuildRateTilesPerMinute": 1},
+  "guests": {"firstOrderMinute": 18, "arrivalIntervalMinutes": 8, "maxQueue": 4, "basePriceMon": 18, "bathDurationMinutes": 8, "guestWaterUseLPerMinute": 0, "minimumQuality": 45, "dirtyThreshold": 55, "serviceRatingMinimum": 35, "paymentOnCompletion": true},
+  "staff": {"unlockRevenueMon": 72, "hireCostMon": 90, "wageMonPerMinute": 0.12, "cleanerCleanLoadPerMinute": 2.5, "workerCarryCapacityL": 20, "workerPipeBuildRateTilesPerMinute": 1},
   "economy": {"cleaningServiceCostMon": 2, "repairCostPerPipeTileMon": 3, "maxDebtMon": 0, "bankruptcyGraceMinutes": 60, "bankruptcyTriggerCashMon": -60, "positiveCashRequiredForHire": true},
-  "progression": {"stages": [{"id":"dig","cashGateMon":0},{"id":"first_guest","cashGateMon":0},{"id":"hire_cleaner","cashGateMon":72},{"id":"pipe_network","cashGateMon":140},{"id":"expand_pool","cashGateMon":260}]},
+  "progression": {"stages": [{"id":"dig","revenueGateMon":0},{"id":"first_guest","revenueGateMon":0},{"id":"hire_cleaner","revenueGateMon":72},{"id":"pipe_network","revenueGateMon":72},{"id":"expand_pool","revenueGateMon":260}]},
   "balanceNotes": {"gameplayAbstractions": ["per-minute leakage is tuned for readable play and is not a real construction estimate", "money is a fictional mon unit", "water quality is a gameplay index, not a health certification"]}
 }

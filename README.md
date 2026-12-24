@@ -1,18 +1,23 @@
 # BOR 温泉乡
 
-中文桌面温泉经营原型。用铲子探泉、在前院挖池、搬水开门，接待灵客并用营业收入雇人和搭管。浏览器优先使用 WebGPU，并提供 WebGL 2 兼容模式。
+[开始试玩](https://carlos4352.github.io/onsen-village/)　·　[WebGL 2 兼容模式](https://carlos4352.github.io/onsen-village/?backend=webgl2&quality=low)　·　[首日操作说明](docs/flows.md)
 
-## 开始游玩
+中文桌面浏览器经营原型。从汤屋前院的一把铲子开始，亲手挖出泉眼，把水挑进第一口汤池，再用灵客付的浴资雇工、接管。默认优先使用 WebGPU。
 
-打开[网页版温泉乡](https://carlos4352.github.io/onsen-village/)即可从第一人称庭院开局。浏览器无法启用 WebGPU 时可直接打开 [WebGL 2 兼容模式](https://carlos4352.github.io/onsen-village/?backend=webgl2&quality=low)。新档从现场开始，存档会记住上次的视角。
+## 第一笔浴资怎么赚
 
-按住 W 和 D 向右前方的泉眼走，底栏出现绿色对勾后按 F 或点动作按钮。每次现场劳动须在目标 2.5 米内。若想由角色先走到目标再操作，可主动点「助行关」切换为「助行开」。鼠标瞄准，1–4 切换工具，V 切换俯视，Tab 查账，空格暂停。进度保存在当前浏览器和站点。详见 [系统与操作](docs/systems.md)。
+1. 按住 **W + D** 走向冒汽石圈。跟随标记上的方向，看到绿色对勾后按 **F**。挖四铲出泉。
+2. 走到汤屋前院的「试浴池」，按两次 **F** 挖池，再按一次砌岸。
+3. 回泉眼按 **F** 取水，走到池边按 **F** 倒水。每桶 20 升，开门需 300 升，建议搬 **16 桶** 给渗漏留余量。两个工作点都要走到 2.5 米内，无法原地完成取倒。
+4. 按 **F** 开门。开门后第 18 个游戏分钟首客入池，第 26 分钟收到 18 mon。按提示回池边刷洗。第四单后累计收入 72 mon，可在「员工 → 管理」花 90 mon 雇用清扫灵。等它清污，再在池边花 116 mon 接通默认管线。
 
-本地运行需要 Node 22。在仓库根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的本地地址。
+右键拖动环视，**1–4** 切工具，**V** 俯视建造，**Tab** 查账，空格暂停。助行默认关闭，可点底栏开关让角色先走近再操作。进度保存在当前浏览器。旧档沿用已开挖的旧池位和已有管线，想试新布局可用隐私窗口。[详细系统说明](docs/systems.md)
 
-## 复核
+## 验证与开发
 
-`npm run typecheck` 检查接口，`npm test` 运行单测，`npm run build` 输出到 dist。安装 Playwright 的 Chromium 或将进程变量 `BROWSER_CHANNEL` 设为 `chrome` 后运行 `npm run test:e2e`，用生产构建验证双视角、首单和刷新恢复。
+Chrome 生产构建实测，关闭助行、只按屏幕方向用 WASD 和 F 往返 16 次。开门后首笔收入 18 mon，第四单后现金 312 mon。清扫灵把水质从 91 恢复到 92，接管后水量从 319 升增至 354 升，刷新后升至 366 升。实玩水量、工资和时刻随操作耗时变化。[回归用例](tests/browser/first-order.spec.ts)
+
+本地需 Node 22。运行 `npm ci`、`npm run dev` 即可启动。用 `npm run typecheck`、`npm test`、`npm run build` 复验类型、单测和生产构建。安装 Playwright Chromium 或将进程变量 `BROWSER_CHANNEL` 设为 `chrome`，运行 `npm run test:e2e` 验证实际游戏。
 
 ## 文档入口
 

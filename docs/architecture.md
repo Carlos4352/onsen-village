@@ -2,17 +2,17 @@
 
 ## 1. 统一策划基线
 
-采用体验文档的核心承诺：第一人称探泉、逐铲挖掘、逐桶搬水、迎客、清洁；俯视模式整地、画自由形池并放岛台/树；收入逐步换来清洁员工与管线。首日流程是引导目标而非硬性时间锁。玩家开门才启动经营客流；未开门可探索施工且不扣员工工资。第一位客人脚本目标在游戏分钟 18 到店，完成服务结算目标为分钟 26；真实世界节奏由 balance 的 `realSecondsPerGameMinute` 控制。
+第一人称负责探泉、挖池、搬水和清洁，俯视负责整地、自由画池、摆放岛台和树木。首日按主动开门的时刻计客流。开门前可以自由施工，水量仍会因渗漏和蒸发变化。
 
-### 跨文档/数值统一
+### 可回放的基线
 
-- 唯一单位：游戏分钟、L、m、m²、mon、L/min、摄氏度、水质指数 0–100。固定步进 `tickMinutes=1`，1 游戏分钟对应 1 真实秒（可暂停/减速，但模拟只在 tick 边界推进）。
-- 网格：`tileSizeM=1`，格索引整数 `(i,j)`；右手世界 X 东、Y 上、Z 北，地面 XZ，场地原点西南角。池面积 1 m²、目标水深 0.5 m，体积 500 L；最低营业深度 0.3 m，即至少 300 L。旧流程提到 250/260 L 的首客脚本与此门槛冲突，统一为首客最低 300 L；13 桶可搬 260 L，不满足开门，故剧本改为至少 15 桶=300 L，或者有泉水直接导入。策划 UI 需展示达标容量。
-- balance 的 `firstOrderMinute=18` 表示首客到店/点单；服务 8 分钟，首笔结账为 minute 26。文档里“18 分钟开门”调整成 minute 18 点单目标，开门需玩家可提前准备，具体首日开门引导仍建议 minute 15 左右。
-- 污染参数只由 `water.contaminationPerGuestMinute` 驱动，去掉 guests 中同义重复源。客人泡浴持续 8 分钟，基础污染负荷 0.15/客分钟；水质 index 由污物负荷和水量推导，`minimumQuality=45`、`dirtyThreshold=55`。视觉反馈不写回数值。
-- 现金：opening 240 mon；清洁工解锁收入阈值 72 mon，雇佣费 90 mon；泵 60 + 3 管格×8 = 84 mon。 scenario 的“累计营业收入 72”不是现金余额；购买 84 和雇员 90 是不同阶段选项，不能同一笔 72 收入同时支付。第一阶段先允许买泵管，清洁工延后至可负担；招聘条件为已解锁且当前现金足够。
-- 开门、首客时点和员工门槛必须使用同一游戏时钟。scenario 旧回放中 minute 0 挖掘、minute 3 发现泉、minute 18 开门互相冲突；改为 minute 0 可探索/施工，开门后 18 分钟触发首客的脚本表述，确定性 fixture 可直接以 tick 18 注入首客事件，不假装这是开门时点。
-- 员工 `workMinutesPerDay=600` 只在营业/排班工作分钟累计；关闭营业不计工资/工作分钟。工资 0.12 mon/工作分钟，清洁工清洁速率 2.5 load/min；通用手刷 3 load/min。数值若需调整只能改权威 JSON 并更新回放断言。
+- 时间用整数游戏分钟，体积用 L，长度用 m，面积用 m²，流量用 L/min，温度用摄氏度，货币用 mon，水质指数范围为 0–100。每秒默认推进 1 游戏分钟，可切换 3 倍速。场景表的 `clockOrigin` 为 `frontDeskOpened`，准备时间单独计算。
+- 每格边长 1 m，整数索引为 `(i,j)`。右手世界坐标 X 东、Y 上、Z 北，XZ 表示水平面，原点在场地西南角。新档泉眼位于 (12,13)，试浴池在汤屋前院 (12,7)。泉眼格心到最近池岸 5.5 m，两个 2.5 m 操作范围间留出 0.5 m。这个限制只校验默认布局，玩家自绘池保留选址自由。
+- 试浴池面积 1 m²，深 0.5 m，容量 500 L。营业最低水深 0.3 m，最低水质 45。无损耗时 15 桶共 300 L 刚好开门。首客入池也会检查水量，默认引导建议 16 桶。实际最低量和等候余量由 `minimumWaterL` 与 `suggestedWaterL` 从池面积和损耗率计算。
+- 开门后第 18 分钟首客到店，以后每 8 分钟到一位。单池正常接待时每位泡浴 8 分钟、结账 18 mon，前四笔结算分别在第 26、34、42、50 分钟。污染取自 `water.contaminationPerGuestMinute`，每客每分钟 0.15。污物负荷达到 55 或水质低于 45 时暂停新客入池。
+- 初始现金 240 mon。第四单后累计营业收入 72 mon、现金 312 mon，达到清扫灵解锁条件。雇佣费 90 mon。默认管线含首尾共 7 格，每格 8 mon，泵 60 mon，合计 116 mon。引导顺序为先招聘再铺管。自绘池与旧池按实际路线计费。
+- 确定性回放在前四次结算后按需手动清洁，第 50 分钟同一 tick 内清污、招聘和接管，余款 106 mon。首次供水在第 51 分钟，管道送达 11.916 L。清扫灵先捞污物，随后每分钟清理 2.5 单位负荷，营业时每分钟工资 0.12 mon。等待员工清污或延后操作会改变实玩时刻和余款。
+- `src/domain/scenario.ts` 在启动及单测中核对四份 JSON、最短岸距、时间线与采购。场景步骤使用稳定的动作名，`src/app/scenario.test.ts` 逐步执行并核对模拟事件。改动规则时一并更新数据、测试和[玩法说明](systems.md)。
 
 ## 2. 渲染与美术管线
 
@@ -36,6 +36,8 @@ type Event = Readonly<{ type: string; tick: Tick; entityId?: string; data: Reado
 ```
 
 ### 模拟层（`src/domain`, `src/application`）
+
+当前可调用接口见 [`GameSimulation`](../src/application/simulation.ts)，命令与返回值以 [`src/ports/types.ts`](../src/ports/types.ts) 为准。以下独立端口是后续拆分建议。
 
 ```ts
 interface TerrainPort {
@@ -75,13 +77,14 @@ interface PipePort {
 interface RendererAdapter {
   init(canvas: HTMLCanvasElement, opts: { forceWebGL: boolean; quality: "low" | "high" }): Promise<{ backend: "webgpu" | "webgl2" }>;
   render(frame: RenderFrame): void;
+  projectTarget(point: Vec2): { x: number; y: number } | undefined;
   resize(width: number, height: number, dpr: number): void;
   dispose(): void;
 }
-type RenderFrame = Readonly<{ terrain: TerrainSnapshot; water: WaterSnapshot; baths: readonly BathSnapshot[]; guests: readonly GuestView[]; selection?: SelectionView; tick: Tick }>;
+type RenderFrame = import("../src/adapters/renderer").RenderFrame;
 ```
 
-renderer 只消费快照/视图并发出渲染事件（如加载错误），不调用 `dig/pour/clean/hire`。相机/地形/池岸/水面/角色各自 renderer 子模块，资源创建和 dispose 归 renderer。3D 组可在 renderer 目录内拆分，不改 DTO。
+`frameFor(app)` 提供 `water.sources[].tile`，石圈、取水判定和指引共用同一格心。入浴灵客的 `bathPosition` 和管线目标都由实际浴池生成。`poolFocus` 在池形的中间横截线上取最宽水段的中点，避开凹口和内岛。`projectTarget` 把泉眼或最近池岸投影到画布 CSS 像素，视野外返回 `undefined`，入口改用方向指引。renderer 只消费快照/视图并发出渲染事件（如加载错误），不调用 `dig/pour/clean/hire`。相机/地形/池岸/水面/角色各自 renderer 子模块，资源创建和 dispose 归 renderer。3D 组可在 renderer 目录内拆分，不改 DTO。
 
 ### 交互 HUD 组（`src/ui`, `src/adapters/input`）
 
@@ -93,11 +96,11 @@ interface ViewModelPort { subscribe(listener: (vm: HudViewModel) => void): () =>
 interface InputAdapter { attach(canvas: HTMLCanvasElement, bus: GameCommandBus): () => void; setMode(mode: "firstPerson" | "build" | "ledger"): void; }
 ```
 
-HUD 只读 view model、派发命令；建造预览是临时 UI 状态，确认后才发 `CreatePool`/`SetTileHeight`/`PlaceDecoration`，取消和撤销只影响未结算编辑或提交明确反向命令。所有失败原因映射到可见中文提示。
+入口将经校验的首单、雇工与试浴池提示传给 `mountHud(root, vmPort, bus, guide)`。HUD 只读视图并派发命令。建造预览仅在确认后提交 `CreatePool`、`Dig` 或 `PlaceDecoration`。方向指引在相邻扇区边缘保留少量缓冲，距离计算和操作授权始终按实际坐标执行。
 
 ### 入口集成组（`src/app`, `src/ports`, `src/adapters/persistence`, `src/content`）
 
-组合根 `createGameApp(deps: AppDependencies): Promise<GameApp>` 注入各 port、固定 tick 时钟、命令总线、存档和事件总线；`GameApp.start/stop/save/load` 管生命周期。集成组维护 JSON schema 校验与数据加载，生成领域快照和 HUD view model，定义 `GameCommand` discriminated union、事件契约及跨域事务顺序。不可偷偷修改策划数值或在 app 中复制领域规则。
+入口 `start(root)` 装配各适配器与固定步进时钟。`createGameApp(saved?: SaveGame | null): Promise<GameApp>` 验证内容并新建或恢复模拟。`GameApp.save()` 生成 v1 命令日志，新增可选 `starterTile`。旧档按原顶点和管线逐条恢复，未砌岸且已开挖旧池位的存档沿用旧目标。没有旧池施工记录的空档采用新布局。
 
 ## 4. 目录与并行边界
 
@@ -121,7 +124,7 @@ docs/{experience,flows,architecture,art-direction}.md
 
 桌面 1080p 基线：常态 60 fps、低档 ≥30 fps；CPU 主线程 P95 <12 ms，GPU P95 <16 ms；首屏可交互 <8 s；JS 初始 gzip <2 MB（含 Three.js）；首场景显存目标 <512 MB。测试场景 8k tiles、100 灵客、2k 装饰实例、一池；两后端各跑 60 秒，记录设备/浏览器/分辨率。低档 DPR ≤1、关闭反射和软阴影、降低远景装饰，模拟 tick 不变。用 chunk mesh、实例化、LOD、视锥裁剪和显式 dispose 控预算。
 
-测试：领域单元测挖掘边界、池多边形、守恒/溢流、污染清洁、现金门槛与管线流量；属性测多边形三角化、状态存档往返、seed 重放 hash。Playwright 首日流程断言首客 18、结账 26、最低水量 300 L、UI 反馈。renderer smoke 测默认 backend 与 forceWebGL；无 WebGPU 设备标注未运行，不冒充通过。CI 性能回归稳定后 >15% 阻断。
+单测覆盖挖掘、池形、守恒与溢流、清洁、经济、距离、布局、存档回放和场景结算时点。Playwright 在生产构建执行真实键鼠操作，验证 16 桶往返、远距拒绝、双视角、首单、清扫灵、引泉和读档。WebGPU 以画布实际配置为准，强制 WebGL 2 单独回归。性能指标属于后续压力测试目标。
 
 GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本地预览和仓库子路径加载。通过手动工作流 pages.yml 执行安装、测试、构建和发布，再用公开 URL 验证两种后端和刷新恢复。
 

@@ -1,5 +1,6 @@
 import type { BathSnapshot, CommandError, CommandReceipt, DomainEvent, EconomySnapshot, GameCommand, GameCommandBus, HudViewModel, PoolId, Result, Tile, Vec2, ViewModelPort } from '../ports/types';
 import type { GameConfig, PoolSnapshot, WaterLedger, WaterSnapshot } from '../domain/types';
+import { minimumWaterL, scenarioIssues } from '../domain/scenario';
 import { Terrain } from '../domain/terrain';
 import { validatePoolPolygon, polygonArea } from '../domain/geometry';
 import { addGuestUse, bathSnapshot, cleanBath, type BathState } from '../domain/bath';
@@ -40,7 +41,7 @@ export class GameSimulation implements GameCommandBus, ViewModelPort {
   private quality = 100;
   private hint = '找出泉眼，逐铲挖出第一口池';
   constructor(readonly config: GameConfig, options: SimulationOptions = {}) {
-    const b = config.balance, springTile = options.springTile ?? { i: 14, j: 12 };
+    const b = config.balance, springTile = options.springTile ?? config.scenario.springTile;
     this.terrain = new Terrain({ width: options.width ?? 32, depth: options.depth ?? 32, tileSizeM: b.terrain.tileSizeM, surfaceHeightM: b.terrain.surfaceHeightM, bedrockHeightM: b.terrain.bedrockHeightM, digRateM3PerMinute: b.terrain.digRateM3PerMinute, springTile, springDepthM: b.spring.discoveryDepthM, detectRadiusTiles: b.spring.detectRadiusTiles });
     this.sources = [{ id: 'spring_01', tile: springTile, flowLPerMinute: b.spring.initialFlowLPerMinute, quality: b.spring.quality, temperatureC: b.spring.temperatureC, discovered: false }];
     const roles = config.staff.roles.map(r => ({ id: String(r.id), hireCostMon: Number(r.hireCostMon), wageMonPerMinute: Number(r.wageMonPerMinute), unlockRevenueMon: Number(r.unlockRevenueMon), cleanLoadPerMinute: Number(r.cleanLoadPerMinute ?? 0) })) as StaffRole[];
@@ -149,7 +150,7 @@ export class GameSimulation implements GameCommandBus, ViewModelPort {
     pool.lined = true; this.revision++; return ok({ alreadyLined: false });
   }
   setOpen(open: boolean) { if (open && !this.canOpen()) return false; this.frontDeskOpen = open; if (open) this.openTick = this.tick; this.hint = open ? '营业中：灵客正在路上' : '闭店中：可自由施工与准备'; this.revision++; return true; }
-  canOpen(): boolean { return [...this.pools.values()].some(p => p.volumeL >= p.areaM2 * this.config.balance.water.poolMinimumGuestDepthM * 1000 && p.quality >= this.config.balance.guests.minimumQuality); }
+  canOpen(): boolean { return [...this.pools.values()].some(p => p.volumeL >= minimumWaterL(p.areaM2, this.config.balance) && p.quality >= this.config.balance.guests.minimumQuality); }
   connectPipe(sourceId: string, poolId: string, tiles: readonly Tile[]) {
     const source = this.sources.find(s => s.id === sourceId), pool = this.pools.get(poolId);
     if (!source?.discovered) return err('NO_SOURCE' as const); if (!pool) return err('NO_POOL' as const);
@@ -209,7 +210,7 @@ export class GameSimulation implements GameCommandBus, ViewModelPort {
     const id = `guest_${String(this.nextGuest++).padStart(3, '0')}`;
     const guest: Guest = { id, state: 'arriving', arrivedAt: this.tick, comfort: pool.quality };
     events.push(event('GuestArrived', this.tick, id, { poolId: pool.id }));
-    const minL = pool.areaM2 * this.config.balance.water.poolMinimumGuestDepthM * 1000;
+    const minL = minimumWaterL(pool.areaM2, this.config.balance);
     if (pool.volumeL >= minL && pool.quality >= this.config.balance.guests.minimumQuality && pool.dirtyLoad < this.config.balance.guests.dirtyThreshold) {
       guest.state = 'bathing'; guest.poolId = pool.id; guest.endsAt = this.tick + this.config.balance.guests.bathDurationMinutes; pool.guestIds.push(id);
       events.push(event('GuestServiceStarted', this.tick, id, { poolId: pool.id, endsAt: guest.endsAt }));
@@ -233,17 +234,5 @@ export class GameSimulation implements GameCommandBus, ViewModelPort {
   get guestsSnapshot() { return this.guests.map(g => ({ ...g })); }
   get decorationSnapshot() { return this.decorations.map(d => ({ kind: d.kind, tile: { ...d.tile } })); }
   automationReady(poolId: string): boolean { return this.pipes.some(p => p.poolId === poolId && p.connected && p.hasPump && p.flowLPerMinute > 0); }
-  validateScenario(): readonly string[] {
-    const issues: string[] = [];
-    const scenarioMin = Number(this.config.scenario.firstOrder['requires'] && (this.config.scenario.firstOrder['requires'] as Record<string, unknown>)['poolVolumeL']);
-    const liveMin = this.config.balance.water.poolMinimumGuestDepthM * 1000;
-    if (Number.isFinite(scenarioMin) && scenarioMin !== liveMin) issues.push(`SCENARIO_POOL_THRESHOLD_CONFLICT:${scenarioMin}!=${liveMin}`);
-    const expectedAutomation = this.config.scenario.firstAutomation['targetMinute'];
-    const scenarioSteps = this.config.scenario.reproducibleRun['steps'];
-    if (typeof expectedAutomation === 'number' && Array.isArray(scenarioSteps)) {
-      const final = scenarioSteps.find((s: unknown) => typeof s === 'object' && s !== null && 'action' in s && String((s as { action: unknown }).action).includes('automatic refill')) as { atMinute?: number } | undefined;
-      if (final && final.atMinute !== expectedAutomation) issues.push(`SCENARIO_AUTOMATION_MINUTE_CONFLICT:${expectedAutomation}!=${final.atMinute}`);
-    }
-    return issues;
-  }
+  validateScenario(): readonly string[] { return scenarioIssues(this.config); }
 }

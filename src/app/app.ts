@@ -1,9 +1,11 @@
 import { GameSimulation } from '../application/simulation';
 import { content, validateContent } from '../content/load';
+import { minimumWaterL } from '../domain/scenario';
 import type { GameCommand, GameCommandBus, HudViewModel, Tile, ViewModelPort } from '../ports/types';
 
-export const spring = { i: 12, j: 13 };
-export const starter = { i: 10, j: 13 };
+export const spring = content.scenario.springTile;
+export const starter = content.scenario.starterPool.tile;
+const legacyStarter = { i: 10, j: 13 };
 export const sourceId = 'spring_01';
 export const bucketId = 'bucket_01';
 export const initialPose = { x: 5, z: 15.8, yaw: -.56, pitch: -.13 };
@@ -18,6 +20,7 @@ export type SaveGame = {
   actions: Entry[];
   pose: typeof initialPose;
   tool: string;
+  starterTile?: Tile;
   selected?: string;
 };
 const commands = new Set(['SetMode','Dig','FillBucket','Pour','Clean','OpenFrontDesk','Hire','CreatePool','ConnectPipe','PlaceDecoration']);
@@ -27,6 +30,7 @@ const makeSimulation = () => new GameSimulation(content, {
 
 /** Replay only accepted commands, preserving their order within each simulation minute. */
 export class GameApp implements GameCommandBus, ViewModelPort {
+  constructor(readonly starterTile: Tile = starter) {}
   readonly simulation = makeSimulation();
   readonly actions: Entry[] = [];
   readonly listeners = new Set<(vm: HudViewModel) => void>();
@@ -41,7 +45,7 @@ export class GameApp implements GameCommandBus, ViewModelPort {
     return ledger.bucketInputL - ledger.bucketOutputL;
   }
   get minimumL() {
-    return (this.pool?.areaM2 ?? content.scenario.starterPool.areaM2) * content.balance.water.poolMinimumGuestDepthM * 1000;
+    return minimumWaterL(this.pool?.areaM2 ?? content.scenario.starterPool.areaM2, content.balance);
   }
   getSnapshot(): HudViewModel {
     const sim = this.simulation, vm = sim.getSnapshot(), pool = this.pool;
@@ -85,14 +89,21 @@ export class GameApp implements GameCommandBus, ViewModelPort {
   }
   save(): SaveGame {
     return { schemaVersion: 1, tick: this.simulation.currentTick, actions: structuredClone(this.actions),
-      pose: { ...this.pose }, tool: this.tool, selected: this.selected };
+      pose: { ...this.pose }, tool: this.tool, selected: this.selected, starterTile: { ...this.starterTile } };
   }
   static async restore(data: SaveGame) {
     if (data?.schemaVersion !== 1 || !Number.isSafeInteger(data.tick) || data.tick < 0 || data.tick > 1_000_000 ||
         !Array.isArray(data.actions) || data.actions.length > 100_000 ||
         !data.pose || ![data.pose.x, data.pose.z, data.pose.yaw, data.pose.pitch].every(Number.isFinite) ||
         !['dig', 'bucket', 'brush', 'interact'].includes(data.tool)) throw Error('存档格式不正确');
-    const app = new GameApp();
+    // Pre-layout journals already contain exact pool outlines and pipe tiles. Preserve unfinished digs too.
+    const startedLegacyPool = data.actions.some(entry => entry?.command?.type === 'Dig' &&
+      entry.command.tile?.i === legacyStarter.i && entry.command.tile?.j === legacyStarter.j);
+    const tile = data.starterTile ?? (startedLegacyPool ? legacyStarter : starter);
+    const app = new GameApp({ i: tile.i, j: tile.j });
+    if (!Number.isInteger(tile.i) || !Number.isInteger(tile.j) || !app.simulation.terrain.contains(tile)) {
+      throw Error('存档中的试浴池位置无效');
+    }
     for (const { tick, command } of data.actions) {
       if (!Number.isInteger(tick) || tick < app.simulation.currentTick || tick > data.tick || !commands.has(command?.type) ||
           (command.type === 'SetMode' && !['build', 'ledger', 'firstPerson'].includes(command.mode)) ||

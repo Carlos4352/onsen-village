@@ -21,16 +21,19 @@ export function nearestBank(from: Vec2, vertices: readonly Vec2[]) {
   return nearest;
 }
 
-export function reachTo(pose: Pose, target: Vec2) {
+export function reachTo(pose: Pose, target: Vec2, previousDirection?: string) {
   const dx = target.x - pose.x, dz = target.z - pose.z;
   const distance = Math.hypot(dx, dz);
   const angle = Math.atan2(dx, -dz) + pose.yaw;
-  const direction = directions[(Math.round(angle * 4 / Math.PI) % 8 + 8) % 8];
+  // A small overlap between adjacent sectors keeps the cue from flickering between W and WA.
+  const previous = directions.indexOf(previousDirection ?? '');
+  const keepPrevious = previous >= 0 && Math.cos(angle - previous * Math.PI / 4) >= Math.cos(Math.PI / 6);
+  const direction = directions[keepPrevious ? previous : (Math.round(angle * 4 / Math.PI) % 8 + 8) % 8];
   return {target, distance, direction, allowed: distance <= interactionRangeM + 1e-9};
 }
 
 /** Live labor is checked once at the runtime boundary. Historic saves replay accepted commands. */
-export function laborReach(app: GameApp, command?: GameCommand) {
+export function laborReach(app: GameApp, command?: GameCommand, previousDirection?: string) {
   if (!command) return;
   let point: Vec2 | undefined;
   switch (command.type) {
@@ -47,5 +50,5 @@ export function laborReach(app: GameApp, command?: GameCommand) {
     }
     default: return;
   }
-  return point && reachTo(app.pose, point);
+  return point && reachTo(app.pose, point, previousDirection);
 }

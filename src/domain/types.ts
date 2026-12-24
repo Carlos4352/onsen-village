@@ -6,19 +6,20 @@ export const clamp = (v: number, lo: number, hi: number): number => Math.max(lo,
 
 export interface BalanceConfig {
   schemaVersion: number;
+  player: { interactionRangeM: number };
   simulation: { tickMinutes: number; openingCash: number; startingInventory: { bucket: number } };
   terrain: { tileSizeM: number; surfaceHeightM: number; bedrockHeightM: number; digRateM3PerMinute: number; wallLeakBaseLPerM2PerMinute: number; linerLeakMultiplier: number; unlinedLeakMultiplier: number };
   spring: { detectRadiusTiles: number; discoveryDepthM: number; initialFlowLPerMinute: number; quality: number; temperatureC: number };
   water: { bucketCapacityL: number; poolTargetDepthM: number; poolMinimumGuestDepthM: number; evaporationLPerM2PerMinute: number; cleanWaterQuality: number; contaminationPerGuestMinute: number; manualDrainLPerMinute: number; drainDirtyLoadRemovalFraction: number };
   network: { pipeMaxFlowLPerMinute: number; pipeBuildCostMonPerTile: number; pipeLeakFractionPerTilePerMinute: number; pumpCostMon: number; pumpFlowLPerMinute: number };
   guests: { firstOrderMinute: number; arrivalIntervalMinutes: number; maxQueue: number; basePriceMon: number; bathDurationMinutes: number; minimumQuality: number; dirtyThreshold: number; serviceRatingMinimum: number; paymentOnCompletion: boolean };
-  staff: { unlockMinuteByRevenue: number; hireCostMon: number; wageMonPerMinute: number; cleanerSkillLoadPerMinute: number; cleanerCleanLoadPerMinute: number; workerCarryCapacityL: number };
+  staff: { unlockRevenueMon: number; hireCostMon: number; wageMonPerMinute: number; cleanerCleanLoadPerMinute: number; workerCarryCapacityL: number };
   economy: { maxDebtMon: number };
-  progression: { stages: readonly { id: string; cashGateMon: number }[] };
+  progression: { stages: readonly { id: string; revenueGateMon: number }[] };
 }
 export interface ItemConfig { schemaVersion: number; items: readonly Readonly<Record<string, unknown>>[] }
 export interface StaffConfig { schemaVersion: number; roles: readonly Readonly<Record<string, unknown>>[] }
-export interface ScenarioConfig { schemaVersion: number; firstOrder: Readonly<Record<string, unknown>>; starterPool: Readonly<Record<string, unknown>>; firstAutomation: Readonly<Record<string, unknown>>; reproducibleRun: Readonly<Record<string, unknown>> }
+export type ScenarioConfig = typeof import('../../data/scenario.json');
 export interface GameConfig { balance: BalanceConfig; items: ItemConfig; staff: StaffConfig; scenario: ScenarioConfig }
 
 export interface TerrainRules { width: number; depth: number; tileSizeM: number; surfaceHeightM: number; bedrockHeightM: number; digRateM3PerMinute: number; springTile: Tile; springDepthM: number; detectRadiusTiles: number }

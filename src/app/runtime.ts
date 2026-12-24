@@ -26,7 +26,10 @@ export async function start(root: HTMLElement) {
   const renderer = createRendererAdapter();
   const info = await renderer.init(canvas, { forceWebGL: opts.get('backend') === 'webgl2', quality: opts.get('quality') === 'low' ? 'low' : 'high' });
   app.backend = info.backend;
-  root.replaceChildren(canvas, hud, controls);
+  const waypoint = document.createElement('div');
+  waypoint.className = 'waypoint';
+  waypoint.hidden = true;
+  root.replaceChildren(canvas, hud, controls, waypoint);
   const tools = document.createElement('nav');
   tools.className = 'build-options';
   tools.setAttribute('aria-label', '建造工具');
@@ -36,13 +39,14 @@ export async function start(root: HTMLElement) {
   resize();
   const abort = new AbortController();
   const signal = abort.signal;
-  window.addEventListener('resize', resize, { signal });
+  window.addEventListener('resize', () => { resize(); updateReach(); }, { signal });
   let mode: HudViewModel['mode'] | undefined;
   let buildTool = 'pool';
   let speed = 1, dirty = false, busy = false, assisted = false;
   let target: WorldPoint | undefined;
   let messageUntil = 0;
   let rejectedTarget: GameCommand | undefined;
+  let lastDirection: string | undefined;
   const taskNames: Partial<Record<GameCommand['type'],string>> = {
     Dig:'挖掘', FillBucket:'取水', Pour:'倒水', Clean:'清洁', CreatePool:'砌岸', ConnectPipe:'铺管', PlaceDecoration:'摆放',
   };
@@ -69,7 +73,7 @@ export async function start(root: HTMLElement) {
         if (vertices.length > 1 && vertices[0].x === vertices.at(-1)!.x && vertices[0].z === vertices.at(-1)!.z) vertices.pop();
         command = { type: 'CreatePool', vertices };
       }
-      const reach = mode !== 'build' ? laborReach(app, command) : undefined;
+      const reach = mode !== 'build' ? laborReach(app, command, lastDirection) : undefined;
       if (reach && !reach.allowed) {
         message(tooFar(command, reach));
         rejectedTarget = command;
@@ -87,7 +91,7 @@ export async function start(root: HTMLElement) {
           if (e.type === 'WaterPoured' && Number(e.data.spilledL) > 0) message('池满，溢出 ' + Number(e.data.spilledL).toFixed(1) + ' 升');
           if (e.type === 'StaffHired') message('清扫灵已到岗');
           if (e.type === 'PipeConnected') message('引泉泵已启动');
-          if (e.type === 'PoolCreated') message('池岸已砌好，切回现场即可搬水');
+          if (e.type === 'PoolCreated') message(mode === 'build' ? '池岸已砌好，切回现场即可搬水' : '池岸已砌好，按标记去泉眼打水');
         }
         if (command.type !== 'SetMode') save();
       } else message(({ NOT_READY:'水量或水质未达标', NOT_FOUND:'请对准目标', INVALID_COMMAND:'请检查位置、池形或工具', LOCKED:'累计收入还未达到要求', INSUFFICIENT_CASH:'零钱不足', OUT_OF_REACH:'请走近目标' })[result.error]);
@@ -113,20 +117,26 @@ export async function start(root: HTMLElement) {
           const forward = Math.cos(pitch) - up * Math.sin(pitch);
           const hit = { x: px + distance * (right * Math.cos(yaw) - forward * Math.sin(yaw)),
             z: pz - distance * (right * Math.sin(yaw) + forward * Math.cos(yaw)) };
-          if (poolAt(app, hit) || Math.hypot(hit.x - (spring.i + 1), hit.z - spring.j) < 1.25) {
+          if (poolAt(app, hit) || Math.hypot(hit.x - (spring.i + .5), hit.z - (spring.j + .5)) < 1.25) {
             center = hit; i = Math.floor(hit.x); j = Math.floor(hit.z);
           }
         }
       }
       const poolId = point.poolId ?? poolAt(app, center);
-      const isSpring = !poolId && Math.hypot(center.x - (spring.i + 1), center.z - spring.j) <= 1.5;
+      const isSpring = !poolId && Math.hypot(center.x - (spring.i + .5), center.z - (spring.j + .5)) <= 1.5;
       target = { i, j, ...center, poolId, springId: isSpring ? sourceId : undefined,
         target: poolId ? 'pool' : isSpring ? 'spring' : 'terrain' };
       return target;
     },
     getContext: () => ({ bucketId, springId: sourceId, poolId: target ? target.poolId : app.selected }),
   });
-  const unmount = mountHud(hud, app, bus);
+  const { firstOrder, firstAutomation, starterPool, reproducibleRun } = content.scenario;
+  const unmount = mountHud(hud, app, bus, {
+    ...firstAutomation.recommendedStaff, unlockRevenueMon: firstAutomation.unlockRevenueMon,
+    revenueGateMinute: reproducibleRun.expected.revenueGateMinute,
+    minimumL: firstOrder.requires.poolVolumeL, recommendedBuckets: starterPool.recommendedBuckets,
+    priceMon: firstOrder.priceMon,
+  });
   const detach = input.attach(canvas, bus);
   tools.addEventListener('click', e => {
     const tool = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-build]')?.dataset.build;
@@ -164,19 +174,32 @@ export async function start(root: HTMLElement) {
   const compass = find('.reach');
   function updateReach(action = nextAction(app)) {
     if (rejectedTarget) {
-      const current = laborReach(app, rejectedTarget);
+      const current = laborReach(app, rejectedTarget, lastDirection);
       if (!current || performance.now() > messageUntil) rejectedTarget = undefined;
       else if (current.allowed) {
         message('已走近 · 可以' + taskNames[rejectedTarget.type]);
         messageUntil = 0;
       } else find('.work-detail').textContent = tooFar(rejectedTarget, current);
     }
-    const reach = mode === 'firstPerson' && !app.paused ? laborReach(app, action.command) : undefined;
+    const reach = mode === 'firstPerson' && !app.paused ? laborReach(app, action.command, lastDirection) : undefined;
+    lastDirection = reach?.direction;
     compass.hidden = !reach;
+    waypoint.hidden = !reach;
     if (!reach) return;
     compass.dataset.allowed = String(reach.allowed);
     compass.textContent = (reach.allowed ? '✓ ' : reach.direction + ' ') + reach.distance.toFixed(2) + ' m';
     compass.title = '靠近至 ' + interactionRangeM + ' 米内即可操作';
+    const projected = renderer.projectTarget(reach.target);
+    const onScreen = projected && projected.x > 350 && projected.x < innerWidth - 350 &&
+      projected.y > 115 && projected.y < innerHeight - 115;
+    const toSpring = action.destination?.i === spring.i && action.destination.j === spring.j;
+    const name = toSpring && (action.command?.type === 'FillBucket' || action.command?.type === 'Dig') ?
+      '泉眼' : app.pool ? '汤池岸边' : '试浴池';
+    waypoint.dataset.located = String(!!onScreen);
+    waypoint.dataset.allowed = String(reach.allowed);
+    waypoint.style.left = onScreen ? projected.x + 'px' : '50%';
+    waypoint.style.top = onScreen ? projected.y + 'px' : '108px';
+    waypoint.textContent = name + '　' + (reach.allowed ? '✓ 按 F' : reach.direction);
   }
   function sync(vm: HudViewModel) {
     if (mode !== vm.mode) {
@@ -200,20 +223,24 @@ export async function start(root: HTMLElement) {
     const buildHint = buildTool === 'pool' ? '单击落点，双击收边 · 右键取消' : '单击地块操作 · 选择画池可继续描边';
     find('.work-note').textContent = app.paused ? '经营已暂停' : mode === 'build' ? buildHint : action.hint;
     find('.do').textContent = app.paused ? '继续经营' : mode === 'build' ? '返回现场' : action.label;
+    const pumped = app.selected && sim.automationReady(app.selected);
+    const supply = pumped ? ' · 已供 ' + sim.getWaterLedger().pipeInputL.toFixed(1) + ' L' : '';
     if (performance.now() > messageUntil) {
-      const pumped = app.selected && sim.automationReady(app.selected);
-      const delivery = pumped ? '引泉运行中 · 已供 ' + sim.getWaterLedger().pipeInputL.toFixed(1) + ' L' : '木桶 ' + app.bucketL + ' L';
+      const delivery = pumped ? '引泉运行中' + supply : '木桶 ' + app.bucketL + ' L';
       const outOfReach = mode === 'firstPerson' && !compass.hidden && compass.dataset.allowed === 'false';
       find('.work-detail').textContent = outOfReach && !assisted
         ? 'WASD 走近至 ' + interactionRangeM + ' 米内 · F 操作 · 木桶 ' + app.bucketL + ' L'
         : delivery + '　·　累计溢流 ' + sim.waterSnapshot().cumulativeSpillL.toFixed(1) + ' L';
     }
     find('.spring .pill').textContent = vm.springFlowLPerMinute ? '已出水' : '未发现';
-    find('.spring p').textContent = vm.springFlowLPerMinute ? '热泉 ' + content.balance.spring.temperatureC + ' ℃' : '寻找庭院石圈上方的蒸汽';
+    find('.spring p').textContent = vm.springFlowLPerMinute ? '热泉 ' + content.balance.spring.temperatureC + ' ℃' + supply : '寻找庭院石圈上方的蒸汽';
     find('.meter i').style.width = vm.springFlowLPerMinute ? '100%' : '0%';
     find('.capacity').textContent = ' / ' + Math.round(vm.capacityL!) + ' L';
     find('.pool-meter i').style.width = Math.min(100, vm.waterL / vm.capacityL! * 100) + '%';
-    find('.threshold').textContent = vm.solidWaste ? '请捞走污物 ' + vm.solidWaste + ' 处' : sim.canOpen() ? '水量和水质已达标' : '距开门还差 ' + Math.max(0, Math.ceil(vm.minimumL! - vm.waterL)) + ' L';
+    const missing = Math.ceil(vm.minimumL! - vm.waterL);
+    find('.threshold').textContent = vm.solidWaste ? '请捞走污物 ' + vm.solidWaste + ' 处' :
+      missing > 0 ? '开门需 ' + Math.ceil(vm.minimumL!) + ' L · 还差 ' + missing + ' L' :
+      vm.quality < content.balance.guests.minimumQuality ? '水量足够，请先刷洗池壁' : '水量和水质已达标';
     find('.guests').textContent = vm.guestCount + ' / ' + sim.guestsSnapshot.filter(g => g.state === 'arriving').length;
     if (vm.staffCount) find('.staff-empty').textContent = '清扫灵 ' + vm.staffCount + ' 位在岗';
     const stage = vm.revenueMon ? 4 : sim.canOpen() ? 3 : app.pool ? 2 : vm.springFlowLPerMinute ? 1 : 0;
@@ -343,7 +370,7 @@ export async function start(root: HTMLElement) {
         for (const e of events) {
           if (e.type === 'GuestServiceCompleted') message('灵客离店 · 收入 ' + e.data.paidMon + ' mon');
           if (e.type === 'GuestServiceStarted') message('灵客已入池');
-          if (e.type === 'SolidWasteCreated') message('池中有污物，请用刷子清理');
+          if (e.type === 'SolidWasteCreated' && e.entityId && sim.getPool(e.entityId)?.solidWaste) message('池中有污物，请用刷子清理');
         }
         if (sim.currentTick % 15 === 0 && (dirty || app.actions.length)) save();
       }
