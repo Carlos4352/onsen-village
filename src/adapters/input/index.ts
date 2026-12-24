@@ -32,14 +32,14 @@ export function createInputAdapter(options: InputAdapterOptions = {}): InputAdap
     const key = e.key.toLowerCase();
     if (key === 'v') { e.preventDefault(); setMode(mode === 'build' ? 'firstPerson' : 'build'); dispatch({ type: 'SetMode', mode }); return; }
     if (key === 'tab') { e.preventDefault(); setMode(mode === 'ledger' ? 'firstPerson' : 'ledger'); dispatch({ type: 'SetMode', mode }); return; }
-    if (key === 'escape') { if (drawing.length) { drawing=[]; emit('preview', { vertices: [] }); } if (document.pointerLockElement) void document.exitPointerLock(); return; }
+    if (key === 'escape') { if (drawing.length) { drawing=[]; emit('preview', { vertices: [] }); } if (mode === 'ledger') { setMode('firstPerson'); dispatch({ type:'SetMode', mode:'firstPerson' }); window.dispatchEvent(new CustomEvent('onsen:mode',{detail:{mode:'firstPerson'}})); } if (document.pointerLockElement) void document.exitPointerLock(); return; }
     if (key === 'z' && e.ctrlKey) { if(mode==='build'&&drawing.length){drawing.pop();emit('preview',{vertices:[...drawing]});}else emit('undo'); return; }
     if (/^[1-4]$/.test(key)) { tool = ({'1':'dig','2':'bucket','3':'brush','4':'interact'} as Record<string,string>)[key]; emit('tool', { tool }); return; }
     if (key === 'f' || key === 'e') { emit('interact', { point: lastPoint }); return; }
     if (['w','a','s','d','shift',' '].includes(key)) { held.add(key); emit('movement', { keys: [...held] }); if (key === ' ' && !e.repeat) emit('pause'); }
   };
   const onKeyUp = (e: KeyboardEvent) => { held.delete(e.key.toLowerCase()); emit('movement', { keys: [...held] }); };
-  const onMouseMove = (e: MouseEvent) => { if (document.pointerLockElement === canvasRef || lookDragging) emit('look', { dx: e.movementX, dy: e.movementY }); lastPoint = pointAt(e); emit('hover', { point: lastPoint }); };
+  const onMouseMove = (e: MouseEvent) => { const rightHeld=Boolean(e.buttons&2); if(lookDragging&&!rightHeld&&document.pointerLockElement!==canvasRef)lookDragging=false; if (document.pointerLockElement === canvasRef || (mode==='firstPerson'&&(rightHeld||lookDragging))) emit('look', { dx: e.movementX, dy: e.movementY }); lastPoint = pointAt(e); emit('hover', { point: lastPoint }); };
   const performAction = () => {
     if (mode !== 'firstPerson' || !lastPoint) return;
     const now = performance.now(); if (now - lastActionAt < 300) return; lastActionAt = now;

@@ -1,13 +1,24 @@
 import { expect, test } from '@playwright/test';
 
+const errors = new WeakMap<object, string[]>();
+test.beforeEach(async ({page}) => {
+  const failures: string[] = [];
+  errors.set(page, failures);
+  page.on('response', response => { if (response.status() >= 400) failures.push(response.status() + ' ' + response.url()); });
+  page.on('requestfailed', request => failures.push(request.url() + ' ' + request.failure()?.errorText));
+  page.on('pageerror', e => failures.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') failures.push(m.location().url + ' ' + m.text()); });
+});
+test.afterEach(async ({page}) => {
+  expect(errors.get(page)).toEqual([]);
+});
+
 for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐桶注水、首单与刷新读档', async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on('response', response => { if (response.status() >= 400) errors.push(response.status() + ' ' + response.url()); });
-  page.on('requestfailed', request => errors.push(request.url() + ' ' + request.failure()?.errorText));
-  page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.location().url + ' ' + m.text()); });
   await page.goto('?backend=' + backend + '&quality=low');
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#app')).toHaveAttribute('data-mode','firstPerson');
+  await expect(page.locator('.crosshair')).toBeVisible();
+  await expect(page.locator('.build-options')).toBeHidden();
   const gl = await page.locator('canvas').evaluate(c => !!(c as HTMLCanvasElement).getContext('webgl2'));
   if (backend === 'webgl2') expect(gl).toBe(true);
   await expect(page.locator('.backend')).toHaveText(gl ? 'WEBGL2' : 'WEBGPU');
@@ -61,22 +72,68 @@ for (const backend of ['webgl2', 'auto']) test(backend + ' 庭院、俯视、逐
   await expect(page.locator('.ledger-revenue')).toHaveText('18 mon');
   await page.keyboard.press('Tab');
   await expect(page.locator('.ledger-overlay')).toBeHidden();
-  expect(errors).toEqual([]);
+  // Continue the same paid game. The management panel freezes time while hiring.
+  if (backend === 'webgl2') {
+    const readNumber = async (selector: string) => Number.parseFloat(await page.locator(selector).innerText());
+    for (const money of [36, 54, 72]) {
+      await expect(page.locator('.revenue')).toHaveText(money + ' mon', { timeout: 18000 });
+      if (money < 72) await act('刷洗池壁');
+    }
+    await expect(page.locator('.threshold')).toContainText('污物 1 处');
+    await page.locator('.staff-open').click();
+    await expect(page.locator('.cash')).toHaveText('312 mon');
+    const dirtyQuality = await readNumber('.quality');
+    await page.screenshot({path: info.outputPath('fourth-guest.png')});
+    await page.locator('.hire-cleaner').click();
+    await expect(page.locator('.staff-empty')).toContainText('1 位在岗');
+    await expect(page.locator('.cash')).toHaveText('222 mon');
+    await page.locator('.panel-close').click();
+    await expect(page.locator('.threshold')).not.toContainText('污物');
+    await expect.poll(() => readNumber('.quality'), {timeout:5000}).toBeGreaterThan(dirtyQuality);
+    const cleanQuality = await readNumber('.quality');
+    await expect(page.locator('.work-note')).toContainText('3 格 · 共 84 mon');
+    const volume = await readNumber('.volume');
+    const before = await readNumber('.cash');
+    await act('安装泵和管线');
+    const after = await readNumber('.cash');
+    expect(before-after).toBeGreaterThanOrEqual(84);
+    expect(before-after).toBeLessThanOrEqual(85);
+    await expect.poll(() => readNumber('.volume')).toBeGreaterThan(volume);
+    await expect(page.locator('.work-detail')).toContainText('引泉运行中');
+    const delivered = await readNumber('.volume');
+    await page.screenshot({path: info.outputPath('automated.png')});
+    await page.locator('.save').click();
+    await page.reload();
+    await expect(page.locator('.staff-empty')).toContainText('1 位在岗', {timeout:30000});
+    await expect(page.locator('.work-detail')).toContainText('引泉运行中');
+    await expect.poll(() => readNumber('.volume')).toBeGreaterThan(delivered);
+    await expect(page.locator('.status')).toHaveText('营业中');
+    console.log('四客后雇工、铺管与读档', {dirtyQuality,cleanQuality,before,after,volume,delivered,
+      restored:await readNumber('.volume'), ledger:await page.locator('.work-detail').innerText()});
+    await page.screenshot({path: info.outputPath('automation-restored.png')});
+  }
 });
 
 test('默认后端及双视角初始化', async ({ page }, info) => {
-  page.on('console', m => { if (m.type() === 'error') console.log(m.text()); });
-  page.on('pageerror', e => console.log(e.message));
   await page.goto('./');
   await expect(page.locator('canvas, .loading a')).toBeVisible({ timeout: 30000 });
   expect(await page.locator('.loading a').count()).toBe(0);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#app')).toHaveAttribute('data-mode','firstPerson');
+  await expect(page.locator('.crosshair')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('new-game.png') });
   console.log('Selected backend', await page.locator('.backend').textContent());
   const isWebGL = await page.locator('canvas').evaluate(c => !!(c as HTMLCanvasElement).getContext('webgl2'));
   await expect(page.locator('.backend')).toHaveText(isWebGL ? 'WEBGL2' : 'WEBGPU');
   await page.locator('[data-mode="build"]').click();
   await expect(page.locator('#app')).toHaveAttribute('data-mode','build');
   await page.screenshot({ path: info.outputPath('default.png') });
+  await page.locator('.save').click();
+  await page.reload();
+  await expect(page.locator('#app')).toHaveAttribute('data-mode','build', {timeout:30000});
+  await expect(page.locator('.build-options')).toBeVisible();
+  await expect(page.locator('.crosshair')).toBeHidden();
+  await page.screenshot({ path: info.outputPath('restored-build.png') });
   await page.locator('[data-build="dig"]').click();
   await page.mouse.click(685, 375);
   await page.locator('[data-build="pool"]').click();
@@ -92,13 +149,22 @@ test('默认后端及双视角初始化', async ({ page }, info) => {
   await page.screenshot({ path: info.outputPath('free-pool.png') });
 });
 
-test('现场用木桶瞄准泉眼取水，再瞄准试浴池倒水', async ({page}) => {
+test('现场用木桶瞄准泉眼取水，再瞄准试浴池倒水', async ({page}, info) => {
   await page.goto('?backend=webgl2&quality=low');
   const action = page.locator('.do');
   await expect(action).toBeVisible({timeout:30000});
   for (let i=0;i<4;i++) {
     await page.keyboard.press('f');
     await expect(action).toBeEnabled({timeout:20000});
+    if (i === 1) {
+      // Photograph the middle of the 420 ms swing and the same view once it settles.
+      await page.waitForTimeout(125);
+      const clip = { x: 925, y: 135, width: 140, height: 265 };
+      const digging = await page.screenshot({clip, path: info.outputPath('digging.png')});
+      await page.waitForTimeout(450);
+      const resting = await page.screenshot({clip, path: info.outputPath('spade-rest.png')});
+      expect(digging.equals(resting)).toBe(false);
+    }
   }
   await expect(page.locator('.pill')).toHaveText('已出水');
   await page.keyboard.press('2');
@@ -109,7 +175,41 @@ test('现场用木桶瞄准泉眼取水，再瞄准试浴池倒水', async ({pag
     await expect(action).toBeEnabled({timeout:20000});
   }
   await expect(action).toHaveText('倒入汤池');
+  const clip = { x: 35, y: 470, width: 290, height: 180 };
+  const still = await page.screenshot({clip, path: info.outputPath('bucket-rest.png')});
   await page.mouse.click(683,384);
+  await page.waitForTimeout(125);
+  const pouring = await page.screenshot({clip, path: info.outputPath('pouring.png')});
+  expect(pouring.equals(still)).toBe(false);
   await expect(page.locator('.volume')).toHaveText('20');
   await expect(page.locator('.work-detail')).toContainText('木桶 0 L');
+  await page.screenshot({ path: info.outputPath('poured.png') });
+});
+
+test('工具栏、暂停和账本可用，未达门槛不能雇工', async ({page}) => {
+  await page.goto('?backend=webgl2&quality=low');
+  await expect(page.locator('.do')).toBeVisible({timeout:30000});
+  await page.locator('[data-tool="bucket"]').click();
+  await expect(page.locator('[data-tool="bucket"]')).toHaveClass(/selected/);
+  await page.keyboard.press('3');
+  await expect(page.locator('[data-tool="brush"]')).toHaveClass(/selected/);
+  await page.locator('.pause').click();
+  await expect(page.locator('.do')).toHaveText('继续经营');
+  await page.locator('.do').click();
+  await expect(page.locator('.do')).toHaveText('探挖泉眼');
+  await page.locator('.ledger-open').click();
+  await expect(page.locator('.ledger-cash')).toHaveText('240 mon');
+  await page.locator('.panel-close').click();
+  await expect(page.locator('#app')).toHaveAttribute('data-mode','firstPerson');
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.ledger-overlay')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ledger-overlay')).toBeHidden();
+  await expect(page.locator('#app')).toHaveAttribute('data-mode','firstPerson');
+  await page.locator('.staff-open').click();
+  await expect(page.locator('.hire-cleaner')).toBeVisible();
+  if (await page.locator('.hire-cleaner').isEnabled()) await page.locator('.hire-cleaner').click();
+  await page.locator('.panel-close').click();
+  await expect(page.locator('.cash')).toHaveText('240 mon');
+  await expect(page.locator('.staff-empty')).toContainText('72 mon');
 });

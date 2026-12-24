@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { BathSnapshot, GuestView, WaterSnapshot } from '../../ports/types';
 import type { TerrainSnapshot, Vec2 } from '../../domain/types';
+import { SceneMotion } from './motion';
 
 export type RenderFrame = Readonly<{
   terrain: TerrainSnapshot;
@@ -24,6 +25,8 @@ export type RendererAdapter = {
   pick(clientX: number, clientY: number): Readonly<{ tile: Readonly<{ i: number; j: number }> | null; poolId?: string }>;
   setLook(yaw: number, pitch: number): void;
   setPosition(x: number, y: number, z: number): void;
+  triggerAction(action: 'dig' | 'pour'): void;
+  isHandheldVisible(): boolean;
 };
 
 const mat = (color: number, roughness = .78, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -34,6 +37,9 @@ const box = (w: number, h: number, d: number, material: THREE.Material, x=0,y=0,
 const releaseGeometries = (group: THREE.Object3D) => group.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
 
 class OnsenRenderer implements RendererAdapter {
+  private motion = new SceneMotion();
+  private toolRoot = new THREE.Group();
+  private bucketRoot = new THREE.Group();
   private renderer!: THREE.WebGPURenderer;
   private scene = new THREE.Scene();
   private fp = new THREE.PerspectiveCamera(68, 1, .08, 180);
@@ -60,17 +66,18 @@ class OnsenRenderer implements RendererAdapter {
     this.scene.fog = new THREE.FogExp2(0x71828b, .018);
     this.scene.add(this.root);
     this.root.add(this.terrainRoot, this.waterRoot, this.guestRoot, this.pipeRoot, this.decorationRoot);
+    this.scene.add(this.fp, this.top);
     const hemi = new THREE.HemisphereLight(0xc8e4ed, 0x344038, 2.1); this.scene.add(hemi);
     const moon = new THREE.DirectionalLight(0xffd8a5, 3.4); moon.position.set(-14, 22, -8); moon.castShadow = opts.quality === 'high'; this.scene.add(moon);
     const ambient = new THREE.PointLight(0xffac5e, 45, 20); ambient.position.set(4, 4, 7); this.scene.add(ambient);
     this.makeBackdrop(); this.makeBathhouse(); this.makeGarden(); this.makeFirstPersonHands();
     this.fp.position.set(5.5, 1.68, 10.8); this.setLook(this.yaw, this.pitch);
-    this.top.position.set(8, 22, 12); this.top.lookAt(8, 0, 8);
+    this.top.position.set(8, 30, 12); this.top.lookAt(8, 0, 8);
     this.renderer = new THREE.WebGPURenderer({ canvas, antialias: opts.quality === 'high', forceWebGL: opts.forceWebGL });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.quality === 'high' ? 1.5 : 1));
     await this.renderer.init();
     this.renderer.shadowMap.enabled = opts.quality === 'high';
-    this.renderer.setAnimationLoop(() => this.renderer.render(this.scene, this.active));
+    this.renderer.setAnimationLoop((time) => { this.motion.update(time); this.renderer.render(this.scene, this.active); });
     const backendName = this.renderer.backend.constructor.name.toLowerCase();
     return { backend: backendName.includes('webgl') ? 'webgl2' as const : 'webgpu' as const };
   }
@@ -109,17 +116,17 @@ class OnsenRenderer implements RendererAdapter {
     const spring=new THREE.Group(); spring.position.set(13,.05,13); this.root.add(spring);
     for(let i=0;i<18;i++){const a=i/18*Math.PI*2; const r=1.05+(i%3)*.06; const s=new THREE.Mesh(new THREE.SphereGeometry(.48,20,14),i%4?mats.stone:mats.moss); s.scale.set(1,.55,.8); s.position.set(Math.cos(a)*r,.08,Math.sin(a)*r); spring.add(s);}
     const hot=new THREE.Mesh(new THREE.CircleGeometry(.82,48),mats.water); hot.rotation.x=-Math.PI/2; hot.position.y=.12; spring.add(hot);
-    for(let i=0;i<7;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.27+(i%3)*.08,20,16),mats.steam); puff.position.set(Math.sin(i*8)*.34,.7+i*.38,Math.cos(i*4)*.27); spring.add(puff);}
+    for(let i=0;i<7;i++){const puff=new THREE.Mesh(new THREE.SphereGeometry(.27+(i%3)*.08,20,16),mats.steam); puff.position.set(Math.sin(i*8)*.34,.7+i*.38,Math.cos(i*4)*.27); spring.add(puff); this.motion.registerSteam(puff);}
   }
 
   private makeFirstPersonHands() {
     const hand=new THREE.Group(); hand.position.set(.46,-.38,-.75); this.fp.add(hand);
-    hand.add(new THREE.Mesh(new THREE.CapsuleGeometry(.13,.42,6,12),mat(0xb77a59))); const tool=new THREE.Group(); tool.rotation.z=-.42; tool.position.set(-.08,.22,0); tool.add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.8,12),mats.timberLight)); const blade=new THREE.Mesh(new THREE.BoxGeometry(.32,.3,.06),mats.stoneLight); blade.position.y=.47; tool.add(blade); hand.add(tool);
-    const bucket=new THREE.Group(); bucket.position.set(-.68,-.28,-.7); const bucketMesh=new THREE.Mesh(new THREE.CylinderGeometry(.2,.15,.34,24,1,true),mats.timberLight); bucket.add(bucketMesh); bucket.add(new THREE.Mesh(new THREE.TorusGeometry(.18,.025,8,24),mats.lacquer)); this.fp.add(bucket);
+    hand.add(new THREE.Mesh(new THREE.CapsuleGeometry(.13,.42,6,12),mat(0xb77a59))); this.toolRoot=new THREE.Group(); this.toolRoot.rotation.z=-.42; this.toolRoot.position.set(-.08,.22,0); this.toolRoot.add(new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.8,16),mats.timberLight)); const blade=new THREE.Mesh(new THREE.BoxGeometry(.32,.3,.06),mats.stoneLight); blade.position.y=.47; this.toolRoot.add(blade); hand.add(this.toolRoot);
+    this.bucketRoot.position.set(-.68,-.28,-.7); const bucketMesh=new THREE.Mesh(new THREE.CylinderGeometry(.2,.15,.34,24,1,true),mats.timberLight); this.bucketRoot.add(bucketMesh); this.bucketRoot.add(new THREE.Mesh(new THREE.TorusGeometry(.18,.025,8,24),mats.lacquer)); this.fp.add(this.bucketRoot); this.motion.registerTool(this.toolRoot); this.motion.registerBucket(this.bucketRoot);
   }
 
   render(frame: RenderFrame) {
-    this.syncTerrain(frame.terrain); this.syncPools(frame.water.pools, frame.baths, frame.tick); this.syncGuests(frame.guests, frame.tick);
+    this.syncTerrain(frame.terrain); this.syncPools(frame.water.pools, frame.baths, frame.tick); this.syncGuests(frame.guests);
     this.syncPipes(frame.water.pipes); this.syncDecorations(frame.decorations ?? []);
     if(this.renderer) this.renderer.render(this.scene,this.active);
   }
@@ -139,30 +146,32 @@ class OnsenRenderer implements RendererAdapter {
       const bath=baths.find(b=>b.poolId===pool.id);
       const signature=JSON.stringify([pool.vertices,pool.islands,pool.volumeL,pool.quality,pool.capacityL,bath?.quality,tick]);
       if(group.userData.signature===signature) continue;
-      group.userData.signature=signature; releaseGeometries(group); group.clear();
+      group.userData.signature=signature; group.traverse(o=>{if(o instanceof THREE.Mesh){this.motion.unregisterWater(o);o.geometry.dispose();if(o.material!==mats.stone&&o.material!==mats.stoneLight&&o.material!==mats.moss&&o.material!==mats.timberLight)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});group.clear();
       const pts=pool.vertices; if(pts.length<3) continue;
       const center=pts.reduce((a: {x:number;z:number},p: {x:number;z:number})=>({x:a.x+p.x/pts.length,z:a.z+p.z/pts.length}),{x:0,z:0});
       const shape=new THREE.Shape(); shape.moveTo(pts[0].x,-pts[0].z); for(let k=1;k<pts.length;k++)shape.lineTo(pts[k].x,-pts[k].z); shape.closePath();
       const rimGeo=new THREE.ShapeGeometry(shape,5); const rim=new THREE.Mesh(rimGeo,mats.stone); rim.rotation.x=-Math.PI/2; rim.position.y=-.02; group.add(rim);
       const smooth=[] as THREE.Vector2[]; for(let k=0;k<pts.length;k++){const p=pts[k],q=pts[(k+1)%pts.length];for(let s=0;s<5;s++){const f=s/5;smooth.push(new THREE.Vector2(p.x+(q.x-p.x)*f,-(p.z+(q.z-p.z)*f)));}}
       for(let k=0;k<smooth.length;k++){const p=smooth[k],q=smooth[(k+1)%smooth.length]; const stone=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),k%4?mats.stoneLight:mats.moss); stone.position.set((p.x+q.x)/2,.08,-(p.y+q.y)/2); stone.rotation.y=-Math.atan2(q.y-p.y,q.x-p.x); stone.scale.set(.28,.18,Math.max(.2,Math.hypot(q.x-p.x,q.y-p.y)*.72)); group.add(stone); }
-      const waterShape=new THREE.Shape(); waterShape.moveTo(center.x,-center.z); for(const p of pts) waterShape.lineTo(center.x+(p.x-center.x)*.82,-(center.z+(p.z-center.z)*.82)); waterShape.closePath();
-      const water=new THREE.Mesh(new THREE.ShapeGeometry(waterShape,8),mats.water.clone()); water.rotation.x=-Math.PI/2; water.position.y=.12+Math.sin(tick*.08)*.012; const m=water.material as THREE.MeshStandardMaterial; m.color.setHSL(.49-(100-(bath?.quality??pool.quality))*.0012,.42,.68); m.opacity=.45+(pool.volumeL/Math.max(1,pool.capacityL))*.4; group.add(water);
+      const inset=pts.map(p=>({x:center.x+(p.x-center.x)*.82,z:center.z+(p.z-center.z)*.82})); const waterShape=new THREE.Shape(); waterShape.moveTo(inset[0].x,-inset[0].z); for(let i=1;i<inset.length;i++)waterShape.lineTo(inset[i].x,-inset[i].z); waterShape.closePath();
+      const water=new THREE.Mesh(new THREE.ShapeGeometry(waterShape,8),mats.water.clone()); water.rotation.x=-Math.PI/2; water.position.y=.12+Math.sin(tick*.08)*.012; water.userData.baseY=water.position.y; const m=water.material as THREE.MeshStandardMaterial; m.color.setHSL(.49-(100-(bath?.quality??pool.quality))*.0012,.42,.68); m.opacity=.45+(pool.volumeL/Math.max(1,pool.capacityL))*.4; group.add(water); this.motion.registerWater(water);
       for(let i=0;i<pool.islands.length;i++){const island=pool.islands[i];if(!island.length)continue;const c=island.reduce((a: {x:number;z:number},p: {x:number;z:number})=>({x:a.x+p.x/island.length,z:a.z+p.z/island.length}),{x:0,z:0});const base=new THREE.Mesh(new THREE.CylinderGeometry(.55,.72,.35,32),mats.stone);base.position.set(c.x,.18,c.z);group.add(base);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.18,1.3,16),mats.timberLight);trunk.position.set(c.x,.95,c.z);group.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(.8,28,20),mats.moss);crown.scale.y=.72;crown.position.set(c.x,1.7,c.z);group.add(crown);}
     }
   }
-  private syncGuests(guests:readonly GuestView[],tick:number){const signature=JSON.stringify(guests.map(g=>[g.id,g.state,g.comfort]));if(this.guestRoot.userData.signature===signature)return;this.guestRoot.userData.signature=signature;releaseGeometries(this.guestRoot);this.guestRoot.clear();guests.forEach((g,i)=>{const guest=new THREE.Group();guest.position.set(4+(i%4)*1.3,.35,7+Math.floor(i/4)*1.2);const bodyMat=mat(g.state==='bathing'?0x98c9c3:0xd5aa78);const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.62,6,16),bodyMat);body.position.y=.68;guest.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.32,24,18),mat(i%3===0?0xe4c987:i%3===1?0x84a98e:0xc4a6c7));head.position.y=1.45;guest.add(head);const halo=new THREE.Mesh(new THREE.TorusGeometry(.36,.035,8,24),mats.paper);halo.position.y=1.9;guest.add(halo);guest.position.y+=Math.sin(tick*.08+i)*.06;this.guestRoot.add(guest);});}
+  private syncGuests(guests:readonly GuestView[]){const signature=JSON.stringify(guests.map(g=>[g.id,g.state,g.comfort]));if(this.guestRoot.userData.signature===signature)return;this.guestRoot.userData.signature=signature;this.guestRoot.traverse(o=>{if(o instanceof THREE.Group&&o.userData.baseY!==undefined)this.motion.unregisterGuest(o);if(o instanceof THREE.Mesh){o.geometry.dispose();if(o.material!==mats.paper)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});this.guestRoot.clear();guests.forEach((g,i)=>{const guest=new THREE.Group();guest.position.set(4+(i%4)*1.3,.35,7+Math.floor(i/4)*1.2);guest.userData.baseY=.35;const bodyMat=mat(g.state==='bathing'?0x98c9c3:0xd5aa78);const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.62,6,16),bodyMat);body.position.y=.68;guest.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.32,24,18),mat(i%3===0?0xe4c987:i%3===1?0x84a98e:0xc4a6c7));head.position.y=1.45;guest.add(head);const halo=new THREE.Mesh(new THREE.TorusGeometry(.36,.035,8,24),mats.paper);halo.position.y=1.9;guest.add(halo);this.motion.registerGuest(guest);this.guestRoot.add(guest);});}
   private syncPipes(pipes: RenderFrame['water']['pipes']){const signature=JSON.stringify(pipes);if(signature===this.pipeRoot.userData.signature)return;this.pipeRoot.userData.signature=signature;releaseGeometries(this.pipeRoot);this.pipeRoot.clear();for(const pipe of pipes){if(!pipe.connected)continue;const pts=pipe.tiles.map((t: {i:number;j:number})=>new THREE.Vector3((t.i+.5),.28,(t.j+.5)));for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],d=new THREE.Vector3().subVectors(b,a);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,d.length(),12),mats.lacquer);mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());this.pipeRoot.add(mesh);}}}
   private syncDecorations(items: readonly Readonly<Record<string,unknown>>[]){const signature=JSON.stringify(items);if(signature===this.decorationRoot.userData.signature)return;this.decorationRoot.userData.signature=signature;releaseGeometries(this.decorationRoot);this.decorationRoot.clear();for(const item of items){const tile=item.tile as {i:number;j:number}|undefined;if(!tile)continue;const tree=new THREE.Group();tree.position.set(tile.i+.5,0,tile.j+.5);tree.add(new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,1.1,16),mats.timberLight));const crown=new THREE.Mesh(new THREE.SphereGeometry(.72,24,18),mats.moss);crown.position.y=1.4;tree.add(crown);this.decorationRoot.add(tree);}}
 
-  setMode(mode:RendererMode){this.active=mode==='build'?this.top:this.fp;}
+  setMode(mode:RendererMode){const firstPerson=mode==='firstPerson';this.active=firstPerson?this.fp:this.top;this.toolRoot.visible=firstPerson;this.bucketRoot.visible=firstPerson;}
+  isHandheldVisible(){return this.toolRoot.visible&&this.bucketRoot.visible;}
   setBuildPreview(points:readonly Readonly<{x:number;z:number}>[],valid=true){this.clearBuildPreview();if(points.length<3)return;const s=new THREE.Shape();s.moveTo(points[0].x,-points[0].z);points.slice(1).forEach(p=>s.lineTo(p.x,-p.z));s.closePath();this.preview=new THREE.Mesh(new THREE.ShapeGeometry(s,5),new THREE.MeshBasicMaterial({color:valid?0x70e0a0:0xff6a55,transparent:true,opacity:.38,side:THREE.DoubleSide,depthWrite:false}));this.preview.rotation.x=-Math.PI/2;this.preview.position.y=.2;this.root.add(this.preview);}
   clearBuildPreview(){if(this.preview){this.root.remove(this.preview);this.preview.geometry.dispose();(this.preview.material as THREE.Material).dispose();this.preview=undefined;}}
   pick(clientX:number,clientY:number){const rect=this.renderer.domElement.getBoundingClientRect();this.pointer.set(((clientX-rect.left)/rect.width)*2-1,-((clientY-rect.top)/rect.height)*2+1);this.ray.setFromCamera(this.pointer,this.active);const hits=this.ray.intersectObjects([...this.tileMeshes,...this.waterRoot.children],true);for(const h of hits){if(h.object instanceof THREE.InstancedMesh&&h.instanceId!==undefined){const cells=h.object.userData.cells as readonly Readonly<{i:number;j:number}>[];const tile=cells[h.instanceId];if(tile)return {tile:{i:tile.i,j:tile.j}};}let o:THREE.Object3D|null=h.object;while(o){if(o.userData.tile)return {tile:o.userData.tile as {i:number;j:number}};o=o.parent;}}return {tile:null};}
   setLook(yaw:number,pitch:number){this.yaw=yaw;this.pitch=Math.max(-1.1,Math.min(1.1,pitch));this.fp.rotation.order='YXZ';this.fp.rotation.set(this.pitch,this.yaw,0);}
   setPosition(x:number,y:number,z:number){this.fp.position.set(x,y,z);}
+  triggerAction(action:'dig'|'pour'){this.motion.trigger(action);}
   resize(width:number,height:number,dpr:number){for(const camera of [this.fp,this.top]){camera.aspect=width/Math.max(1,height);camera.updateProjectionMatrix();}this.renderer?.setPixelRatio(Math.min(dpr,this.quality==='high'?1.5:1));this.renderer?.setSize(width,height,false);}
-  dispose(){this.renderer?.setAnimationLoop(null);this.clearBuildPreview();this.root.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const materials=Array.isArray(o.material)?o.material:[o.material];materials.forEach(m=>m.dispose());}});this.renderer?.dispose();this.poolMeshes.clear();this.tileMeshes=[];}
+  dispose(){this.renderer?.setAnimationLoop(null);this.clearBuildPreview();this.motion.dispose();this.root.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const materials=Array.isArray(o.material)?o.material:[o.material];materials.forEach(m=>m.dispose());}});this.renderer?.dispose();this.poolMeshes.clear();this.tileMeshes=[];}
 }
 
 export function createRendererAdapter(): RendererAdapter { return new OnsenRenderer(); }

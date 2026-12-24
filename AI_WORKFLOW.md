@@ -29,3 +29,16 @@ npm.cmd run dev
 ```
 
 手动工作流 `lockfile.yml` 生成名为 `npm-lock` 的制品并运行安装、测试和构建。用 `gh run download <运行编号> --name npm-lock --dir <空目录>` 取回，核对 package.json 后运行 npm ci。手动发布工作流 `pages.yml` 仅用于通过验收的版本。提交时按路径列出变动、测试结果及未覆盖的场景。
+
+## 线上复验
+
+确认 Pages 部署的提交与远端 main 一致，再用已安装的 Chrome 打开公开地址。下列命令会在独立浏览器上下文执行纯玩家流程，保留个人存档。
+
+```powershell
+$env:BROWSER_CHANNEL = 'chrome'
+$env:ONSEN_TEST_URL = 'https://carlos4352.github.io/onsen-village/'
+node.exe node_modules/@playwright/test/cli.js test --reporter=line
+Remove-Item Env:ONSEN_TEST_URL
+```
+
+检查测试目录里的新档与读档截图、铲子和木桶的动作帧、首单结算及俯视建造。默认后端以实际画布配置为准，若回退到 WebGL 2，报告中注明未覆盖 WebGPU。发布验收还需确认静态资源返回 200，浏览器没有异常或失败请求。

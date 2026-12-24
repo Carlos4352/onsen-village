@@ -4,6 +4,8 @@
 
 ## 开始游玩
 
+打开[网页版温泉乡](https://carlos4352.github.io/onsen-village/)即可从第一人称庭院开局。浏览器无法启用 WebGPU 时可直接打开 [WebGL 2 兼容模式](https://carlos4352.github.io/onsen-village/?backend=webgl2&quality=low)。新档从现场开始，存档会记住上次的视角。
+
 使用 Node 22，在仓库根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的本地地址。按 F 或点击底部动作逐步完成首单。WASD 移动、鼠标瞄准，1–4 切换工具，V 切换俯视，Tab 查账，空格暂停。进度保存在当前浏览器和站点。详见 [系统与操作](docs/systems.md)。
 
 ## 复核

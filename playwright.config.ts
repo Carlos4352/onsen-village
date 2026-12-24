@@ -8,6 +8,8 @@ export default defineConfig({
   use: {
     baseURL: site ?? 'http://127.0.0.1:4197/',
     viewport: { width: 1366, height: 768 },
+    actionTimeout: 12000,
+    navigationTimeout: 45000,
     channel: process.env.BROWSER_CHANNEL || undefined,
     launchOptions: { args: ['--enable-unsafe-swiftshader'] },
     screenshot: 'only-on-failure',

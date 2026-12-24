@@ -64,6 +64,10 @@ export async function start(root: HTMLElement) {
       const result = await app.dispatch(command);
       if (result.ok) {
         dirty = true;
+        if (mode === 'firstPerson') {
+          if (command.type === 'Dig') renderer.triggerAction('dig');
+          if (command.type === 'Pour') renderer.triggerAction('pour');
+        }
         for (const e of result.value.events) {
           if (e.type === 'WaterPoured' && Number(e.data.spilledL) > 0) message('池满，溢出 ' + Number(e.data.spilledL).toFixed(1) + ' 升');
           if (e.type === 'StaffHired') message('清扫灵已到岗');
@@ -94,7 +98,7 @@ export async function start(root: HTMLElement) {
           const forward = Math.cos(pitch) - up * Math.sin(pitch);
           const hit = { x: px + distance * (right * Math.cos(yaw) - forward * Math.sin(yaw)),
             z: pz - distance * (right * Math.sin(yaw) + forward * Math.cos(yaw)) };
-          if (poolAt(app, hit) || Math.hypot(hit.x - 13, hit.z - 13) < 1.25) {
+          if (poolAt(app, hit) || Math.hypot(hit.x - (spring.i + 1), hit.z - spring.j) < 1.25) {
             center = hit; i = Math.floor(hit.x); j = Math.floor(hit.z);
           }
         }
@@ -163,7 +167,11 @@ export async function start(root: HTMLElement) {
     const buildHint = buildTool === 'pool' ? '单击落点，双击收边 · 右键取消' : '单击地块操作 · 选择画池可继续描边';
     find('.work-note').textContent = app.paused ? '经营已暂停' : mode === 'build' ? buildHint : action.hint;
     find('.do').textContent = app.paused ? '继续经营' : mode === 'build' ? '返回现场' : action.label;
-    if (performance.now() > messageUntil) find('.work-detail').textContent = '木桶 ' + app.bucketL + ' L　·　累计溢流 ' + sim.waterSnapshot().cumulativeSpillL.toFixed(1) + ' L';
+    if (performance.now() > messageUntil) {
+      const pumped = app.selected && sim.automationReady(app.selected);
+      const delivery = pumped ? '引泉运行中 · 已供 ' + sim.getWaterLedger().pipeInputL.toFixed(1) + ' L' : '木桶 ' + app.bucketL + ' L';
+      find('.work-detail').textContent = delivery + '　·　累计溢流 ' + sim.waterSnapshot().cumulativeSpillL.toFixed(1) + ' L';
+    }
     find('.spring .pill').textContent = vm.springFlowLPerMinute ? '已出水' : '未发现';
     find('.spring p').textContent = vm.springFlowLPerMinute ? '热泉 ' + content.balance.spring.temperatureC + ' ℃' : '寻找庭院石圈上方的蒸汽';
     find('.meter i').style.width = vm.springFlowLPerMinute ? '100%' : '0%';
