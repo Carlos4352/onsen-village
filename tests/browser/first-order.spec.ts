@@ -42,6 +42,7 @@ for (const viewport of [{width:1280,height:720}, {width:1920,height:1080}]) {
     await page.screenshot({path:info.outputPath('far.png')});
     await walkUntil(page,['w','d'], distance => distance < 1.65);
     await expect(reach).toHaveAttribute('data-allowed','true');
+    await expect(page.locator('.work-detail')).not.toContainText('靠近至 2.5 米内', {timeout:500});
     for (let i=0;i<7;i++) await page.keyboard.press('f');
     await expect(action).toHaveText('到泉边打水');
     await walkUntil(page,['s','a'], distance => distance > 3);
@@ -79,7 +80,7 @@ test('俯视开挖不受限制，出生点瞄准已出水的泉眼不能隔空�
   await page.mouse.move(850,401,{steps:10});
   await page.mouse.up({button:'right'});
   await page.mouse.click(683,384);
-  await expect(page.locator('.work-detail')).toContainText('距离 7.84 米');
+  await expect(page.locator('.work-detail')).toContainText('取水距离 7.84 米');
   await page.screenshot({path: info.outputPath('distant-bucket.png')});
   await expect(page.locator('.work-detail')).toContainText('木桶 0 L');
 });

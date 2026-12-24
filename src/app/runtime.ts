@@ -7,7 +7,7 @@ import { createGameApp, bucketId, sourceId, spring, type SaveGame } from './app'
 import { frameFor, poolAt } from './frame';
 import { nextAction } from './guide';
 import { interactionRangeM, laborReach, nearestBank } from './reach';
-import type { GameCommandBus, HudViewModel, Vec2 } from '../ports/types';
+import type { GameCommand, GameCommandBus, HudViewModel, Vec2 } from '../ports/types';
 
 export async function start(root: HTMLElement) {
   const store = new LocalSaveStore();
@@ -42,7 +42,14 @@ export async function start(root: HTMLElement) {
   let speed = 1, dirty = false, busy = false, assisted = false;
   let target: WorldPoint | undefined;
   let messageUntil = 0;
+  let rejectedTarget: GameCommand | undefined;
+  const taskNames: Partial<Record<GameCommand['type'],string>> = {
+    Dig:'挖掘', FillBucket:'取水', Pour:'倒水', Clean:'清洁', CreatePool:'砌岸', ConnectPipe:'铺管', PlaceDecoration:'摆放',
+  };
+  const tooFar = (command: GameCommand, reach: NonNullable<ReturnType<typeof laborReach>>) =>
+    taskNames[command.type] + '距离 ' + reach.distance.toFixed(2) + ' 米 · ' + reach.direction + ' · 靠近至 ' + interactionRangeM + ' 米内';
   const message = (text: string) => {
+    rejectedTarget = undefined;
     messageUntil = performance.now() + 2400;
     find('.work-detail').textContent = text;
   };
@@ -64,9 +71,11 @@ export async function start(root: HTMLElement) {
       }
       const reach = mode !== 'build' ? laborReach(app, command) : undefined;
       if (reach && !reach.allowed) {
-        message('距离 ' + reach.distance.toFixed(2) + ' 米 · ' + reach.direction + ' · 靠近至 ' + interactionRangeM + ' 米内');
+        message(tooFar(command, reach));
+        rejectedTarget = command;
         return {ok:false, error:'OUT_OF_REACH'} as const;
       }
+      if (rejectedTarget) { rejectedTarget = undefined; messageUntil = 0; }
       const result = await app.dispatch(command);
       if (result.ok) {
         dirty = true;
@@ -154,6 +163,14 @@ export async function start(root: HTMLElement) {
   }
   const compass = find('.reach');
   function updateReach(action = nextAction(app)) {
+    if (rejectedTarget) {
+      const current = laborReach(app, rejectedTarget);
+      if (!current || performance.now() > messageUntil) rejectedTarget = undefined;
+      else if (current.allowed) {
+        message('已走近 · 可以' + taskNames[rejectedTarget.type]);
+        messageUntil = 0;
+      } else find('.work-detail').textContent = tooFar(rejectedTarget, current);
+    }
     const reach = mode === 'firstPerson' && !app.paused ? laborReach(app, action.command) : undefined;
     compass.hidden = !reach;
     if (!reach) return;
