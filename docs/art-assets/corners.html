@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>角件制作表 · BOR 温泉乡</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f3eb;color:#183e3c;font:15px/1.6 "Microsoft YaHei",sans-serif}
+main{max-width:1250px;margin:auto;padding:28px 4vw}
+a{color:#21635d}h1{margin:12px 0;font:600 30px/1.6 "KaiTi",serif}
+p{margin:8px 0}#total{color:#904120;font-weight:600}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+input,button,select{font:inherit;color:inherit;background:#fffef9;border:1px solid #c9d2c8;border-radius:6px;padding:8px}
+button,select{cursor:pointer}button:last-child{background:#154d4b;color:white}
+input{min-width:140px;flex:1}
+section{overflow:auto;max-height:63vh;background:#fffef9;border-radius:10px;border:1px solid #d8ddd5}
+table{width:100%;min-width:880px;text-align:left;border-spacing:0}
+th{position:sticky;top:0;background:#154d4b;color:white;font-weight:500}
+th,td{padding:10px 14px;border-bottom:1px solid #e2e5da}
+tr:hover{background:#f4f4e9}
+td:first-child,code{font:600 14px Consolas,monospace}
+span{display:inline-block;padding:3px 8px;white-space:nowrap;font-size:14px;border-radius:4px}
+.land{background:#dce7c1}.dug{background:#f1d5bc}.pool{background:#bde9e8}.road{background:#e4dfd1}.outside{border:1px dashed #849b97}
+details{max-width:310px;font-size:14px}summary{cursor:pointer;color:#21635d}
+details div{padding:4px 0}code{margin-left:12px;color:#904120}
+</style>
+</head>
+<body>
+<main>
+<a href="./index.html">← 返回美术资产库</a>
+<h1>四角地块模型制作表</h1>
+<p>每格装配四个角。编号依次表示本格、A 边邻格、B 边邻格。按交点扇区次序，A 接前一格，B 接后一格。</p>
+<p>L 土地　D 挖土　P 温泉池　R 道路　X 岛外。展开交点外观可查试铺示例，方括号标出当前角，首尾有 X 表示开放边界。</p>
+<nav aria-label="筛选角件">
+<input placeholder="搜索编号或资产" type="search" aria-label="搜索编号或资产">
+<select id="owner" aria-label="本格"><option value="">全部本格</option></select>
+<select id="shape" aria-label="造型"><option value="">全部造型</option></select>
+<select id="kind" aria-label="外观"><option value="">全部交点外观</option></select>
+<button id="reset">重置</button>
+<button id="export">导出筛选结果 CSV</button>
+</nav>
+<p id="total" aria-live="polite">正在核对 Dual Grid 交点…</p>
+<section>
+<table>
+<thead><tr><th>角件 ID</th><th>本格</th><th>A 边</th><th>B 边</th><th>造型任务</th><th>交点外观与试铺示例</th><th>独立模型</th></tr></thead>
+<tbody></tbody>
+</table>
+</section>
+</main>
+<script type="module">
+import { cornerPlan, kinds, labels } from './corners.ts'
+const { rows } = cornerPlan()
+const get = selector => document.querySelector(selector)
+for (const owner of new Set(rows.map(r=>r.owner))) get('#owner').add(new Option(labels[owner], owner))
+for (const shape of new Set(rows.map(r=>r.shape))) get('#shape').add(new Option(shape))
+for (const [key,label] of Object.entries(kinds)) get('#kind').add(new Option(label,key))
+const header = ['角件 ID','本格','A 边','B 边','造型任务','交点外观','扇区示例','独立模型']
+let csv
+function show(){
+  const search = get('input').value.trim().toLowerCase()
+  const owner = get('#owner').value, shape = get('#shape').value, kind = get('#kind').value
+  const table = get('tbody')
+  table.replaceChildren()
+  csv = [header]
+  for(const r of rows){
+    if((owner && r.owner!==owner) || (shape && r.shape!==shape) || (kind && !r.examples.has(kind))) continue
+    const assets = r.assets.join('、') || '未登记'
+    if(!(r.id+' '+assets).toLowerCase().includes(search)) continue
+    const row = table.insertRow()
+    row.insertCell().textContent = r.id
+    const sides = [r.owner,r.a,r.b]
+    for(const s of sides) {
+      const badge = document.createElement('span')
+      badge.className = s
+      badge.textContent = labels[s]
+      row.insertCell().append(badge)
+    }
+    row.insertCell().textContent = r.shape
+    const details = document.createElement('details')
+    const names = Object.keys(kinds).filter(k=>r.examples.has(k) && (!kind || k===kind))
+    const summary = document.createElement('summary')
+    summary.textContent = names.map(k=>kinds[k]).join('、')
+    details.append(summary)
+    for(const k of names) {
+      const line = document.createElement('div')
+      const code = document.createElement('code')
+      code.textContent = r.examples.get(k)
+      line.append(kinds[k],code)
+      details.append(line)
+      csv.push([r.id,...sides.map(s=>labels[s]),r.shape,kinds[k],code.textContent,assets])
+    }
+    row.insertCell().append(details)
+    row.insertCell().textContent = assets
+  }
+  get('#total').textContent = '角件 '+table.rows.length+' / '+rows.length+'　·　匹配 '+(csv.length-1)+' 种角件与交点外观组合'
+  get('#export').disabled = csv.length===1
+}
+get('nav').oninput = show
+get('#reset').onclick = () => { for (const field of document.querySelectorAll('input,select')) field.value=''; show() }
+get('#export').onclick = () => {
+  const data = csv.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\r\n')
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob(['\uFEFF',data],{type:'text/csv;charset=utf-8'}))
+  link.download = 'BOR-角件与交点外观.csv'
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+show()
+</script>
+</body>
+</html>

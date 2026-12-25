@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>美术资产库 · BOR 温泉乡</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#f5f3eb;color:#183e3c;font:15px/1.6 "Microsoft YaHei",sans-serif}
+main {max-width:1240px;margin:auto;padding:34px 4vw}
+header,nav,.item,.info {display:flex;align-items:center;gap:12px}
+header {justify-content:space-between;margin-bottom:22px}
+small,code {font:13px/1.5 Consolas,monospace;color:#647774}
+header small {letter-spacing:.15em;color:#ac542e}
+h1,h2,p {margin:0}
+h1,h2 {font:600 32px/1.5 "STKaiti","KaiTi",serif}
+h2 {font-size:26px}
+input,select,button {font:inherit;color:inherit}
+input,select,#reset {background:#fffef9;border:1px solid #c9d2c8;border-radius:7px;padding:10px}
+input {flex:1;min-width:0}
+button,select {cursor:pointer}
+#reset:hover {border-color:#31726a}
+section {display:grid;grid-template-columns:1fr 1.16fr;gap:24px;margin-top:20px}
+#list {height:calc(100dvh - 210px);min-height:380px;overflow:auto;padding-right:8px}
+.item {border:0;background:transparent;text-align:left;border-bottom:1px solid #d8ddd5;width:100%;padding:12px}
+.item:hover {background:#e8e9de}
+.item[aria-pressed=true] {background:#154d4b;color:white;border-radius:8px}
+.item[aria-pressed=true] small {color:#b5d6cd}
+.item span {flex:1}
+.item small {display:block}
+.item em {font:13px sans-serif}
+.item em[data-state="已接入"] {opacity:.75}
+aside {background:#fffef9;border-radius:12px;overflow:hidden;align-self:start;border:1px solid #dce0d4}
+#preview {display:grid;place-items:center;height:clamp(215px,38vh,430px);position:relative;background:radial-gradient(ellipse at 50% 60%,#38635c,#112f32);color:#f9e9bf}
+#preview svg {width:92px;height:92px}
+#preview canvas {position:absolute;inset:0;touch-action:none}
+#preview span {position:absolute;bottom:10px;font-size:12px;pointer-events:none}
+#preview strong {font:24px "KaiTi",serif;letter-spacing:.08em}
+article {padding:20px 24px;overflow-wrap:anywhere}
+.info {font-size:13px;color:#985333;flex-wrap:wrap}
+#use {margin:12px 0}
+#refs {display:grid;gap:4px;margin-top:6px;user-select:all}
+#refs code {user-select:text;white-space:pre-wrap}
+#count {font-weight:bold}
+header a {color:#21635d;margin-left:auto}
+@media(max-width:800px){
+ main {padding:16px} nav {display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:4px} input {grid-column:1/-1} select,#reset {font-size:12px;padding:6px 2px;min-width:0}
+ section {grid-template-columns:1fr;gap:12px} #list {min-height:0;height:auto;max-height:28vh} #preview {height:220px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header><div><small>BOR 温泉乡　/　海雾汤庭</small><h1>美术资产库</h1></div><a href="./corners.html">角件制作表 →</a><div id="count" aria-live="polite"></div></header>
+  <nav aria-label="查找资产">
+    <input type="search" aria-label="搜索" placeholder="搜索名称、ID、用法或路径">
+    <select id="group" aria-label="分类"><option value="">全部分类</option></select>
+    <select id="mode" aria-label="场景"><option value="">全部入口</option></select>
+    <select id="status" aria-label="状态"><option value="">全部状态</option></select>
+    <button id="reset">重置</button>
+  </nav>
+  <section>
+    <div id="list"></div>
+    <aside>
+      <div id="preview"></div>
+      <article>
+        <div class="info"></div>
+        <h2></h2>
+        <code id="id"></code>
+        <p id="use"></p>
+        <small id="origin"></small>
+        <div id="refs"></div>
+      </article>
+    </aside>
+  </section>
+</main>
+<script type="module" src="./browse.js"></script>
+</body>
+</html>

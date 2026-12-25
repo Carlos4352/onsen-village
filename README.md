@@ -1,5 +1,7 @@
 # BOR 温泉乡
 
+**[美术资产索引](docs/art-assets/README.md)** · [使用与新增指南](docs/art-assets/guide.md)　启动 `npm run dev` 后打开 `/docs/art-assets/index.html`，可按场景、分类和实装状态筛选，预览 GLB 与 SVG。
+
 ## 当前默认体验 · 海雾汤庭
 
 在海边的一座六边形小岛上找泉、砌池、造路、等海上列车送来灵客。地图由随机配对的三角网细分成不规则四边格，池岸沿真实格边生成。暂不模拟地表自由流动。
