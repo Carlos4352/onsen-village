@@ -1,6 +1,10 @@
 # BOR 温泉乡
 
-**[美术资产索引](docs/art-assets/README.md)** · [使用与新增指南](docs/art-assets/guide.md)　启动 `npm run dev` 后打开 `/docs/art-assets/index.html`，可按场景、分类和实装状态筛选，预览 GLB 与 SVG。
+**[挖掘与造景的玩法反馈](docs/gameplay/digging-feedback.md)** · [扩池成本](docs/gameplay/digging-feedback.md#扩池成本) · [试玩计划](docs/gameplay/digging-feedback.md#试玩计划)
+
+**[美术资产索引](docs/art-assets/README.md)** · [使用与新增指南](docs/art-assets/guide.md) · [四角地块制作表](docs/art-assets/corner-table.md)
+
+启动 `npm run dev` 后，在终端显示的地址后加 `/docs/art-assets/index.html` 可筛选资产、预览 GLB 和 SVG。加 `/docs/art-assets/corners.html` 可查角件组合、展开试铺示例并导出 CSV。
 
 ## 当前默认体验 · 海雾汤庭
 
