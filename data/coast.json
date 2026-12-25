@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "grid": {"radius": 3, "pitch": 2.55, "iterations": 12, "surveySize": 9},
+  "train": {"period": 26, "approach": 5, "dwell": 9, "depart": 5},
+  "wellReserveL": 100,
+  "cleanPerAction": 10
+}

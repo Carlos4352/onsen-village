@@ -51,7 +51,7 @@ test.afterEach(async ({page}) => {
 for (const viewport of [{width:1280,height:720}, {width:1920,height:1080}]) {
   test(viewport.width + ' 现场距离、助行默认关闭和紧凑底栏', async ({page}, info) => {
     await page.setViewportSize(viewport);
-    await page.goto('?backend=webgl2&quality=low');
+    await page.goto('?mode=classic&backend=webgl2&quality=low');
     const action = page.locator('.do'), reach = page.locator('.reach');
     await expect(action).toBeVisible({timeout:30000});
     await expect(page.locator('.assist')).toHaveAttribute('aria-pressed','false');
@@ -105,7 +105,7 @@ for (const viewport of [{width:1280,height:720}, {width:1920,height:1080}]) {
 }
 
 test('俯视开挖不受限制，出生点瞄准已出水的泉眼不能隔空打水', async ({page}, info) => {
-  await page.goto('?backend=webgl2&quality=low');
+  await page.goto('?mode=classic&backend=webgl2&quality=low');
   await expect(page.locator('.do')).toBeVisible({timeout:30000});
   await page.keyboard.press('v');
   await page.locator('[data-build="dig"]').click();
@@ -125,7 +125,7 @@ test('俯视开挖不受限制，出生点瞄准已出水的泉眼不能隔空�
 });
 
 for (const backend of ['auto', 'webgl2']) test(backend + ' 庭院、俯视、逐桶注水、首单与刷新读档', async ({ page }, info) => {
-  await page.goto('?backend=' + backend + '&quality=low');
+  await page.goto('?mode=classic&backend=' + backend + '&quality=low');
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30000 });
   await expect(page.locator('#app')).toHaveAttribute('data-mode','firstPerson');
   await expect(page.locator('.crosshair')).toBeVisible();
@@ -259,7 +259,7 @@ for (const backend of ['auto', 'webgl2']) test(backend + ' 庭院、俯视、逐
 });
 
 test('默认后端及双视角初始化', async ({ page }, info) => {
-  await page.goto('./');
+  await page.goto('?mode=classic');
   await expect(page.locator('canvas, .loading a')).toBeVisible({ timeout: 30000 });
   expect(await page.locator('.loading a').count()).toBe(0);
   await expect(page.locator('canvas')).toBeVisible({ timeout: 30000 });
@@ -294,7 +294,7 @@ test('默认后端及双视角初始化', async ({ page }, info) => {
 });
 
 test('现场用木桶瞄准泉眼取水，再瞄准试浴池倒水', async ({page}, info) => {
-  await page.goto('?backend=webgl2&quality=low');
+  await page.goto('?mode=classic&backend=webgl2&quality=low');
   const action = page.locator('.do');
   await expect(action).toBeVisible({timeout:30000});
   await page.locator('.assist').click();
@@ -332,7 +332,7 @@ test('现场用木桶瞄准泉眼取水，再瞄准试浴池倒水', async ({pag
 });
 
 test('工具栏、暂停和账本可用，未达门槛不能雇工', async ({page}) => {
-  await page.goto('?backend=webgl2&quality=low');
+  await page.goto('?mode=classic&backend=webgl2&quality=low');
   await expect(page.locator('.do')).toBeVisible({timeout:30000});
   await page.locator('[data-tool="bucket"]').click();
   await expect(page.locator('[data-tool="bucket"]')).toHaveClass(/selected/);

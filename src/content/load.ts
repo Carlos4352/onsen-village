@@ -1,9 +1,11 @@
 import { scenarioIssues } from '../domain/scenario';
+import coast from '../../data/coast.json';
 import balance from '../../data/balance.json';
 import items from '../../data/items.json';
 import scenario from '../../data/scenario.json';
 import staff from '../../data/staff.json';
 
+export const coastConfig = {coast, balance} as const;
 export const content = { balance, items, scenario, staff } as const;
 
 export function validateContent(): void {
