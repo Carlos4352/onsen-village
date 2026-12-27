@@ -1,6 +1,7 @@
 """Blender 4.2: construct the authored rest surface and bake four named vertex groups.
 Run with blender -b --factory-startup --python art-source/quad_template.py
 Use -- --export-only to export an edited copy opened with Blender's CLI.
+Finish with node --experimental-strip-types art-source/bake-tiles.mjs.
 """
 from pathlib import Path
 import json
@@ -27,9 +28,7 @@ def create():
     vertices, uvs, faces = [], [], []
     for j, v in enumerate(steps):
         for i, u in enumerate(steps):
-            height = 0 if min(i, j) == 0 or max(i, j) == size - 1 else .009
-            height += math.sin(math.pi*u)*math.sin(math.pi*v)*(.003+.002*math.cos(17*u+9*v))
-            vertices.append((u-.5, .5-v, height))
+            vertices.append((u-.5, .5-v, 0))
             uvs.append((u, 1-v))
             a = i + j*size
             if i>0 and j>0:
@@ -74,10 +73,7 @@ def texture():
                 if value>0:
                     pixels[(int(y)+dy)%RES][(int(x)+dx)%RES] += shift * min(value*3, 1)
     def pixel(x,y):
-        # A shared, unpainted outer rim makes the texture periodic even on flipped seams.
-        border = min(x, y, RES-1-x, RES-1-y)
-        f = min(1, border/12)
-        v = round(min(255, max(156, pixels[y][x]*f+(1-f)*(195+border*2))))
+        v = round(min(255, max(156, pixels[y][x])))
         return bytes([v,v,min(v+2,255)])
     def chunk(tag, data):
         return struct.pack('>I',len(data))+tag+data+struct.pack('>I', zlib.crc32(tag+data))
@@ -119,8 +115,8 @@ def export(obj):
             identity = (vi, u, v)
             if identity not in cache:
                 cache[identity] = len(positions)
-                x,y,z = mesh.vertices[vi].co
-                positions.append((x,z,-y))
+                x,y,_ = mesh.vertices[vi].co
+                positions.append((x,0.,-y))
                 uv.append((u,1-v))
                 present = {g.group:g.weight for g in mesh.vertices[vi].groups}
                 w = tuple(present.get(n,0) for n in groups)
@@ -146,6 +142,7 @@ def export(obj):
     path.write_bytes(struct.pack('<4sII',b'glTF',2,28+len(header)+len(data))+
         struct.pack('<I4s',len(header),b'JSON')+header+struct.pack('<I4s',len(data),b'BIN\0')+data)
     print('Ground surface:', path, len(positions), 'vertices,',len(indices)//3,'triangles')
+    print('请运行 node --experimental-strip-types art-source/bake-tiles.mjs 烘焙材质与双 UV。')
 
 
 if '--export-only' in sys.argv:

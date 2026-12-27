@@ -1,5 +1,6 @@
 import { Vector3 } from 'three/webgpu'
 import { CoastAssets } from '../../src/adapters/renderer/coastAssets.ts'
+import { coastModelUrl } from '../../src/adapters/renderer/coastModelUrl.ts'
 import { CoastTerrain } from '../../src/adapters/renderer/coastTerrain.ts'
 import { coastConfig } from '../../src/content/load.ts'
 import { Coast, proposeRoad } from '../../src/domain/coast.ts'
@@ -11,7 +12,7 @@ import { same, tangent } from '../../src/domain/tilemap.ts'
 export async function createAssembly(read) {
   const kit = new CoastAssets()
   const ids = ['ground', 'bank_straight', 'bank_concave', 'bank_convex', 'bank_ladder', 'bank_steps']
-  await kit.load(ids, id => read('/assets/coast/' + id + '-lod1.glb'))
+  await kit.load(ids, id => read(coastModelUrl(id, '../../')))
   return mode => {
     const game = new Coast(coastConfig, 1), tile = { i: 69, j: 0 }
     const act = (tool, at = tile, side) => {

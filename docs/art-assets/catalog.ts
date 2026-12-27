@@ -105,8 +105,7 @@ export function catalog(root: string, records: Entry[] = entries) {
     const file = 'public/assets/coast/' + id + '-lod1.glb'
     if (!existsSync(join(root, file))) errors.push('加载器缺少 ' + file)
   }
-  // Keep the public index identical with or without the offline production kits.
-  // Once any member is present, require the whole kit.
+  // Only the offline Blender library is optional. Once installed, check it in full.
   const installed = new Set(records.flatMap(e =>
     e.localSet && e.file && existsSync(join(root, e.file)) ? [e.localSet] : []))
   for (const e of records) {
@@ -120,7 +119,7 @@ export function catalog(root: string, records: Entry[] = entries) {
       const file = e.file
       covered.add(file)
       if (e.localSet) {
-        if (e.status !== '制作工具' || !file.startsWith('art-source/'))
+        if (e.status !== '制作工具' || !file.startsWith('art-source/outputs/'))
           errors.push(e.id + ' 仅离线制作源能标记为本地文件')
         if (installed.has(e.localSet) && !existsSync(join(root, file)))
           errors.push(e.id + ' 缺少文件 ' + file)
@@ -169,7 +168,7 @@ export function catalog(root: string, records: Entry[] = entries) {
   for (const [group, rows] of groups) {
     lines.push('## ' + group, '', '| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |', '|---|---|---|---|---|---|', ...rows, '')
   }
-  lines.push('## GLB 规格', '', '按网格原语统计，贴图按文件内图像计数，槽位可能复用同一图像。版本取文件 SHA-256 前 12 位。', '',
+  lines.push('## GLB 规格', '', '按网格原语统计，贴图按文件内图像计数，槽位可能复用同一图像。请求参数 `v` 取文件 SHA-256 前 12 位。', '',
     '| ID | 三角面 | 材质 | 图像 | 贴图槽 | 动画片段 | KiB | 版本 |', '|---|---:|---:|---:|---|---:|---:|---|', ...specs, '')
   return { markdown: lines.join('\n'), errors, pending }
 }

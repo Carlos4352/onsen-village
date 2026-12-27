@@ -19,11 +19,11 @@
 
 ## 本地美术源库
 
-游戏和 GitHub Pages 使用 `public/assets/coast/` 中已导出的十个 GLB。下列制作资料留在美术工作区，公开检出后即可运行游戏和检查运行模型。
+游戏和 GitHub Pages 使用 `public/assets/coast/` 中的十个 GLB。工坊读取同一草地，开发图鉴的原件与实拼共用游戏的[模型地址](../../src/adapters/renderer/coastModelUrl.ts)。地址中的 `v` 对应[模型版本表](README.md#glb-规格)。同名换件后重新构建，核对实际请求和版本表。
 
 - 本地模型库位于 `art-source/outputs/onsen-20261226/`，在该目录打开 `index.html` 查离线图鉴，`model-index.xlsx` 查对照表，`README.md` 查总文件、六个分册和资产分类的用法。美术库页面在检测到图鉴时提供入口。
-- 重做地块要使用本地配套母件、`quad_template.py` 和三份烘焙脚本 `bake-tiles.mjs`、`tile-glb.mjs`、`tile-materials.mjs`。旧版仓库已有的母件仍保留。请先确认源文件版本。
-- 运行 `node --experimental-strip-types docs/art-assets/sync.ts --check` 校验登记。离线模型库和烘焙脚本分别成组核对，安装其中任一文件就会检查这一组是否齐全。运行模型、代码和图标在所有环境中都检查。
+- 仓库已包含 A07 草地母件、导出脚本及三份烘焙脚本。按[重建步骤](../3d-asset-list.md#05重建地块与烘焙)可独立重建 A01–A06，无需安装离线模型库。
+- 运行 `node --experimental-strip-types docs/art-assets/sync.ts --check` 校验登记。每次都检查草地母件、导出和烘焙脚本、运行模型、代码与图标。离线模型库按需安装，检测到任一登记文件就检查整套资料。
 
 ## 核对 Blender 分册
 
@@ -44,7 +44,7 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 |角色与动作|[店主与工具](../../src/adapters/renderer/coastAttendant.ts) · [苔灵与水效](../../src/adapters/renderer/coastMotion.ts) · [旧版](../../src/adapters/renderer/motion.ts)|灵客的轨迹、上下车、漂浮由代码驱动。模型统计中动画片段为零时也可以有动作。|
 |海岛 UI|[面板](../../src/ui/coastHud.ts) · [图标](../../src/ui/coastIcons.ts) · [样式](../../src/ui/coast.css)|`icon('bucket')` 输出内联 SVG，使用 24×24 坐标和 currentColor，按钮保留中文标签。工具键与现有 `tools` 对齐。|
 |旧版与工坊 UI|[旧版 HUD](../../src/ui/hud.ts) · [主格](../../src/app/gridLab.ts) · [对偶格](../../src/app/dualLab.ts)|旧版图标有系统字符，字体随设备变化。工坊使用动态 SVG。共用加载样式和旧版方向标见 [style.css](../../src/app/style.css)。|
-|制作与导出|[Blender 母件](../../art-source/ground-template.blend) · [导出脚本](../../art-source/quad_template.py)|备份源文件后照[导出步骤](../3d-asset-list.md)用 Blender 4.2 导出，检查权重、中线和边界。运行 本地的 `art-source/bake-tiles.mjs` 打包地表和五件岸件。LOD1 是轻量件的命名。|
+|制作与导出|[Blender 母件](../../art-source/ground-template.blend) · [导出脚本](../../art-source/quad_template.py)|备份源文件后照[导出步骤](../3d-asset-list.md)用 Blender 4.2 导出，检查权重、中线和边界。运行[地块烘焙入口](../../art-source/bake-tiles.mjs)打包地表和五件岸件。LOD1 是轻量件的命名。|
 
 ## Shader
 

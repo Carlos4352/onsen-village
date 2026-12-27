@@ -8,7 +8,7 @@ export type Entry = {
   use: string
   origin: string
   file?: string
-  localSet?: 'library' | 'baking'
+  localSet?: 'library'
   refs?: [path: string, marker: string][]
   model?: string
   icon?: string
@@ -39,14 +39,15 @@ const legacy = '旧版经营'
 
 function model(id: string, name: string, path: string, use: string): Entry {
   const refs: Entry['refs'] = [[path, "'" + id + "'"]]
-  if (id === 'ground') refs.push([lab, 'ground-lod1.glb'])
+  if (id === 'ground') refs.push([lab, "coastModelUrl('ground')"],
+    [renderer + 'coastModelUrl.ts', 'function coastModelUrl'])
   if (id === 'lamp') refs.push([sea, "base.model('lamp'"])
   if (['bank_straight', 'bank_concave', 'bank_convex'].includes(id))
     refs.push(['src/domain/quadFit.ts', id === 'bank_straight' ? "part:'straight',a:" : "part:e.corner==="])
   return {
     group: models, id, model: id, name, mode: id === 'ground' ? '海岛、工坊' : coast,
     status: '已接入', file: 'public/assets/coast/' + id + '-lod1.glb', refs, use,
-    origin: '项目声明原创 · 制作源另存'
+    origin: id === 'ground' || id.startsWith('bank_') ? '项目声明原创 · 制作源在库' : '项目声明原创 · 制作源另存'
   }
 }
 
@@ -158,11 +159,11 @@ export const entries: Entry[] = [
   { group: source, id: 'quad_template', name: '母件导出脚本', mode: '离线', status: '制作工具',
     file: 'art-source/quad_template.py', use: '用 --export-only 导出已编辑母件，再运行 bake-tiles.mjs。', origin: project },
   { group: source, id: 'bake_tiles', name: '地块制作与烘焙入口', mode: '离线', status: '制作工具',
-    localSet: 'baking', file: 'art-source/bake-tiles.mjs', use: '生成三种池岸、两种入口和草地的运行时 GLB。', origin: project },
+    file: 'art-source/bake-tiles.mjs', use: '生成三种池岸、两种入口和草地的运行时 GLB。', origin: project },
   { group: source, id: 'tile_materials', name: '地块材质烘焙', mode: '离线', status: '制作工具',
-    localSet: 'baking', file: 'art-source/tile-materials.mjs', use: '生成可平铺颜色、磨损切线法线及遮蔽粗糙度贴图。', origin: project },
+    file: 'art-source/tile-materials.mjs', use: '生成可平铺颜色、磨损切线法线及遮蔽粗糙度贴图。', origin: project },
   { group: source, id: 'tile_glb', name: '地块模型打包', mode: '离线', status: '制作工具',
-    localSet: 'baking', file: 'art-source/tile-glb.mjs', use: '封装双 UV、权重、扫掠参数、切线、锚点和内嵌贴图。', origin: project },
+    file: 'art-source/tile-glb.mjs', use: '封装双 UV、权重、扫掠参数、切线、锚点和内嵌贴图。', origin: project },
 
   edition('readme', '模型库说明', 'README.md', '总文件、六个编辑分册和来源说明。'),
   edition('index', '模型图鉴', 'index.html', '按编号、模型、子对象及用途检索 64 条记录，可离线查看。'),

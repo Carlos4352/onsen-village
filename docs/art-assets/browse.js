@@ -1,4 +1,5 @@
 import { entries } from './entries.ts'
+import { coastModelUrl } from '../../src/adapters/renderer/coastModelUrl.ts'
 import { icon } from '../../src/ui/coastIcons.ts'
 
 const find = selector => document.querySelector(selector)
@@ -61,7 +62,8 @@ async function show(e, mode = 'raw') {
       viewer ??= import('./viewer.js').then(module => module.createViewer(preview))
       const { display, backend } = await viewer
       if (!hint.isConnected) return
-      const label = await display(e.file.slice('public'.length), hint, mode)
+      const url = e.model ? coastModelUrl(e.model, '../../') : '../../' + e.file.slice('public/'.length)
+      const label = await display(url, hint, mode)
       hint.textContent = backend + '　·　拖动旋转，滚轮缩放　·　' + label
     } catch (error) {
       hint.textContent = '预览失败，请检查文件和图形后端'

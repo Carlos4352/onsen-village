@@ -53,10 +53,11 @@ it('拒绝重复编号、过期的代码定位与缺失的文件', () => {
   expect(errors.join('\n')).toMatch(/重复 ID[\s\S]*缺少文件[\s\S]*引用失效/)
 })
 
-it('公开检出仍核对全部运行资产，本地源库和烘焙工具各自要求完整', () => {
+it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安装就整组核对', () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
   try {
-    for (const path of ['src', 'public', 'docs/3d-asset-list.md', 'art-source/ground-template.blend', 'art-source/quad_template.py'])
+    for (const path of ['src', 'public', 'docs/3d-asset-list.md', 'art-source/ground-template.blend',
+      'art-source/quad_template.py', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
       cpSync(path, join(root, path), { recursive: true })
     const clean = catalog(root)
     expect(clean.errors).toEqual([])
@@ -64,11 +65,13 @@ it('公开检出仍核对全部运行资产，本地源库和烘焙工具各自�
     const library = join(root, 'art-source/outputs/onsen-20261226')
     mkdirSync(library, { recursive: true })
     writeFileSync(join(library, 'README.md'), '')
-    writeFileSync(join(root, 'art-source/bake-tiles.mjs'), '')
+    for (const file of ['bake-tiles.mjs', 'tile-glb.mjs', 'tile-materials.mjs']) rmSync(join(root, 'art-source', file))
     rmSync(join(root, 'public/assets/coast/moss-lod1.glb'))
     const { errors } = catalog(root)
     expect(errors).toContain('加载器缺少 public/assets/coast/moss-lod1.glb')
     expect(errors).toContain('edition.all 缺少文件 art-source/outputs/onsen-20261226/00-onsen-all.blend')
+    expect(errors).toContain('bake_tiles 缺少文件 art-source/bake-tiles.mjs')
+    expect(errors).toContain('tile_glb 缺少文件 art-source/tile-glb.mjs')
     expect(errors).toContain('tile_materials 缺少文件 art-source/tile-materials.mjs')
   } finally {
     rmSync(root, { recursive: true, force: true })

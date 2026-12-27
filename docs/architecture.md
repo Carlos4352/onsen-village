@@ -23,11 +23,12 @@
 |`app/coastRuntime.ts`，`ui/coastHud.ts`|装配输入、状态提示、固定步进时钟、本地存档、三种镜头。命令通过 Session 执行。|
 |`adapters/renderer/coast*.ts`|渲染来源为模拟快照，地表和岸石在拓扑变化时重建，水位和灵客每帧采样，模型和材质由资源库缓存。|
 |`adapters/renderer/coastDual.ts`|读取 GLB 四角权重和中线，按照 `dualTiles` 的扇区顺序重组地表批次。`build(tiles, paint, previous?, seed=0)` 按不可变快照更新位置、UV1 和颜色。游戏传入地图编号，旧调用仍可用。池格增减时由调用方释放被替换的几何。`edge(mesh,tile,side)` 返回该格按边序排列的实际采样点。|
+|`adapters/renderer/coastModelUrl.ts`、`vite.config.ts`|Vite 按每件 GLB 计算 SHA-256 前 12 位。游戏和工坊调用 `coastModelUrl('ground')`，开发图鉴原件与实拼传第二个参数 `'../../'`。文件名和模型 ID 不变，内容变化时请求参数 `v` 随之更新。|
 |`adapters/renderer/coastAssets.ts`，`docs/art-assets/assembly.js`|游戏用 `await kit.load()`。开发库用 `load(ids, read)` 注入已缓存的模型场景，仅加载六件地块资源。试拼调用独立的 `Coast` 和原有 `CoastTerrain`，不操作玩家会话或存档。|
 |`adapters/renderer/coastMasonry.ts`|由 `Surface.bank(geometry,piece)` 消费岸件 `_SWEEP`。局部 UV0 读法线和遮蔽粗糙度，米制 UV1 读底色。变形后重算法线、切线。土壁、铺装只依照快照处理可视高差及避让。|
 |`adapters/renderer/coastExcavation.ts`|`digProfile(tile,paint,seed)` 只在高差处确定轮廓，`cutPoint` 用同一轮廓调整两侧顶点。`ExcavationWalls.add(points,lo,hi,turf)` 接收坑底边线，`geometry()` 按连接顺序铺土壁。对角相接的坑由 `TurfBridges` 补齐顶面。|
 |`adapters/renderer/coastSea.ts`|按全岛 `trace` 外环裁空海面，按到岸距离着色。地块库仅分土地、挖土、温泉池和道路，开放边界的专用外观单独制作。|
-|`art-source/bake-tiles.mjs`|读取 Blender 母件及领域扫掠函数，生成六个含内嵌 PBR 图集的 GLB。更换岸件时同步提供 `_SWEEP`，重新烘焙并按[接口规范](3d-asset-list.md)复验。|
+|`art-source/bake-tiles.mjs`|读取母件导出的草地 GLB 及领域扫掠函数，生成六个含内嵌 PBR 图集的 GLB。更换岸件时同步提供 `_SWEEP`，重新烘焙并按[接口规范](3d-asset-list.md)复验。|
 |`app/gridLab.ts`，`app/dualLab.ts`|通过 `?mode=grid&seed=1` 读取网格生成回调及地块 GLB。第五步用同一份领域规则做临时试铺，无存档写入。|
 
 **地表显示**　`CoastRenderer.setGridOverlay(mode)` 取代 `setDualOverlay(enabled)`。原来的 true 对应 `dual`，false 对应 `main`，新增默认 `off`。菜单和 G 键只改变俯视辅助线。更新地形后，`CoastTerrain.outline(tile)` 为已开挖主格提供高亮轮廓。土壁偏移限于渲染层，不改变拾取坐标、实际深度、蓄水面积或存档。

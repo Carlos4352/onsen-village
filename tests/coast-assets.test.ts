@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {coastModelUrl} from '../src/adapters/renderer/coastModelUrl';
 import {readFileSync,readdirSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {expect,it,vi} from 'vitest';
@@ -20,6 +22,17 @@ const required=['ground','bank_concave','bank_convex','bank_straight','bank_ladd
 it('ships the complete set of original game assets',()=>{
  expect(readdirSync(folder)).toEqual(expect.arrayContaining(required.map(n=>n+'-lod1.glb')));
  expect([...modelIds].sort()).toEqual([...required].sort());
+});
+
+it('游戏、工坊与图鉴在子路径下按每件 GLB 的实际内容选择同一版本',()=>{
+ const site='https://example.org/onsen-village/';
+ for(const id of modelIds){
+   const file=id+'-lod1.glb';
+   const digest=createHash('sha256').update(readFileSync(folder+file)).digest('hex');
+   const url=site+'assets/coast/'+file+'?v='+digest.slice(0,12);
+   expect(new URL(coastModelUrl(id),site).href).toBe(url);
+   expect(new URL(coastModelUrl(id,'../../'),site+'docs/art-assets/index.html').href).toBe(url);
+ }
 });
 
 it('loads B01 once, shares the GLB across guests and keeps B12 independent above the leaves',async()=>{

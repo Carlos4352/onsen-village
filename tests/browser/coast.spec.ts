@@ -1,4 +1,6 @@
-import {expect,test,type Page} from '@playwright/test';
+import {expect,test,type Page,type Response} from '@playwright/test';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {OrthographicCamera,Vector3} from 'three/webgpu';
 import {QuadGrid,mid,offset,sub} from '../../src/domain/quadGrid';
 import {entrances} from '../../src/domain/quadFit';
@@ -27,13 +29,30 @@ function screens(page:Page){
   };
   return {click,draw};
 }
+function watchModels(page:Page){
+  const assets=new Map<string,Response>();
+  page.on('response',r=>{
+    if(r.ok()&&new URL(r.url()).pathname.endsWith('.glb'))assets.set(r.url(),r);
+  });
+  return async (ids:readonly string[])=>{
+    expect(assets.size).toBe(ids.length);
+    for(const id of ids){
+      const file='assets/coast/'+id+'-lod1.glb';
+      const digest=createHash('sha256').update(readFileSync('public/'+file)).digest('hex');
+      const url=new URL(file+'?v='+digest.slice(0,12),page.url()).href;
+      const response=assets.get(url);
+      expect(response,url).toBeDefined();
+      expect(createHash('sha256').update(await response!.body()).digest('hex'),url).toBe(digest);
+    }
+  };
+}
+
 async function start(page:Page,backend:string,view='map') {
-  const errors:string[]=[],assets=new Set<string>();
+  const errors:string[]=[],verifyModels=watchModels(page);
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   page.on('response',r=>{
     if(r.status()>=400)errors.push(r.url()+' '+r.status());
-    if(r.ok()&&r.url().endsWith('.glb'))assets.add(r.url());
   });
   page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure()?.errorText));
   await page.goto('?seed=1&backend='+backend+'&quality=low'+(view?'&view='+view:''));
@@ -46,9 +65,8 @@ async function start(page:Page,backend:string,view='map') {
     if(gpu&&'getConfiguration' in gpu&&typeof gpu.getConfiguration==='function'&&gpu.getConfiguration()?.device)return 'webgpu';
     throw Error('未初始化图形后端');
   });
-  console.log('实际后端',rendered,'成功读取 GLB',assets.size);
-  expect(assets.size).toBe(modelIds.length);
-  for(const id of modelIds)expect([...assets].some(url=>url.endsWith('/'+id+'-lod1.glb'))).toBe(true);
+  await verifyModels(modelIds);
+  console.log('实际后端',rendered,'成功读取 GLB',modelIds.length);
   if(backend==='webgl2')expect(rendered).toBe('webgl2');
   await expect(page.locator('.co-game')).toHaveAttribute('data-backend',rendered);
   await expect(page.locator('.co-title')).toHaveText('寻找泉眼');
@@ -173,8 +191,10 @@ test('提桶走到远池，扩岸不造水，移动入口与重载', async({page
 });
 
 test('网格工坊展示同一张岛的四个步骤、顶点权重和可用梯位',async({page})=>{
+  const verifyModels=watchModels(page);
   await page.goto('?mode=grid&seed=1');
   await expect(page.locator('[data-map] polygon')).toHaveCount(grid.cells.length);
+  await verifyModels(['ground']);
   for(const [index,count] of [grid.stats.triangles,grid.stats.parents,grid.stats.quads,grid.stats.quads].entries()) {
     await page.locator('[data-step="'+index+'"]').click();
     await expect(page.locator('[data-map] polygon')).toHaveCount(count);

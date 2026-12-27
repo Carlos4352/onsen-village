@@ -1,4 +1,5 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {coastModelUrl} from '../adapters/renderer/coastModelUrl';
 import type {Mesh,MeshStandardMaterial} from 'three/webgpu';
 import {QuadGrid,gap,offset,unit,sub,type GridStage} from '../domain/quadGrid';
 import {bindSquare,mapSquare,type Weights} from '../domain/quadCage';
@@ -15,7 +16,7 @@ const draw=(list:readonly Vec2[],cls='')=>'<polygon class="'+cls+'" points="'+po
 const line=(a:Vec2,b:Vec2,cls:string)=>'<line class="'+cls+'" x1="'+a.x+'" y1="'+a.z+'" x2="'+b.x+'" y2="'+b.z+'"/>';
 const labels=['00','10','11','01'];
 async function loadWeights(){
-  const model=await new GLTFLoader().loadAsync('./assets/coast/ground-lod1.glb');
+  const model=await new GLTFLoader().loadAsync(coastModelUrl('ground'));
   const mesh=model.scene.getObjectByName('GrassRest') as Mesh;
   const weights=mesh.geometry.getAttribute('_cage_weight');
   const samples:Weights[]=Array.from({length:weights.count},(_,i)=>[

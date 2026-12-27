@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import {coastModelUrl} from './coastModelUrl';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export const modelIds=['ground','bank_straight','bank_concave','bank_convex','bank_steps','bank_ladder','lamp','moss','desk','pail'] as const;
@@ -66,7 +67,7 @@ export class CoastAssets {
     const loader=new GLTFLoader();
     for(const id of ids) {
       if(this.library.has(id))continue;
-      const scene=read?await read(id):(await loader.loadAsync('./assets/coast/'+id+'-lod1.glb')).scene;
+      const scene=read?await read(id):(await loader.loadAsync(coastModelUrl(id))).scene;
       scene.updateMatrixWorld();
       const pieces:Asset[]=[];
       scene.traverse(o=>{
