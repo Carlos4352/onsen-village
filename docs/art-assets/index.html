@@ -35,16 +35,24 @@ aside {background:#fffef9;border-radius:12px;overflow:hidden;align-self:start;bo
 #preview {display:grid;place-items:center;height:clamp(215px,38vh,430px);position:relative;background:radial-gradient(ellipse at 50% 60%,#38635c,#112f32);color:#f9e9bf}
 #preview svg {width:92px;height:92px}
 #preview canvas {position:absolute;inset:0;touch-action:none}
-#preview span {position:absolute;bottom:10px;font-size:12px;pointer-events:none}
+#preview span {position:absolute;bottom:10px;font-size:12px;pointer-events:none;padding:3px 9px;background:#102923cc;border-radius:6px}
 #preview strong {font:24px "KaiTi",serif;letter-spacing:.08em}
+#fitting:not([hidden]) {display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:5px;padding:12px 16px 0}
+@media(min-width:980px){#fitting:not([hidden]) {grid-template-columns:repeat(4,1fr)}}
+#fitting button {font-size:13px;padding:5px 9px;border-radius:6px;background:#f3f2e9;border:1px solid #dce0d4}
+#fitting button:hover {border-color:#30756c}
+#fitting button[aria-pressed=true] {color:white;background:#154d4b;border-color:#154d4b}
 article {padding:20px 24px;overflow-wrap:anywhere}
 .info {font-size:13px;color:#985333;flex-wrap:wrap}
 #use {margin:12px 0}
 #refs {display:grid;gap:4px;margin-top:6px;user-select:all}
 #refs code {user-select:text;white-space:pre-wrap}
 #count {font-weight:bold}
-header a {color:#21635d;margin-left:auto}
+header a,#refs a {color:#21635d;text-underline-offset:3px}
+header div:first-child {margin-right:auto}
+#refs a {justify-self:start;user-select:auto}
 @media(max-width:800px){
+ header {flex-wrap:wrap;gap:6px 14px} header div:first-child {width:100%} header a,#count {font-size:13px}
  main {padding:16px} nav {display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:4px} input {grid-column:1/-1} select,#reset {font-size:12px;padding:6px 2px;min-width:0}
  section {grid-template-columns:1fr;gap:12px} #list {min-height:0;height:auto;max-height:28vh} #preview {height:220px}
 }
@@ -52,7 +60,7 @@ header a {color:#21635d;margin-left:auto}
 </head>
 <body>
 <main>
-  <header><div><small>BOR 温泉乡　/　海雾汤庭</small><h1>美术资产库</h1></div><a href="./corners.html">角件制作表 →</a><div id="count" aria-live="polite"></div></header>
+  <header><div><small>BOR 温泉乡　/　海雾汤庭</small><h1>美术资产库</h1></div><a id="edition-guide" href="./guide.md#本地美术源库">本地源库说明 →</a><a href="./corners.html">角件制作表 →</a><div id="count" aria-live="polite"></div></header>
   <nav aria-label="查找资产">
     <input type="search" aria-label="搜索" placeholder="搜索名称、ID、用法或路径">
     <select id="group" aria-label="分类"><option value="">全部分类</option></select>
@@ -64,6 +72,16 @@ header a {color:#21635d;margin-left:auto}
     <div id="list"></div>
     <aside>
       <div id="preview"></div>
+      <div id="fitting" hidden role="group" aria-label="地块实拼预览">
+        <button value="raw">原始母件</button>
+        <button value="grass">连片草地</button>
+        <button value="soil">单格土坑</button>
+        <button value="trench">转弯连坑</button>
+        <button value="tier">错层开挖</button>
+        <button value="ladder">窄口木梯</button>
+        <button value="steps">同口石阶</button>
+        <button value="pool">连池与石路</button>
+      </div>
       <article>
         <div class="info"></div>
         <h2></h2>

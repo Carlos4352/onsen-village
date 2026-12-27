@@ -1,9 +1,23 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 import { expect, it } from 'vitest'
 import { catalog } from '../docs/art-assets/catalog.ts'
 import { entries, icons } from '../docs/art-assets/entries.ts'
+
+it('agent 指引和美术索引指向同一份制作规范，规范引用的图例和文件均可用', () => {
+  const standard = 'docs/art-assets/standard.md'
+  for (const source of ['AGENTS.md', 'AI_WORKFLOW.md', 'docs/art-direction.md', 'docs/art-assets/README.md']) {
+    const link = posix.relative(posix.dirname(source), standard)
+    expect(readFileSync(source, 'utf8'), source).toContain(`](${link})`)
+  }
+  const text = readFileSync(standard, 'utf8')
+  for (const [, href] of text.matchAll(/\]\(([^)]+)\)/g)) {
+    const file = href.split('#')[0]
+    if (!file || /^\w+:/.test(file)) continue
+    expect(existsSync(join(posix.dirname(standard), file)), href).toBe(true)
+  }
+})
 
 it('美术资产均已登记，索引与源码、模型文件一致', () => {
   const { markdown, errors } = catalog(process.cwd())
@@ -37,4 +51,26 @@ it('拒绝重复编号、过期的代码定位与缺失的文件', () => {
     refs: [['src/app/main.ts', 'missingSymbol'] as [string, string]] }
   const { errors } = catalog(process.cwd(), [...entries, bad])
   expect(errors.join('\n')).toMatch(/重复 ID[\s\S]*缺少文件[\s\S]*引用失效/)
+})
+
+it('公开检出仍核对全部运行资产，本地源库和烘焙工具各自要求完整', () => {
+  const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
+  try {
+    for (const path of ['src', 'public', 'docs/3d-asset-list.md', 'art-source/ground-template.blend', 'art-source/quad_template.py'])
+      cpSync(path, join(root, path), { recursive: true })
+    const clean = catalog(root)
+    expect(clean.errors).toEqual([])
+    expect(clean.markdown).toBe(readFileSync('docs/art-assets/README.md', 'utf8').replaceAll('\r\n', '\n'))
+    const library = join(root, 'art-source/outputs/onsen-20261226')
+    mkdirSync(library, { recursive: true })
+    writeFileSync(join(library, 'README.md'), '')
+    writeFileSync(join(root, 'art-source/bake-tiles.mjs'), '')
+    rmSync(join(root, 'public/assets/coast/moss-lod1.glb'))
+    const { errors } = catalog(root)
+    expect(errors).toContain('加载器缺少 public/assets/coast/moss-lod1.glb')
+    expect(errors).toContain('edition.all 缺少文件 art-source/outputs/onsen-20261226/00-onsen-all.blend')
+    expect(errors).toContain('tile_materials 缺少文件 art-source/tile-materials.mjs')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

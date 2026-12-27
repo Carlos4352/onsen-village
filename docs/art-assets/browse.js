@@ -2,7 +2,15 @@ import { entries } from './entries.ts'
 import { icon } from '../../src/ui/coastIcons.ts'
 
 const find = selector => document.querySelector(selector)
+const localFiles = import.meta.glob('../../art-source/outputs/onsen-20261226/*', { query: '?url' })
+const editionGuide = find('#edition-guide')
+const index = '../../art-source/outputs/onsen-20261226/index.html'
+if (index in localFiles) {
+  editionGuide.href = index
+  editionGuide.textContent = 'Blender 图鉴 →'
+}
 const preview = find('#preview')
+const fitting = find('#fitting')
 const list = find('#list')
 const search = find('input')
 const filters = ['group', 'mode', 'status']
@@ -20,9 +28,15 @@ function text(parent, tag, value) {
 }
 
 let viewer
-let selected
-async function show(e) {
+const params = new URLSearchParams(location.search)
+let selected = entries.find(e => e.id === params.get('model'))
+const firstMode = [...fitting.children].find(b => b.value === params.get('fit'))?.value
+for (const button of fitting.children) button.onclick = () => show(selected, button.value)
+async function show(e, mode = 'raw') {
   selected = e
+  fitting.hidden = !(e.id === 'ground' || e.model?.startsWith('bank_'))
+  if (fitting.hidden) mode = 'raw'
+  for (const button of fitting.children) button.setAttribute('aria-pressed', String(button.value === mode))
   for (const button of list.children) button.setAttribute('aria-pressed', String(button.value === e.id))
   find('.info').textContent = [e.mode, e.group, e.status].join('　/　')
   find('h2').textContent = e.name
@@ -31,6 +45,12 @@ async function show(e) {
   find('#origin').textContent = '来源　' + e.origin
   const refs = find('#refs')
   refs.replaceChildren()
+  if (e.localSet === 'library' && e.file && ('../../' + e.file) in localFiles) {
+    const guide = e.file.endsWith('.html')
+    const link = text(refs, 'a', guide ? '打开模型图鉴' : '下载文件')
+    link.href = '../../' + e.file
+    if (!guide) link.download = ''
+  }
   if (e.file) text(refs, 'code', e.file)
   for (const [path, marker] of e.refs ?? []) text(refs, 'code', path + '　→　' + marker)
   preview.replaceChildren()
@@ -40,8 +60,9 @@ async function show(e) {
     try {
       viewer ??= import('./viewer.js').then(module => module.createViewer(preview))
       const { display, backend } = await viewer
-      if (hint.isConnected) await display(e.file.slice('public'.length), hint)
-      hint.textContent = backend + '　·　拖动旋转，滚轮缩放　·　原始母件'
+      if (!hint.isConnected) return
+      const label = await display(e.file.slice('public'.length), hint, mode)
+      hint.textContent = backend + '　·　拖动旋转，滚轮缩放　·　' + label
     } catch (error) {
       hint.textContent = '预览失败，请检查文件和图形后端'
       console.error(error)
@@ -52,7 +73,7 @@ async function show(e) {
   }
 }
 
-function filter() {
+function filter(event) {
   const term = search.value.toLowerCase().trim()
   const active = filters.map(key => [key, find('#' + key).value]).filter(([, value]) => value)
   const matches = entries.filter(e => active.every(([key, value]) => e[key].split('、').includes(value))
@@ -77,7 +98,7 @@ function filter() {
     list.append(button)
   }
   list.scrollTop = 0
-  show(matches.includes(selected) ? selected : matches[0])
+  show(matches.includes(selected) ? selected : matches[0], event === 'initial' ? firstMode : 'raw')
   list.querySelector('[aria-pressed=true]').scrollIntoView({block:'nearest'})
 }
 search.oninput = filter
@@ -87,4 +108,4 @@ find('#reset').onclick = () => {
   selected = null
   filter()
 }
-filter()
+filter('initial')

@@ -1,22 +1,50 @@
 # 美术资产使用与维护
 
+制作或替换前必读[美术资产制作与验收规范](standard.md)。其中包括实机对照图、各类资产的制作要求和交付检查项。
+
+庭院装饰按[制作单](../gameplay/outdoor-art.md)与[程序拆分](../gameplay/outdoor-code.md)更新稳定标识及绘制注册表。
+
 ## 怎么找
 
+- **查 Blender 模型**　见[本地美术源库](#本地美术源库)。离线图鉴按编号显示缩略图、用途和根对象名，对照表列出分册、挂点及可选顶点组。
 - **按名字或路径查**　打开[分类索引](README.md)，按 Ctrl+F 搜“木桶”、`pail`、`icon.bucket`、`coastMotion.ts` 或“未接入”。文件链接指向实物，带行号的链接指向代码或制作需求。
 - **按外观查**　在仓库根目录用 Node 22 执行 `npm ci`、`npm run dev`，在终端给出的地址后加 `/docs/art-assets/index.html`。选分类、入口和状态，点条目查看使用条件。拖动 GLB 可旋转，滚轮缩放。加 `?backend=webgl2` 可切换兼容预览。该页面依赖 Vite 开发服，不随游戏打包。
-- **看实机**　默认海雾汤庭（潮见岛）用 `/?seed=1`，V 切换镜头，G 查看对偶格。工坊用 `/?mode=grid&seed=1&step=dual`，旧版经营用 `/?mode=classic`。原始模型预览使用独立灯光，不含地格变形、场景比例、程序动画和游戏状态。
+- **看实机**　默认海雾汤庭（潮见岛）用 `/?seed=1`，V 切换第一人称和越肩，C 调视野，M 进俯视，G 查看对偶格。工坊用 `/?mode=grid&seed=1&step=dual`，旧版经营用 `/?mode=classic`。原始模型预览使用独立灯光，不含地格变形、场景比例、程序动画和游戏状态。
+- **看角色和道具**　用 `/?preview=camera` 打开有灵客、石岸、纸灯、竹篱和木桶的同一机位。按 V 看越肩，按 C 收起面板后可以走动。要复现固定画面，刷新后点「恢复默认」。试镜只保存镜头偏好。
+- **看地面**　打开 `/docs/art-assets/index.html?model=ground&fit=grass` 并压低镜头，检查是否出现网格状亮边或阴影。把 `fit` 改为 `soil`、`trench` 或 `tier`，依次检查单坑斜边、连坑转角和不同开挖深度的衔接。
+- **看实拼**　选草地或任一池岸、入口模型，切换“连片草地”“单格土坑”“转弯连坑”“错层开挖”“窄口木梯”“同口石阶”“连池与石路”。用 `/docs/art-assets/index.html?model=bank_ladder&fit=ladder` 可直达窄口，末尾加 `&backend=webgl2` 可强制兼容后端。预览使用独立的地图 1，按真实指令施工，复用游戏地形和池水，省去人物、蒸汽与界面，不读写进度。拖动检查侧缝，滚轮放大查看板底和入水口。
 - **找缺件**　筛选“未实装清单”看计划，筛选“占位”看临时替代，筛选“未接入”看已有但未使用的资产。程序造型也可以已接入，例如铲子可用但独立精模待补。一个条目可代表一组变体。
+
+图鉴的 B01、B12 对应现用苔灵和独立光环，B05、B06 记录旧店主与工具。制作新资产时以[角色与布景规范](standard.md#角色与布景)中的当前比例和挂点为准。
+
+## 本地美术源库
+
+游戏和 GitHub Pages 使用 `public/assets/coast/` 中已导出的十个 GLB。下列制作资料留在美术工作区，公开检出后即可运行游戏和检查运行模型。
+
+- 本地模型库位于 `art-source/outputs/onsen-20261226/`，在该目录打开 `index.html` 查离线图鉴，`model-index.xlsx` 查对照表，`README.md` 查总文件、六个分册和资产分类的用法。美术库页面在检测到图鉴时提供入口。
+- 重做地块要使用本地配套母件、`quad_template.py` 和三份烘焙脚本 `bake-tiles.mjs`、`tile-glb.mjs`、`tile-materials.mjs`。旧版仓库已有的母件仍保留。请先确认源文件版本。
+- 运行 `node --experimental-strip-types docs/art-assets/sync.ts --check` 校验登记。离线模型库和烘焙脚本分别成组核对，安装其中任一文件就会检查这一组是否齐全。运行模型、代码和图标在所有环境中都检查。
+
+## 核对 Blender 分册
+
+在配有源库及 `tests/blender_library.py` 的美术工作区执行本节检查。
+
+在项目根目录用 Blender 4.2 或 5.3 执行下列命令。脚本会核对 7 张表、离线图鉴、总文件和 6 个分册中的根对象、挂点、顶点组、三角面数、实景集合、资产分类和内嵌贴图。检查时不会保存文件。
+
+```sh
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/blender_library.py
+```
 
 ## 按分类使用
 
 |需求|从哪里改|使用示例与边界|
 |---|---|---|
-|模型和内嵌材质|[加载库](../../src/adapters/renderer/coastAssets.ts) · [拼接规范](../3d-asset-list.md)|先 `await kit.load()`。活动对象用 `kit.model('moss')`，静态重复件用 `batch.model('lamp', x, y, z)` 后 `batch.build(root)`。实例共享几何、材质和贴图，统一由库释放。|
-|地格与岸件|[四角模板](../../src/adapters/renderer/coastDual.ts) · [场景拼装](../../src/adapters/renderer/coastTerrain.ts)|地面读 `_CAGE_WEIGHT`，直岸和角岸按 `piece.part` 选件。梯、阶保留刚体尺寸。插口和断面改动先看拼接规范。|
-|角色与动作|[当前场景](../../src/adapters/renderer/coastMotion.ts) · [旧版](../../src/adapters/renderer/motion.ts)|苔灵的轨迹、上下车、漂浮由代码驱动。模型统计中动画片段为零时也可以有动作。|
+|模型和内嵌材质|[加载库](../../src/adapters/renderer/coastAssets.ts) · [拼接规范](../3d-asset-list.md)|先 `await kit.load()`。灵客用 `createMoss(kit, 地图编号, 来客编号)`，静态重复件用 `batch.model('lamp', x, y, z)` 后 `batch.build(root)`。实例共享几何、材质和贴图，统一由库释放。|
+|地格与岸件|[四角模板](../../src/adapters/renderer/coastDual.ts) · [场景拼装](../../src/adapters/renderer/coastTerrain.ts)|地面读 `_CAGE_WEIGHT`，直岸和角岸按 `piece.part` 选件，通过 [Surface](../../src/adapters/renderer/coastMasonry.ts) 读取 `_SWEEP`。梯、阶保留刚体尺寸。插口和断面改动先看拼接规范。|
+|角色与动作|[店主与工具](../../src/adapters/renderer/coastAttendant.ts) · [苔灵与水效](../../src/adapters/renderer/coastMotion.ts) · [旧版](../../src/adapters/renderer/motion.ts)|灵客的轨迹、上下车、漂浮由代码驱动。模型统计中动画片段为零时也可以有动作。|
 |海岛 UI|[面板](../../src/ui/coastHud.ts) · [图标](../../src/ui/coastIcons.ts) · [样式](../../src/ui/coast.css)|`icon('bucket')` 输出内联 SVG，使用 24×24 坐标和 currentColor，按钮保留中文标签。工具键与现有 `tools` 对齐。|
 |旧版与工坊 UI|[旧版 HUD](../../src/ui/hud.ts) · [主格](../../src/app/gridLab.ts) · [对偶格](../../src/app/dualLab.ts)|旧版图标有系统字符，字体随设备变化。工坊使用动态 SVG。共用加载样式和旧版方向标见 [style.css](../../src/app/style.css)。|
-|制作与导出|[Blender 母件](../../art-source/ground-template.blend) · [导出脚本](../../art-source/quad_template.py)|备份源文件后照[导出步骤](../3d-asset-list.md)用 Blender 4.2 导出，检查权重、中线和边界。LOD1 是轻量件的命名。|
+|制作与导出|[Blender 母件](../../art-source/ground-template.blend) · [导出脚本](../../art-source/quad_template.py)|备份源文件后照[导出步骤](../3d-asset-list.md)用 Blender 4.2 导出，检查权重、中线和边界。运行 本地的 `art-source/bake-tiles.mjs` 打包地表和五件岸件。LOD1 是轻量件的命名。|
 
 ## Shader
 
@@ -25,7 +53,8 @@
 |画面|实现位置|调整方式|
 |---|---|---|
 |池水、地表、道路|[CoastTerrain](../../src/adapters/renderer/coastTerrain.ts)|MeshStandardMaterial。rebuild 定义贴图、透明度和粗糙度，update 读快照调池水高度和颜色。|
-|远海|[ocean](../../src/adapters/renderer/coastSea.ts)|MeshBasicMaterial 读取顶点色，改 palette 和分带距离。|
+|草皮、开挖|[地表分区](../../src/adapters/renderer/coastDual.ts) · [轮廓与土壁](../../src/adapters/renderer/coastExcavation.ts)|同高草地使用统一切线框架和世界 UV1，改坑口轮廓看 digProfile，改草根厚度和土色看 ExcavationWalls。|
+|远海|[ocean](../../src/adapters/renderer/coastSea.ts)|MeshBasicMaterial 读取到岸距离生成的 DataTexture，改 palette 和分带距离。|
 |喷柱、蒸汽、波圈|[CoastMotion](../../src/adapters/renderer/coastMotion.ts)|曲线管与标准材质、CanvasTexture 与 SpriteMaterial、圆环与基础材质。|
 |选区、网格线、光雾|[CoastRenderer](../../src/adapters/renderer/coastRenderer.ts)|MeshBasicMaterial、LineBasicMaterial、方向光、半球光和指数雾。低档关闭阴影。|
 |旧版庭院|[OnsenRenderer](../../src/adapters/renderer/index.ts)|共享 mats，池水克隆后按水质和水量更新，动画另由 SceneMotion 驱动。|
@@ -79,5 +108,5 @@ node --experimental-strip-types --watch-path=public --watch-path=art-source --wa
 
 - 递归查 `public/` 和 `art-source/`，查 `src/ui/`、`src/adapters/renderer/` 的非测试文件和 `src/` 下常用的模型、贴图、字体、样式、Shader、工坊和图标文件。跳过隐藏路径、Markdown、缓存和 Blender 备份。具体匹配见 [catalog.ts](catalog.ts)。
 - 解析静态 `modelIds`、`icons`、`tools`，核对登记、文件和代码定位，提示含 `three/tsl`、节点材质或常见自定义 Shader 标识的文件。已有文件内新增函数、材质、图标调用或动态路径仍需作者登记和核对。定位片段只检查文本是否存在。
-- 现有模型的原创声明来自[制作规范](../3d-asset-list.md)。仅地表可编辑母件在库，其他九件的源工程路径、作者和逐件授权记录需补齐。项目源码一栏指仓库中的实现出处。系统字体和字符由设备提供。
+- 现有模型的原创声明来自[制作规范](../3d-asset-list.md)。地表可编辑母件、五件池岸与入口的生成源码及地块材质烘焙脚本均在库。灯、接待檐、苔灵和桶四件的源工程路径、作者和逐件授权记录仍需补齐。项目源码一栏指仓库中的实现出处。系统字体和字符由设备提供。
 - **验收记录**　改动交付时附负责人、日期、版本、截图与设备信息。执行 `npm run typecheck`、`npm test`、`npm run build`、`npm run test:e2e`。按[操作与复验](../coast.md)核对实际画布后端和资源请求，按[美术方向](../art-direction.md)另验画质，按[架构目标](../architecture.md)另验性能。

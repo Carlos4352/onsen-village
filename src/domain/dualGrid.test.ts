@@ -6,7 +6,7 @@ import {key,same} from './tilemap';
 import {Coast} from './coast';
 import {coastConfig as config} from '../content/load';
 
-it('covers every face and the clipped hexagon with welded positive sectors for multiple seeds',()=>{
+it('covers every face and the irregular island with welded positive sectors for multiple seeds',()=>{
   const valences=new Set<number>();
   for(const seed of [0,1,2,7,42,0xffffffff]){
     const grid=new QuadGrid(seed,config.coast.grid),dual=new DualGrid(grid);
@@ -48,7 +48,7 @@ it('covers every face and the clipped hexagon with welded positive sectors for m
 });
 
 it('resolves every occupancy mask using cyclic interior and open boundary adjacency',()=>{
-  // Seed 7 contains all three open fan sizes and a six-way interior junction.
+  // Seed 7 contains open fans and a six-way interior junction.
   const grid=new QuadGrid(7,config.coast.grid),dual=new DualGrid(grid);
   const samples=new Map<string,typeof dual.cells[number]>();
   for(const c of dual.cells)samples.set(`${c.boundary}/${c.sectors.length}`,c);
@@ -86,7 +86,7 @@ it('updates actual construction states and reuses snapshots across ticks without
   expect(first.source).toBeUndefined();
   expect(first.dualTiles.every(c=>c.states.every(s=>s==='land'||s==='road'))).toBe(true);
   coast.step();expect(coast.snapshot().dualTiles).toBe(first.dualTiles);
-  const source={i:10,j:2};
+  const source={i:69,j:0};
   expect(coast.act({tool:'dig',tile:source}).ok).toBe(true);
   const dug=coast.snapshot().dualTiles;
   expect(dug).not.toBe(first.dualTiles);

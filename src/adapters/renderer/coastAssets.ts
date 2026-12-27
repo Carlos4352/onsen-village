@@ -5,6 +5,27 @@ export const modelIds=['ground','bank_straight','bank_concave','bank_convex','ba
 export type ModelId=typeof modelIds[number];
 type Asset = {geometry:T.BufferGeometry; material:T.Material|T.Material[]; relative:T.Matrix4};
 
+// One instanced mesh per silhouette. Curved blades and cupped flowers use
+// opaque faces so they also cast stable shadows on the compatibility backend.
+function foliage(flower:boolean) {
+  const points:number[]=[],indices:number[]=[];
+  const count=flower?6:5;
+  for(let i=0;i<count;i++){
+    const theta=i*(flower?Math.PI/3:2.4),c=Math.cos(theta),s=Math.sin(theta);
+    const add=(r:number,h:number,w=0)=>{
+      points.push(c*r-s*w,h,s*r+c*w);return points.length/3-1;
+    };
+    const h=flower?.14:.62+.33*Math.cos(i*4.36);
+    const r=flower?.36:.18+.136*i;
+    const a=add(0,0),b=add(r*.55,h*.71,flower?.15:.086),d=add(r*.55,h*.71,flower?-.15:-.086);
+    const tip=add(r,h);
+    indices.push(a,b,d,d,b,tip);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  g.setIndex(indices);g.computeVertexNormals();return g;
+}
+
 // Low, asymmetric cap stone with an undercut, chipped shoulder and a moss-catching top.
 function basalt(){
   const p:number[]=[],f:number[]=[];
@@ -23,6 +44,8 @@ function basalt(){
 
 export class CoastAssets {
   private readonly library=new Map<ModelId,Asset[]>();
+  readonly tuft=foliage(false);
+  readonly blossom=foliage(true);
   readonly cube=new T.BoxGeometry();
   readonly stone=basalt();
   readonly rock=new T.DodecahedronGeometry(.5,0);
@@ -31,6 +54,7 @@ export class CoastAssets {
   readonly cone=new T.ConeGeometry(.5,1,9);
   readonly ring=new T.TorusGeometry(.45,.022,5,28);
   readonly shade=new T.MeshStandardMaterial({roughness:.94,flatShading:true});
+  readonly leaves=new T.MeshStandardMaterial({roughness:.94,flatShading:true,side:T.DoubleSide});
   readonly light=new T.MeshBasicMaterial();
   private readonly materials=new Map<number,T.MeshStandardMaterial>();
   material(color:number) {
@@ -38,10 +62,11 @@ export class CoastAssets {
     if(!m){ m=new T.MeshStandardMaterial({color,roughness:.82});this.materials.set(color,m); }
     return m;
   }
-  async load() {
+  async load(ids:readonly ModelId[]=modelIds,read?:(id:ModelId)=>Promise<T.Object3D>) {
     const loader=new GLTFLoader();
-    for(const id of modelIds) {
-      const {scene}=await loader.loadAsync('./assets/coast/'+id+'-lod1.glb');
+    for(const id of ids) {
+      if(this.library.has(id))continue;
+      const scene=read?await read(id):(await loader.loadAsync('./assets/coast/'+id+'-lod1.glb')).scene;
       scene.updateMatrixWorld();
       const pieces:Asset[]=[];
       scene.traverse(o=>{
@@ -62,18 +87,21 @@ export class CoastAssets {
     return group;
   }
   dispose() {
-    const textures=new Set<T.Texture>();
+    const textures=new Set<T.Texture>(),materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>();
     for(const parts of this.library.values())for(const {geometry,material} of parts){
-      geometry.dispose();
-      for(const mat of Array.isArray(material)?material:[material]){
-        for(const item of Object.values(mat))if(item instanceof T.Texture)textures.add(item);
-        mat.dispose();
-      }
+      geometries.add(geometry);
+      for(const mat of Array.isArray(material)?material:[material])materials.add(mat);
+    }
+    this.library.clear();
+    for(const g of geometries)g.dispose();
+    for(const mat of materials){
+      for(const item of Object.values(mat))if(item instanceof T.Texture)textures.add(item);
+      mat.dispose();
     }
     for(const tex of textures){tex.dispose();if(tex.image instanceof ImageBitmap)tex.image.close();}
-    this.shade.dispose();this.light.dispose();
+    this.shade.dispose();this.leaves.dispose();this.light.dispose();
     this.materials.forEach(m=>m.dispose());
-    for(const g of [this.cube,this.stone,this.rock,this.ball,this.bar,this.cone,this.ring])g.dispose();
+    for(const g of [this.tuft,this.blossom,this.cube,this.stone,this.rock,this.ball,this.bar,this.cone,this.ring])g.dispose();
   }
 }
 
@@ -96,7 +124,8 @@ export class Batch {
   }
   draw(g:T.BufferGeometry,color:number,x:number,y:number,z:number,
     w=1,h=1,d=1,ry=0,rz=0,rx=0) {
-    this.put(g,this.kit.shade,this.pose(x,y,z,w,h,d,ry,rz,rx),color);
+    const mat=g===this.kit.tuft||g===this.kit.blossom?this.kit.leaves:this.kit.shade;
+    this.put(g,mat,this.pose(x,y,z,w,h,d,ry,rz,rx),color);
   }
   box(color:number,x:number,y:number,z:number,w:number,h:number,d:number,ry=0,rz=0,rx=0) {
     this.draw(this.kit.cube,color,x,y,z,w,h,d,ry,rz,rx);

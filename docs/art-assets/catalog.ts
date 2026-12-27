@@ -105,6 +105,10 @@ export function catalog(root: string, records: Entry[] = entries) {
     const file = 'public/assets/coast/' + id + '-lod1.glb'
     if (!existsSync(join(root, file))) errors.push('加载器缺少 ' + file)
   }
+  // Keep the public index identical with or without the offline production kits.
+  // Once any member is present, require the whole kit.
+  const installed = new Set(records.flatMap(e =>
+    e.localSet && e.file && existsSync(join(root, e.file)) ? [e.localSet] : []))
   for (const e of records) {
     if (ids.has(e.id)) errors.push('重复 ID ' + e.id)
     ids.add(e.id)
@@ -115,7 +119,13 @@ export function catalog(root: string, records: Entry[] = entries) {
     if (e.file) {
       const file = e.file
       covered.add(file)
-      if (!existsSync(join(root, file))) errors.push(e.id + ' 缺少文件 ' + file)
+      if (e.localSet) {
+        if (e.status !== '制作工具' || !file.startsWith('art-source/'))
+          errors.push(e.id + ' 仅离线制作源能标记为本地文件')
+        if (installed.has(e.localSet) && !existsSync(join(root, file)))
+          errors.push(e.id + ' 缺少文件 ' + file)
+        links.push('本地 `' + file + '`')
+      } else if (!existsSync(join(root, file))) errors.push(e.id + ' 缺少文件 ' + file)
       else {
         links.push(link(file))
         if (/\.glb$/i.test(file)) {
@@ -146,7 +156,7 @@ export function catalog(root: string, records: Entry[] = entries) {
   errors.push(...pending.map(name => '待登记 ' + name))
   const lines = [
     '# BOR 温泉乡 · 美术资产索引', '',
-    '[四角地块模型制作表](corner-table.md) · [使用与新增指南](guide.md) · [模型拼接规范](../3d-asset-list.md) · [美术验收标准](../art-direction.md) · [编辑登记表](entries.ts)', '',
+    '**[制作前必读 · 美术资产制作与验收规范](standard.md)** · [四角地块模型制作表](corner-table.md) · [使用与新增指南](guide.md) · [模型拼接规范](../3d-asset-list.md) · [美术方向](../art-direction.md) · [编辑登记表](entries.ts)', '',
     '海岛指默认的海雾汤庭（潮见岛）。旧版经营用 `?mode=classic`，工坊用 `?mode=grid&step=dual`。按 Ctrl+F 查中文名、ID、文件或状态。', '',
     '已接入表示有代码使用位置。占位表示已有临时表现。可见条件见各行，画面质量、性能与授权需单独验收。', '',
     '启动 `npm run dev` 后打开 `/docs/art-assets/index.html` 可筛选、旋转模型和预览图标。查 Shader 请看[材质与特效](#材质与特效)及[实现说明](guide.md#shader)。', '',

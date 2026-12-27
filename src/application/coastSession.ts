@@ -5,13 +5,14 @@ import {key,same} from '../domain/tilemap';
 import {err,type Tile,type Vec2} from '../domain/types';
 
 export interface CoastSave {
-  version:1;
+  version:3;
+  bucketCapacity:number;
   seed:number;
   tick:number;
   actions:{tick:number;action:CoastAction}[];
   position:Vec2;
 }
-export const coastKey='bor-onsen-coast-v1';
+export const coastKey='bor-onsen-coast-v3';
 const distance=(a:Vec2,b:Vec2)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 function walkable(view:CoastView){
@@ -20,7 +21,7 @@ function walkable(view:CoastView){
   return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t));
 }
 
-// Only the overhead bucket command opts into walking. It may traverse walkable land as well as paths.
+// E and the overhead bucket share this walk. Only the overhead bucket acts on arrival.
 export function approach(view:CoastView,from:Vec2,target:Tile,range:number) {
   const {grid}=view, start=grid.at(from),goal=grid.center(target);
   if(!start)return;
@@ -82,10 +83,17 @@ export class CoastSession {
     this.location=next;
     return true;
   }
+  decorationError(tile:Tile){return this.sim.decorationError(tile);}
+  reachError(action:CoastAction,field=false):string|undefined {
+    if(!action||typeof action!=='object')return '工具无效';
+    if(action.tool==='service')return;
+    if(!action.tile||!this.current.grid.contains(action.tile))return '请选择岛上的地格';
+    if((field||action.tool==='bucket')&&
+      distance(this.location,this.current.grid.center(action.tile))>this.reach+1e-6)return '距离过远，请先走近';
+  }
   perform(action:CoastAction,field=false) {
-    if(action.tool!=='service'&&!this.current.grid.contains(action.tile))return err('请选择岛上的地格');
-    if(action.tool!=='service'&&(field||action.tool==='bucket')&&
-      distance(this.location,this.current.grid.center(action.tile))>this.reach+1e-6) return err('距离过远，请先走近');
+    const reason=this.reachError(action,field);
+    if(reason)return err(reason);
     const result=this.sim.act(action);
     if(result.ok){
       this.history.push({tick:this.sim.tick,action:structuredClone(action)});
@@ -95,14 +103,18 @@ export class CoastSession {
   }
   step(){this.sim.step();this.refresh();}
   save():CoastSave {
-    return {version:1,seed:this.view.seed,position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
+    return {version:3,bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
+      position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
   }
   static restore(config:CoastConfig,save:CoastSave) {
-    if(save.version!==1||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
+    if(!save||save.version!==3||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
       !Array.isArray(save.actions)||save.actions.length>100_000)throw Error('海岸存档格式异常');
     const session=new CoastSession(config,save.seed);
+    // v3 is the irregular coast and the new service simulation. Older formats
+    // use incompatible tile IDs or transfer rules, even for the same seed.
+    if(save.bucketCapacity!==session.view.bucketCapacity)throw Error('木桶容量不匹配，无法重放此档');
     for(const record of save.actions) {
-      if(!Number.isSafeInteger(record.tick)||record.tick<session.sim.tick||record.tick>save.tick||
+      if(!record||!Number.isSafeInteger(record.tick)||record.tick<session.sim.tick||record.tick>save.tick||
         !record.action||!(record.action.tool==='service'||tools.includes(record.action.tool)))
         throw Error('存档指令顺序或工具无效');
       while(session.sim.tick<record.tick) session.sim.step();
@@ -112,7 +124,7 @@ export class CoastSession {
     }
     while(session.sim.tick<save.tick)session.sim.step();
     session.refresh();
-    if(!save.position||!session.move(save.position.x,save.position.z))throw Error('存档位置异常');
+    if(!save.position||!Number.isFinite(save.position.x)||!Number.isFinite(save.position.z)||!session.move(save.position.x,save.position.z))throw Error('存档位置异常');
     return session;
   }
 }

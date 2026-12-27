@@ -3,37 +3,32 @@ import { QuadGrid } from '../../src/domain/quadGrid'
 import config from '../../data/coast.json'
 import { entries, type Entry } from './entries'
 
-const codes = { land: 'L', dug: 'D', pool: 'P', road: 'R', outside: 'X' } as const
-export const labels = { land: '土地', dug: '挖土', pool: '温泉池', road: '道路', outside: '岛外' }
+const codes = { land: 'L', dug: 'D', pool: 'P', road: 'R' } as const
+export const labels = { land: '土地', dug: '挖土', pool: '温泉池', road: '道路' }
 export const kinds: Record<DualKind, string> = {
   grass: '草地', earth: '土坡', road: '路肩', water: '池心',
   tip: '岸尖', bank: '连岸', inlet: '凹岸', split: '分离岸段'
 }
-type Side = DualState | 'outside'
-const owners = Object.keys(codes).filter(k => k !== 'outside') as DualState[]
-const sides: Side[] = [...owners, 'outside']
-const idFor = (owner: DualState, a: Side, b: Side) => 'CT-' + codes[owner] + codes[a] + codes[b]
+const owners = Object.keys(codes) as DualState[]
+const idFor = (owner: DualState, a: DualState, b: DualState) => 'CT-' + codes[owner] + codes[a] + codes[b]
 
-// DualSector.points = [交点, A 边中点, 主格中心, B 边中点]。岛边扇形不回绕。
+// Leave open sides to the independent island boundary. Never wrap the two ends together.
 export function cornerId(tile: Pick<DualTile, 'states' | 'boundary'>, i: number) {
   const { states, boundary } = tile
   const n = states.length
   if (!states[i]) throw Error('角件的扇区序号越界')
-  const a = i === 0 && boundary ? 'outside' : states[(i+n-1)%n]
-  const b = i === n-1 && boundary ? 'outside' : states[(i+1)%n]
-  return idFor(states[i], a, b)
+  if (boundary && (i === 0 || i === n-1)) return undefined
+  return idFor(states[i], states[(i+n-1)%n], states[(i+1)%n])
 }
 
-function shape(owner: DualState, a: Side, b: Side) {
-  if (a === 'outside' && b === 'outside') return '双边临海'
-  if (a === 'outside' || b === 'outside') return '单边临海'
+function shape(owner: DualState, a: DualState, b: DualState) {
   if (owner === a && owner === b) return '同类延续'
   if (owner === a || owner === b) return '单边过渡'
   return a === b ? '双边同类过渡' : '双边混合过渡'
 }
 
 export function cornerPlan(records: Entry[] = entries) {
-  const rows = owners.flatMap(owner => sides.flatMap(a => sides.map(b => ({
+  const rows = owners.flatMap(owner => owners.flatMap(a => owners.map(b => ({
     id: idFor(owner, a, b), owner, a, b, shape: shape(owner, a, b),
     examples: new Map<DualKind, string>(), assets: [] as string[]
   }))))
@@ -45,16 +40,17 @@ export function cornerPlan(records: Entry[] = entries) {
     row.assets.push(e.id + '（' + e.status + '）')
   }
 
-  // 地图 7 同时具备全部七种交点。每种取一个真实样本，选件逻辑只调用领域 API。
+  // 只枚举有完整邻格的内部交点。每种取一个真实样本，选件逻辑只调用领域 API。
   const grid = new DualGrid(new QuadGrid(7, config.grid))
   const samples = new Map<string, typeof grid.cells[number]>()
   for (const cell of grid.cells) {
-    const key = (cell.boundary ? '边界' : '内部') + cell.sectors.length
+    if (cell.boundary) continue
+    const key = '内部' + cell.sectors.length
     if (!samples.has(key)) samples.set(key, cell)
   }
   const baseline = grid.resolve(() => 'land')
   const counts = []
-  for (const key of ['内部3','内部4','内部5','内部6','边界1','边界2','边界3']) {
+  for (const key of ['内部3','内部4','内部5','内部6']) {
     const cell = samples.get(key)
     if (!cell) throw Error('角件穷举缺少样本 ' + key)
     const tiles = cell.sectors.map(s => s.tile)
@@ -64,10 +60,12 @@ export function cornerPlan(records: Entry[] = entries) {
       const state = new Map(tiles.map((t,i) => [t, owners[Math.floor(m / owners.length ** i) % owners.length]]))
       const resolved = grid.update(baseline, tiles, t => state.get(t) ?? 'land')[cell.vertex]
       for (let i = 0; i < n; i++) {
-        const row = byId.get(cornerId(resolved, i))!
+        const id = cornerId(resolved, i)
+        if (!id) throw Error('内部扇区缺少相邻地格')
+        const row = byId.get(id)!
         if (row.examples.has(resolved.kind)) continue
         const pattern = resolved.states.map((s,j) => i === j ? '[' + codes[s] + ']' : codes[s]).join('')
-        row.examples.set(resolved.kind, cell.boundary ? 'X' + pattern + 'X' : pattern)
+        row.examples.set(resolved.kind, pattern)
       }
     }
     counts.push({ key, assignments, sectors: assignments*n })
@@ -82,18 +80,17 @@ export function cornerMarkdown(plan = cornerPlan()) {
   const lines = [
     '# 四角地块模型制作表', '',
     '[选件规则与制作要求](corner-guide.md) · [资产库](README.md) · [登记表](entries.ts)', '',
-    '每个主格放四个角件。CT- 后三位依次表示本格、A 边邻格、B 边邻格。L 土地，D 挖土，P 温泉池，R 道路，X 岛外。两边按扇区点序区分。', '',
+    '仅登记两侧都有邻格的角件，岛外断面独立处理。CT- 后三位依次表示本格、A 边邻格、B 边邻格。L 土地，D 挖土，P 温泉池，R 道路。两边按扇区点序区分。', '',
     '每行是一种可复用的角件接口。交点外观由 Dual Grid 另选，同一行的多种外观可共用几何。资产列只统计登记过的独立 GLB。', '',
-    '| 本格 | 双边有邻格 | 单边临海 | 双边临海 | 角件编号 | 含交点外观的组合 |',
-    '|---|---:|---:|---:|---:|---:|'
+    '| 本格 | 角件编号 | 含交点外观的组合 |',
+    '|---|---:|---:|'
   ]
   for (const owner of [...owners, null]) {
     const group = rows.filter(r => !owner || r.owner === owner)
-    const edge = (n: number) => group.filter(r => [r.a,r.b].filter(s => s === 'outside').length === n).length
     lines.push('| ' + [owner ? '[' + labels[owner] + '](#' + labels[owner] + ')' : '**合计**',
-      edge(0), edge(1), edge(2), group.length, group.reduce((n,r) => n + r.examples.size, 0)].join(' | ') + ' |')
+      group.length, group.reduce((n,r) => n + r.examples.size, 0)].join(' | ') + ' |')
   }
-  lines.push('', '## 覆盖核对', '', '按交点有序扇区赋值，逐个扇区取样。每个样本复用现有 DualGrid.update。工坊可试铺的组合全部计入。', '',
+  lines.push('', '## 覆盖核对', '', '按交点有序扇区赋值，逐个扇区取样。每个样本复用现有 DualGrid.update。包括工坊能试铺的内部夹点。', '',
     '| 交点与扇区数 | 排列数 | 角件检查次数 |', '|---|---:|---:|',
     ...counts.map(c => '| ' + [c.key, c.assignments, c.sectors].join(' | ') + ' |'),
     '| 合计 | ' + counts.reduce((n,c) => n+c.assignments,0) + ' | ' + counts.reduce((n,c) => n+c.sectors,0) + ' |')

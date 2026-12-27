@@ -32,23 +32,45 @@ function directed(face:Face) {
   return face.map((a,i)=>({a,b:face[(i+1)%face.length]}));
 }
 
-// Build the triangular lattice clipped by a regular axial hexagon. Boundary is horizontal at the pier.
-function lattice(radius:number,pitch:number) {
-  const vertices:Vec2[]=[], triangles:Face[]=[], map=new Map<string,number>();
-  for(let r=-radius;r<=radius;r++)for(let q=-radius;q<=radius;q++) {
-    if(Math.abs(q+r)>radius)continue;
-    map.set(q+','+r,vertices.length);
-    vertices.push({x:(q+r/2+radius)*pitch,z:(r+radius)*pitch*Math.sqrt(3)/2});
-  }
-  const add=(...ids:(number|undefined)[])=>{
-    if(ids.every(n=>n!==undefined))triangles.push(ids as number[]);
+// Sample an asymmetric island in horizontal strips of a triangular lattice.
+// Each strip spans the central spine. Clip isolated tips so every horizontal
+// edge belongs to at least one face (including the first and last rows).
+function lattice(radius:number,pitch:number,seed:number) {
+  const rows=2*radius;
+  const profile=[[2.8,5.3],[1.4,6.7],[1,9.3],[1.6,10.4],[1.2,10.1],
+    [-.3,8.7],[-.7,8.4],[.1,9.6],[1.3,9.4],[3.9,8.5],[5.2,7.1]];
+  const side=(row:number,end:number)=>{
+    const t=row/rows*(profile.length-1),a=Math.floor(t),b=Math.ceil(t);
+    const drift=variation(seed,'outline/'+row+'/'+end)/0x100000000-.5;
+    const x=(profile[a][end]*(1-(t-a))+profile[b][end]*(t-a))*radius/5;
+    return Math.round(x+drift-row*.5)+row*.5;
   };
-  for(let r=-radius;r<radius;r++)for(let q=-radius;q<radius;q++){
-    const id=(x:number,y:number)=>map.get((q+x)+','+(r+y));
-    add(id(0,0),id(1,0),id(0,1));
-    add(id(1,0),id(1,1),id(0,1));
+  const ranges=Array.from({length:rows+1},(_,r)=>{
+    const lo=side(r,0);
+    return {lo,hi:Math.max(lo+1,side(r,1))};
+  });
+  const vertices:Vec2[]=[],triangles:Face[]=[],map=new Map<string,number>();
+  for(let r=0;r<=rows;r++){
+    const first=ranges[r-1]??ranges[r+1],last=ranges[r+1]??first;
+    const lo=Math.max(ranges[r].lo,Math.min(first.lo,last.lo)-.5);
+    const hi=Math.min(ranges[r].hi,Math.max(first.hi,last.hi)+.5);
+    for(let x=lo;x<=hi;x++){
+      map.set(x+','+r,vertices.length);
+      vertices.push({x:x*pitch,z:r*pitch*Math.sqrt(3)/2});
+    }
+    if(!r)continue;
+    const add=(...ids:(number|undefined)[])=>{
+      if(ids.every(n=>n!==undefined))triangles.push(ids as number[]);
+    };
+    for(let x=lo;x<=hi;x++){
+      const lower=map.get(x+','+r);
+      const left=map.get((x-.5)+','+(r-1)),right=map.get((x+.5)+','+(r-1));
+      add(left,right,lower);
+      add(right,map.get((x+1)+','+r),lower);
+    }
   }
-  return {vertices,triangles};
+  const origin=Math.min(...vertices.map(p=>p.x));
+  return {vertices:vertices.map(p=>({x:p.x-origin,z:p.z})),triangles};
 }
 
 // Seeded maximal matching. An unmatched triangle stays in the set for the next step.
@@ -95,28 +117,57 @@ function subdivide(parents:Face[],vertices:Vec2[]) {
   return faces;
 }
 
-// Jacobi relaxation: fit one oriented square per face, then average requests at each shared vertex.
-// Freeze the outer boundary and back off a whole iteration if a quad would fold.
-function relax(vertices:Vec2[],faces:Face[],locked:Set<number>,pitch:number,iterations:number) {
+// Jacobi steps fit oriented squares and average requests at shared vertices.
+// The shore follows a soft, smoothed guide. Only the pier needs a level sill.
+function relax(vertices:Vec2[],faces:Face[],shore:readonly {a:number;b:number}[],pitch:number,iterations:number) {
+  const prev=new Map(shore.map(e=>[e.b,e.a])),next=new Map(shore.map(e=>[e.a,e.b]));
+  const width=Math.max(...vertices.map(p=>p.x));
+  const pier=shore.filter(e=>vertices[e.a].z===0&&vertices[e.b].z===0)
+    .sort((e,f)=>Math.abs(vertices[e.a].x-width*.39)-Math.abs(vertices[f.a].x-width*.39))[0];
+  const fixed=new Set([pier.a,pier.b]);
+  let guide=vertices.slice();
+  for(let k=0;k<6;k++){
+    const copy=guide.slice();
+    for(const {a,b} of shore)copy[a]=mid(guide[a],mid(guide[prev.get(a)!],guide[b]));
+    guide=copy;
+  }
   const cornerRadius=pitch*.45/Math.SQRT2;
   for(let pass=0;pass<iterations;pass++){
     const delta=vertices.map(()=>({x:0,z:0})),counts=vertices.map(()=>0);
     for(const f of faces) {
       const points=f.map(n=>vertices[n]),c=average(points);
       let direction=times(unit(sub(sub(points[0],points[2]),normal(sub(points[1],points[3])))),cornerRadius);
+      // Penalize shear independently of edge length. Equal and opposite
+      // corrections keep the centre of the face fixed.
+      for(let i=0;i<4;i++){
+        const a=f[i],b=f[(i+1)%4],d=f[(i+3)%4];
+        const u=unit(sub(vertices[b],vertices[a])),v=unit(sub(vertices[d],vertices[a]));
+        const skew=dot(u,v),gain=-.052*pitch*skew;
+        const du=times(offset(v,u,-skew),gain),dv=times(offset(u,v,-skew),gain);
+        delta[b]=plus(delta[b],du);delta[d]=plus(delta[d],dv);
+        delta[a]=sub(delta[a],plus(du,dv));
+      }
       for(const id of f) {
         delta[id]=plus(delta[id],sub(plus(c,direction),vertices[id]));counts[id]++;
         direction=normal(direction);
       }
     }
-    let amount=.55;
+    let amount=.62;
     while(amount>.001) {
-      const next=vertices.map((v,n)=>locked.has(n)?v:offset(v,delta[n],amount/counts[n]));
+      const candidate=vertices.map((v,n)=>{
+        if(fixed.has(n))return v;
+        const p=offset(v,delta[n],amount/counts[n]);
+        if(!next.has(n))return p;
+        const arc=mid(vertices[prev.get(n)!],vertices[next.get(n)!]);
+        const target=offset(offset(p,sub(guide[n],p),amount*.11),sub(arc,v),amount*.38);
+        return {x:target.x,z:Math.max(.015*pitch,target.z)};
+      });
+      // Reject a fold as a whole, never relax two sides of a seam separately.
       if(faces.every(f=>f.every((id,n)=>{
-        const u=next[id],v=next[f[(n+1)%4]],w=next[f[(n+2)%4]];
+        const u=candidate[id],v=candidate[f[(n+1)%4]],w=candidate[f[(n+2)%4]];
         return cross(sub(v,u),sub(w,v))>pitch*pitch*.012;
       }))){
-        next.forEach((p,i)=>vertices[i]=p);break;
+        candidate.forEach((p,i)=>vertices[i]=p);break;
       }
       amount/=2;
     }
@@ -138,8 +189,7 @@ export class QuadGrid {
     if(!Number.isInteger(radius)||radius<2||radius>24||!Number.isFinite(pitch)||pitch<1||pitch>5||
       !Number.isInteger(iterations)||iterations<0||iterations>100||!Number.isInteger(surveySize)||surveySize<1)
       throw Error('不规则四边格参数错误');
-    this.width=2*radius*pitch; this.depth=Math.sqrt(3)*radius*pitch;
-    const {vertices,triangles}=lattice(radius,pitch);
+    const {vertices,triangles}=lattice(radius,pitch,seed);
     record?.({kind:'triangles',vertices:vertices.slice(),faces:triangles});
     const {parents,pairs}=match(triangles,seed);
     record?.({kind:'paired',vertices:vertices.slice(),faces:parents});
@@ -157,7 +207,11 @@ export class QuadGrid {
       });
     });
     record?.({kind:'subdivided',vertices:vertices.slice(),faces:faces.map(f=>f.indices)});
-    relax(vertices,faces.map(f=>f.indices),new Set([...unmatched.values()].flatMap(s=>[s.a,s.b])),pitch,iterations);
+    relax(vertices,faces.map(f=>f.indices),[...unmatched.values()],pitch,iterations);
+    const minX=Math.min(...vertices.map(p=>p.x));
+    vertices.forEach((p,i)=>vertices[i]={x:p.x-minX,z:p.z});
+    this.width=Math.max(...vertices.map(p=>p.x));
+    this.depth=Math.max(...vertices.map(p=>p.z));
     record?.({kind:'relaxed',vertices:vertices.slice(),faces:faces.map(f=>f.indices)});
     this.vertices=vertices;
     this.cells=faces.map(({id,indices},n)=>{
@@ -168,7 +222,7 @@ export class QuadGrid {
     });
     this.stats={triangles:triangles.length,pairs,unpaired:triangles.length-2*pairs,parents:parents.length,quads:faces.length};
     const nearest=(p:Vec2)=>(a:Quad,b:Quad)=>gap(a.center,p)-gap(b.center,p);
-    this.station=this.cells.filter(q=>q.points.filter(p=>p.z===0).length===2)
+    this.station=this.cells.filter(q=>q.points.some((p,i)=>!q.sides[i]&&p.z===0&&q.points[(i+1)%4].z===0))
       .sort(nearest({x:this.width*.39,z:0}))[0].id;
     const near=nearest({x:this.width*.57,z:this.depth*.46});
     const explore=[...this.cells].sort(near);

@@ -1,0 +1,110 @@
+import type {QuadGrid} from './quadGrid';
+import {same} from './tilemap';
+import {err,ok,type Tile} from './types';
+import type {BathState} from './bath';
+
+export function bucketCapacity(grid:QuadGrid,depthM:number,stepL:number) {
+  let largest=0;
+  for(const q of grid.cells)if(!same(q.id,grid.station))largest=Math.max(largest,Math.floor(q.area*depthM*1000));
+  return Math.ceil(largest/(2*stepL))*stepL;
+}
+
+export function bucketOperation(amount:number,capacity:number,spring:boolean,pool:boolean) {
+  if(amount&&pool)return 'pour' as const;
+  if(spring&&amount<capacity)return 'fill' as const;
+}
+
+export function discardReason(amount:number,clear:boolean) {
+  if(!amount)return '木桶已经空了';
+  if(!clear)return '请对准没有铺路或摆设的平地倒空';
+}
+
+const accepted=(liters:number,capacity:number,volume:number)=>Math.min(liters,capacity-volume);
+const drawable=(amount:number,capacity:number,reserve:number)=>reserve>=capacity-amount?capacity-amount:0;
+
+function deposit(bath:BathState,liters:number,quality:number) {
+  const moved=accepted(liters,bath.capacityL,bath.volumeL);
+  if(moved>0) {
+    bath.quality=(bath.quality*bath.volumeL+quality*moved)/(bath.volumeL+moved);
+    bath.volumeL+=moved;
+  }
+  return moved;
+}
+
+/** Two independently metered spring outlets. A draw from the well never diverts
+ * the pool's steady flow. Only actual recharge counts as newly drawn water. */
+export class CoastWater {
+  private bucket=0;
+  private reserve=0;
+  private drawn=0;
+  private spill=0;
+  constructor(private readonly capacity:number,private readonly quality:number) {}
+  private recharge() {
+    const missing=this.capacity-this.reserve;
+    this.reserve+=missing;
+    this.drawn+=missing;
+  }
+  discover(){this.recharge();}
+  step(flow:number,local?:BathState) {
+    this.recharge();
+    this.drawn+=flow;
+    this.spill+=flow-(local?deposit(local,flow,this.quality):0);
+  }
+  overflow(liters:number){this.spill+=liters;}
+  discard(clear:boolean) {
+    const reason=discardReason(this.bucket,clear);
+    if(reason)return err(reason);
+    const amount=this.bucket;
+    this.spill+=amount;this.bucket=0;
+    return ok('已倒空木桶 · 排出 '+amount+' 升');
+  }
+  transfer(spring:boolean,pool?:BathState) {
+    switch(bucketOperation(this.bucket,this.capacity,spring,!!pool)){
+      case 'fill': {
+        const needed=drawable(this.bucket,this.capacity,this.reserve);
+        if(!needed)return err('泉口正在回水，稍等片刻');
+        this.reserve-=needed;this.bucket+=needed;
+        return ok('取水 '+needed+' 升 · 桶中 '+this.bucket+' 升');
+      }
+      case 'pour': {
+        const moved=deposit(pool!,this.bucket,this.quality);
+        if(!moved)return err('池水已满，桶里的水留给别处');
+        this.bucket-=moved;
+        return ok('倒入 '+moved+' 升 · 池中 '+pool!.volumeL+' 升');
+      }
+      default:return err(this.bucket?'木桶已装水，请点砌好的池子倒入':'木桶是空的，先点泉眼或泉池取水');
+    }
+  }
+  snapshot() {
+    return {bucket:this.bucket,reserve:this.reserve,drawn:this.drawn,spill:this.spill,
+      bucketCapacity:this.capacity,rechargePerTick:this.capacity};
+  }
+}
+
+type Basin={source:boolean;shape:{cells:readonly Tile[]}};
+type BucketView<P extends Basin=Basin>={
+  source?:Tile;
+  bucket:number;
+  bucketCapacity:number;
+  pools:readonly P[];
+};
+function operationAt<P extends Basin>(v:BucketView<P>,t:Tile) {
+  const pool=v.pools.find(p=>p.shape.cells.some(c=>same(c,t)));
+  const intent=bucketOperation(v.bucket,v.bucketCapacity,!!pool?.source||!!v.source&&same(v.source,t),!!pool);
+  return {pool,intent};
+}
+export function bucketIntent(v:BucketView,t:Tile) {
+  return operationAt(v,t).intent;
+}
+
+/** A read-only quote for the exact tile under the crosshair. Reach is checked
+ * by the session. A quote of zero means full, or waiting for the well. */
+type MeasuredBasin=Basin & {capacity:number;volume:number;minimum:number};
+export function bucketPreview(v:BucketView<MeasuredBasin> & {reserve:number},t:Tile) {
+  const {pool:p,intent}=operationAt(v,t);
+  if(intent==='fill')return {intent,liters:drawable(v.bucket,v.bucketCapacity,v.reserve)};
+  if(intent==='pour'&&p){
+    const liters=accepted(v.bucket,p.capacity,p.volume);
+    return {intent,liters,left:v.bucket-liters,short:Math.max(0,p.minimum-p.volume-liters)};
+  }
+}

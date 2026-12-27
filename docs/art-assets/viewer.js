@@ -20,7 +20,11 @@ export async function createViewer(container) {
   scene.add(sun, new T.HemisphereLight(0xfffafa, 0xc4cdda, 1.8))
   const loader = new GLTFLoader()
   const cache = new Map()
-  let active
+  const read = url => {
+    if (!cache.has(url)) cache.set(url, loader.loadAsync(url).then(result => result.scene))
+    return cache.get(url)
+  }
+  let active, assembly, release
   function draw() {
     if (canvas.isConnected && active) renderer.render(scene, camera)
   }
@@ -34,21 +38,36 @@ export async function createViewer(container) {
   }
   new ResizeObserver(resize).observe(container)
   controls.addEventListener('change', draw)
-  async function display(url, hint) {
-    if (!cache.has(url)) cache.set(url, loader.loadAsync(url))
-    const { scene: model } = await cache.get(url)
+  async function display(url, hint, mode) {
+    let model, setup
+    if (mode === 'raw') model = await read(url)
+    else {
+      assembly ??= import('./assembly.js').then(m => m.createAssembly(read))
+      setup = await assembly
+    }
     if (!hint.isConnected) return
     if (active) scene.remove(active)
-    active = model
-    scene.add(model)
-    const { center, radius } = new T.Box3().setFromObject(model).getBoundingSphere(new T.Sphere())
+    release?.()
     const aspect = container.clientWidth / container.clientHeight
-    const distance = 1.1 * radius / Math.sin(Math.atan(Math.min(1, aspect) * Math.tan(Math.PI / 10)))
-    controls.target.copy(center)
-    camera.position.set(1.1, 1, 1.9).setLength(distance).add(center)
+    const fit = setup?.(mode)
+    release = fit?.dispose
+    active = fit?.root ?? model
+    scene.add(active)
+    controls.maxPolarAngle = fit ? Math.PI * .47 : Math.PI
+    controls.maxDistance = fit ? 14 : Infinity
+    if (fit) {
+      controls.target.copy(fit.focus)
+      camera.position.copy(fit.offset).divideScalar(Math.min(1, aspect)).add(fit.focus)
+    } else {
+      const { center, radius } = new T.Box3().setFromObject(model).getBoundingSphere(new T.Sphere())
+      const distance = 1.1 * radius / Math.sin(Math.atan(Math.min(1, aspect) * Math.tan(Math.PI / 10)))
+      controls.target.copy(center)
+      camera.position.set(1.1, 1, 1.9).setLength(distance).add(center)
+    }
     controls.update()
     container.prepend(canvas)
     resize()
+    return fit?.label ?? '原始母件'
   }
   return { display, backend: renderer.backend.isWebGLBackend ? 'WebGL 2' : 'WebGPU' }
 }

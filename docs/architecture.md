@@ -6,20 +6,53 @@
 
 |模块|公开接口及边界|
 |---|---|
-|`data/coast.json`，`content/load.ts`|注入六边区半径、三角边长、松弛轮数、探泉范围和列车周期。水量、质量、范围、单价等仍取 `balance.json`。|
+|`data/coast.json`，`content/load.ts`|注入岛形采样尺度 `radius`、三角边长、松弛轮数、探泉范围和列车周期。席位、赏钱、桶容量取整和营业记录由此配置。水质、基础浴资、操作距离等仍取 `balance.json`。|
 |`domain/quadGrid.ts`，`tilemap.ts`|用种子构造 `QuadGrid`，`at` 拾取地格，`adjacent` 确认共边，`stroke` 补拖动路径，`trace` 生成岸环。此处 Tile 是父面与角的组合编号，绝不能用加减一推邻格。|
 |`domain/dualGrid.ts`|每个主顶点构造一个对偶格。按共边遍历有序扇区，开放边界在岛边截断。`resolve` 全量选件，`around` 查一格的四个交点，`update` 针对变更重算选件。详见[调用示例](quad-tilemap.md#dual-grid)。|
-|`domain/quadFit.ts`，`quadCage.ts`|计算净空、切向与水侧、生成入口与石岸分段。通过四角权重绑定母件，明确定义可变形与刚性部分。|
-|`domain/coast.ts`，`coastGuests.ts`|纯模拟 `act`、`step`、`snapshot`。复用 Terrain 的高度与指定格发现、Bath 的污损和清理、Economy 的结算。站点唯一，每趟车最多送来一位新灵客。|
+|`domain/quadFit.ts`，`quadCage.ts`|计算净空、切向与水侧、生成入口与石岸分段。`mapSquare` 读取四角权重，`mapSweep(piece,t,depth)` 以共享截面和二次曲线拟合岸件。木梯、石阶独占 1 米刚性槽。|
+|`domain/coast.ts`，`coastGuests.ts`|纯模拟 `act`、`step`、`snapshot`。复用 Terrain 的高度与指定格发现、Bath 的污损和清理、Economy 的结算。站点唯一，每趟车最多送来两位新灵客。分配锁座，付款让座，回站解除路线保护。|
+|`domain/coastHospitality.ts`、`coastWater.ts`|纯函数生成心愿、比较候选池、计算席位、寻找空位和结账。`bucketCapacity` 管容量，`bucketPreview(view, tile)` 与 `CoastWater.transfer` 共用实收、可取量计算。只需方向时仍可用 `bucketIntent`。|
+|`domain/decorations.ts`、`adapters/renderer/garden/`|稳定资源编号、中文目录和绘制注册表。操作记录只含编号和方向，替换模型无需重写旧命令。|
+|`app/coastField.ts`、`ui/coastActivity.ts`、`ui/coastVisitors.ts`、`ui/coastLabels.ts`|`waypoint` 提供现场方向，`poolName` 统一池号。营业播报和账单读快照。`labelSlot` 依次避让准星、面板、人物及已占位置。|
 |`application/coastSession.ts`|统一现场距离检查、角色行走、回放已授权命令，提供只读视图。|
-|`app/coastRuntime.ts`，`ui/coastHud.ts`|装配输入、状态提示、固定步进时钟、本地存档、两种镜头。命令通过 Session 执行。|
+|`ports/coastLens.ts`、`adapters/persistence/coastLens.ts`|现场镜头的范围、默认值、读写与校验。设置独立于地图，键为 `bor-onsen-field-camera-v1`。无设置或格式无效时逐项回退。|
+|`app/coastCameraScene.ts`、`app/coastWaterScene.ts`|按参数动态载入。`cameraScene(coastConfig)` 从双客共浴开始，暂停并展开 C 面板。`waterScene(coastConfig)` 从两池缺水、玩家已提满桶开始。都用地图 1 的独立会话执行正常指令。`?preview=first` 直接创建同图新局。|
+|`adapters/input/coastLook.ts`、`ui/coastCameraPanel.ts`|原生锁鼠与转向、镜头读数及预设。C 面板只上报参数，运行入口同步投影和本地偏好。|
+|`adapters/renderer/coastCamera.ts`|两种现场镜头和俯视投影。现场用 `aimAtGround(pose)` 共享地面交点，`frameField(camera, pose, obstacles)` 在此基础上计算越肩偏移和避障。|
+|`adapters/renderer/coastAttendant.ts`、`coastMotion.ts`|店主、八种工具、手持和越肩避让由 `CoastAttendant` 持有。`CoastMotion` 装配店主、灵客、列车及泉水表现。`sprayVisibility` 只影响越肩镜头与店主之间的喷流和蒸汽。|
+|`app/coastRuntime.ts`，`ui/coastHud.ts`|装配输入、状态提示、固定步进时钟、本地存档、三种镜头。命令通过 Session 执行。|
 |`adapters/renderer/coast*.ts`|渲染来源为模拟快照，地表和岸石在拓扑变化时重建，水位和灵客每帧采样，模型和材质由资源库缓存。|
-|`adapters/renderer/coastDual.ts`|读取 GLB 四角权重和中线，按照 `dualTiles` 的扇区顺序重组地表批次，复用同一主格的中线顶点。渲染不反推选件类别。|
+|`adapters/renderer/coastDual.ts`|读取 GLB 四角权重和中线，按照 `dualTiles` 的扇区顺序重组地表批次。`build(tiles, paint, previous?, seed=0)` 按不可变快照更新位置、UV1 和颜色。游戏传入地图编号，旧调用仍可用。池格增减时由调用方释放被替换的几何。`edge(mesh,tile,side)` 返回该格按边序排列的实际采样点。|
+|`adapters/renderer/coastAssets.ts`，`docs/art-assets/assembly.js`|游戏用 `await kit.load()`。开发库用 `load(ids, read)` 注入已缓存的模型场景，仅加载六件地块资源。试拼调用独立的 `Coast` 和原有 `CoastTerrain`，不操作玩家会话或存档。|
+|`adapters/renderer/coastMasonry.ts`|由 `Surface.bank(geometry,piece)` 消费岸件 `_SWEEP`。局部 UV0 读法线和遮蔽粗糙度，米制 UV1 读底色。变形后重算法线、切线。土壁、铺装只依照快照处理可视高差及避让。|
+|`adapters/renderer/coastExcavation.ts`|`digProfile(tile,paint,seed)` 只在高差处确定轮廓，`cutPoint` 用同一轮廓调整两侧顶点。`ExcavationWalls.add(points,lo,hi,turf)` 接收坑底边线，`geometry()` 按连接顺序铺土壁。对角相接的坑由 `TurfBridges` 补齐顶面。|
+|`adapters/renderer/coastSea.ts`|按全岛 `trace` 外环裁空海面，按到岸距离着色。地块库仅分土地、挖土、温泉池和道路，开放边界的专用外观单独制作。|
+|`art-source/bake-tiles.mjs`|读取 Blender 母件及领域扫掠函数，生成六个含内嵌 PBR 图集的 GLB。更换岸件时同步提供 `_SWEEP`，重新烘焙并按[接口规范](3d-asset-list.md)复验。|
 |`app/gridLab.ts`，`app/dualLab.ts`|通过 `?mode=grid&seed=1` 读取网格生成回调及地块 GLB。第五步用同一份领域规则做临时试铺，无存档写入。|
 
-**视图兼容**　`Coast.snapshot().dualTiles` 为只读派生结果，按主顶点编号索引。渲染按地形版次更新，游戏时钟、付费和水量变化不会触发对偶网格重建。试铺和游戏均不将扇区、掩码、颜色或调试线写入存档。旧版潮见岛命令继续使用原有主格编号，按原命令回放后生成显示状态，无需迁移。选中、道路、入浴、入口判定与池面积沿用主格。
+**地表显示**　`CoastRenderer.setGridOverlay(mode)` 取代 `setDualOverlay(enabled)`。原来的 true 对应 `dual`，false 对应 `main`，新增默认 `off`。菜单和 G 键只改变俯视辅助线。更新地形后，`CoastTerrain.outline(tile)` 为已开挖主格提供高亮轮廓。土壁偏移限于渲染层，不改变拾取坐标、实际深度、蓄水面积或存档。
 
-默认进度键为 `bor-onsen-coast-v1`，显式地图编号单独加 `-<seed>`。载荷包括 version、seed、tick、已接受的命令及其时刻、玩家位置。旧存档键 `bor-onsen-save-v1` 保持原格式。两个入口的坐标语义不同，未做跨模式迁移。生成算法或影响格编号的参数改变时必须升级存档版本或保留原生成器回放，禁止直接重解释旧命令。发现异常档时保留原数据，另开临时局，界面提示后停写该档。
+**视图兼容**　`Coast.snapshot().dualTiles` 为只读派生结果，按主顶点编号索引。渲染按地形版次更新，游戏时钟、付费和水量变化不会触发对偶网格重建。试铺和游戏均不将扇区、掩码、颜色或调试线写入存档。选中、道路、入浴、入口判定与池面积沿用主格。
+
+## 现场镜头与输入
+
+调用示例为 `const lens = loadLens()`，`const pose = {position, ...aim(position, target, lens.eye), lens}`，`frameField(camera, pose)`。旧的 `aim(from, to)`、`FieldPose` 参数缺省时沿用 1.48 米眼高和新默认镜头。创建 `CoastCameraState` 的调用方需传入 `lens: defaultLens` 或当前偏好。`CoastRenderer.pose` 更新相机与拾取，镜头变化不写入模拟、移动速度和施工距离。
+
+- **投影**　按 [Three.js 透视相机](https://threejs.org/docs/pages/PerspectiveCamera.html)的垂直角传入 `lens.fov`，水平读数由实际窗口宽高比换算。手持组在镜头空间补偿 X、Y 投影。雾密度为 `2 / distance`，远裁面为 `1.5 × distance`，俯视保持正交。店主默认眼高由模型测试对齐，镜头微调不缩放人物或地块。详见[同类游戏与度量口径](gameplay/camera-research.md)。
+- **准星和手持**　切换 V、改变 FOV、缩短后距时，先确定角色看向的地面点，再计算越肩镜头。调整眼高时以原地面点重新计算俯仰，抬头或超出俯仰范围时仍遵守角度上限。`motion.update(view, tool, position, yaw, first, time, alpha, pier, shoulderPitch?, shoulderCamera?)` 新增最后一个可选参数，越肩传实际相机供身体和工具各自避让，普通调用可省略。`motion.firstHand` 与 `buildAttendant` 旧导入保留。独立调用用 `attendant.update(view, tool, {position, yaw, first, time, sinceAction})`，释放时调用 `dispose()`。
+- **鼠标**　`look.setField(true)` 选现场，`look.enter()` 从可信点击或按键进入。遵循 [Pointer Lock 的用户激活要求](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock)，第一次点击只接管视角。Alt 和 Meta 按左右键分别计入，`look.setPanel(true)` 在面板打开时释放。面板和修饰键全部解除后才恢复。浏览器主动退出或失焦后等待下一次操作，不能循环抢锁。对同一释放的重复通知只消费一次。禁用锁定的容器退回画布内相对转向。俯视继续用指针坐标和右键平移。
+- **独立试玩**　`new CoastHud(root, backend, classic, seed, preview?)` 的最后一个参数由布尔值改为场景名。原 `true` 传 `'camera'`，原 `false` 省略。另可传 `'first'` 或 `'water'`。`CoastCameraPanel` 仍接收 `!!preview`。三种试玩跳过读档、自动保存、手动保存及换岛，镜头偏好照常保存。按「返回海岛」仅删去 `preview` 参数。复验先在原岛做一次操作，进试玩再刷新、返回，核对原岛指令及新视野。
+- **现场标注**　原先分开调用的 `position` 和 `positionGuests` 合并为 `hud.position(project, projectGuest, cameraPanel.bounds())`。`CoastVisitors.labels(projectGuest)` 按客人编号提供锚点，`layoutLabels` 在当前帧按实付、心愿、池号顺序排布。屏幕太挤时隐藏放不下的标注，累计值和账单仍可查。
+- **资产**　新做和替换的视觉资源统一遵循[美术制作与验收规范](art-assets/standard.md)。六件地块与岸件用同一套 GLB、权重与拼接函数供游戏和[开发库](art-assets/guide.md)复用。当前来客加载 B01 苔灵 `moss`，B12 光环单独绘制。人形方案仅保留草案。角色表现读取实际泡位与水面高度，接待、心愿及付款规则不变。店主尺寸以当前运行时挂点为准。
+
+## 露天 v3 的接口与兼容
+
+- 默认第一人称，越肩和第一人称共享地面准星与距离检查。运行入口维护模式，传入 `CoastCameraState.first` 与 `shoulder`。俯视时两者均为假。切换不写入回放。
+- `CoastAction` 保留原来的 `lamp` 工具名，接收 `decoration` 和四向 `turn`。木桶增加 `discard:true` 表示主动排出。所有指令先经 `CoastSession.perform(action, field)`，两种现场模式均传 true。悬停提示用 `reachError` 和 `decorationError` 只读查询。
+- `waypoint(view, tool, position, focus?, road?, {hover, delivery, leavingSpring}?)` 最后一个参数可省略。`hover` 是当前准星地格，`delivery` 是上次成功送水的池 ID，`leavingSpring` 表示刚取完水还没移开视线。引导可返回 `poolId`，R 和 E 同步重取目标。现场 E 只移动，F 或左键重新拾取并通过会话做距离检查。抵达前拒绝提前落铲。推荐和助行不入档。
+- `CoastView.pools[].number` 随 `id` 生成，扩建沿用原号，合池沿用参与合并的第一口池。`constructionPreview(view, tile)` 提供建成总席位 `seats`、涉及各池的原席位合计 `previous` 与关联 `pool`，多池优先返回仍受保护的一口。原 `proposedSeats` 在保护中仍返回 `undefined`。`bucketPreview` 的 `liters` 为本次可取或可倒的升数，倒水另有桶余 `left` 和离入浴线还差的 `short`，无操作时返回 `undefined`。均为只读查询，不改变 v3 指令语义。
+- `CoastView` 新增池位、片区、接待计数、`events` 和 `receipts`。池的 `surfaceY` 统一驱动水面、泉口与角色入水高度。已挖地格的 `hot` 只公开玩家实际挖出的热土，`roadWork(view, focus)` 为手记、金点与准星返回同一施工池和待清理障碍。[程序拆分](gameplay/outdoor-code.md)给出最小调用示例、状态时序和扩展方式。[交接入口](gameplay/handoff.md)列出职责与回归场景。
+- 海岛存档键为 `bor-onsen-coast-v3`，显式地图编号追加 `-<seed>`。存档外壳沿用 schemaVersion 1，载荷 version 3 包含 seed、bucketCapacity、tick、已接受命令和位置。新岛形改变地格编号，旧网格的操作不能直接回放。原海岛 v1、v2 和 classic 的 `bor-onsen-save-v1` 原样保留，新版另开进度，不跨版本解释旧命令。v3 容量不匹配或读档失败会提示并停写原档。以后若改变格编号、容量或回放语义，需升级版本或保留旧解释器。
 
 ## 1. 旧版经营的策划基线
 
@@ -145,7 +178,7 @@ docs/{experience,flows,architecture,art-direction}.md
 
 桌面 1080p 基线：常态 60 fps、低档 ≥30 fps；CPU 主线程 P95 <12 ms，GPU P95 <16 ms；首屏可交互 <8 s；JS 初始 gzip <2 MB（含 Three.js）；首场景显存目标 <512 MB。测试场景 8k tiles、100 灵客、2k 装饰实例、一池；两后端各跑 60 秒，记录设备/浏览器/分辨率。低档 DPR ≤1、关闭反射和软阴影、降低远景装饰，模拟 tick 不变。用 chunk mesh、实例化、LOD、视锥裁剪和显式 dispose 控预算。
 
-单测覆盖挖掘、池形、守恒与溢流、清洁、经济、距离、布局、存档回放和场景结算时点。Playwright 在生产构建执行真实键鼠操作，验证 16 桶往返、远距拒绝、双视角、首单、清扫灵、引泉和读档。WebGPU 以画布实际配置为准，强制 WebGL 2 单独回归。性能指标属于后续压力测试目标。
+单测覆盖挖掘、池形、守恒与溢流、清洁、经济、距离、布局、存档回放和场景结算时点。Playwright 在生产构建执行真实键鼠操作。海岛验证半格木桶、三视角、双客接待、逐笔收费、清洁与读档。旧版独立验证 16 桶往返、远距拒绝、首单、清扫灵、引泉和读档。WebGPU 以画布实际配置为准，强制 WebGL 2 单独回归。性能指标属于后续压力测试目标。
 
 GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本地预览和仓库子路径加载。通过手动工作流 pages.yml 执行安装、测试、构建和发布，再用公开 URL 验证两种后端和刷新恢复。
 

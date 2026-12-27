@@ -8,6 +8,7 @@ export type Entry = {
   use: string
   origin: string
   file?: string
+  localSet?: 'library' | 'baking'
   refs?: [path: string, marker: string][]
   model?: string
   icon?: string
@@ -20,8 +21,10 @@ export const library = renderer + 'coastAssets.ts'
 export const icons = 'src/ui/coastIcons.ts'
 export const hud = 'src/ui/coastHud.ts'
 const terrain = renderer + 'coastTerrain.ts'
+const masonry = renderer + 'coastMasonry.ts'
 const sea = renderer + 'coastSea.ts'
 const motion = renderer + 'coastMotion.ts'
+const attendant = renderer + 'coastAttendant.ts'
 const scene = renderer + 'coastRenderer.ts'
 const classic = renderer + 'index.ts'
 const lab = 'src/app/gridLab.ts'
@@ -43,13 +46,18 @@ function model(id: string, name: string, path: string, use: string): Entry {
   return {
     group: models, id, model: id, name, mode: id === 'ground' ? '海岛、工坊' : coast,
     status: '已接入', file: 'public/assets/coast/' + id + '-lod1.glb', refs, use,
-    origin: id === 'ground' ? '项目声明原创 · 源在库' : '项目声明原创 · 源在库外'
+    origin: '项目声明原创 · 制作源另存'
   }
 }
 
 function code(group: string, id: string, name: string, file: string, marker: string, use: string,
               mode = coast, status: Entry['status'] = '已接入'): Entry {
   return { group, id, name, mode, status, refs: [[file, marker]], use, origin: project }
+}
+
+function edition(id: string, name: string, file: string, use: string): Entry {
+  return { group: 'Blender 模型库', id: 'edition.' + id, name, mode: '离线', status: '制作工具',
+    localSet: 'library', file: 'art-source/outputs/onsen-20261226/' + file, use, origin: '项目模型及程序网格快照' }
 }
 
 function icon(key: string, name: string, use: string, tool = false): Entry {
@@ -66,42 +74,53 @@ function plan(id: string, name: string, use: string, status: Entry['status'] = '
 }
 
 export const entries: Entry[] = [
-  model('ground', '草地母件', terrain, '四角权重变形，保留两条中线。工坊仅读权重。'),
-  model('bank_straight', '直岸', terrain, '砌池后按两端截面变形，沿岸为 +X，向水为 +Z。'),
-  model('bank_concave', '凹角岸', terrain, '水域标称 90°，两臂贴合实际夹角。'),
-  model('bank_convex', '凸角岸', terrain, '水域标称 270°，与直岸共用接缝截面。'),
-  model('bank_ladder', '木梯', terrain, '梯位工具选岸边，保留整米槽口，禁止缩放。'),
-  model('bank_steps', '石阶', terrain, '重复点梯位切换，检查下水侧净空，禁止缩放。'),
-  model('lamp', '梨灯／石灯', terrain, '用 7 放置，等比 0.71。码头另有两盏，等比 0.68。'),
+  model('ground', '草地母件', terrain, '四角权重变形，保留两条中线。草纹、法线与粗糙度共用世界坐标，同高草地连成整片。'),
+  model('bank_straight', '直岸', terrain, '沿岸为 +X，向水为 +Z。分层砌面、湿线及磨圆压顶共用断面。'),
+  model('bank_concave', '凹角岸', terrain, '水域标称 90°，按实际夹角圆弧过渡，沿弧长铺色。'),
+  model('bank_convex', '凸角岸', terrain, '水域标称 270°，内侧避让草皮，与直岸共用接缝截面。'),
+  model('bank_ladder', '木梯', terrain, '一米刚性槽口，自带封端和背板。连续拱扶手、缠绳与四级杉木踏板。'),
+  model('bank_steps', '石阶', terrain, '重复点梯位切换，一体挤出倒角踏步，检查下水侧净空，禁止缩放。'),
+  model('lamp', '梨灯／石灯', renderer+'garden/index.ts', '用 7 放置，等比 0.71。码头另有两盏，等比 0.68。'),
   model('desk', '露天接待檐', sea, '远岛布景，等比 0.66，无室内或前台操作。'),
-  model('moss', '芽冠苔灵', motion, '等车到站，看下车、行走、入浴。正面 +Z，等比 1.41。'),
-  model('pail', '木桶', motion, '选 3 或桶中有水时显示。V 换视角，桶内水面单独控制。'),
+  model('moss','芽冠苔灵',motion,'当前来客使用 B01，按真实行程候车、行走、入浴与回站。'),
+  code(fx,'halo','苔灵光环',motion,'const halo=new T.Mesh(kit.ring','B12 在苔灵头顶独立绘制，取色由地图与来客编号确定。'),
+  code(generated,'gardenPainter','庭院局部坐标与旋转',renderer+'garden/painter.ts','class GardenPainter','把整件庭院装饰的局部坐标转换为实例批次。'),
+  code(generated,'visitor','短角灵客草案',renderer+'garden/visitor.ts','function createVisitor','人形方案待单独讨论，当前沿用苔灵。',coast,'未接入'),
+  code(ui,'activity','营业动态','src/ui/coastActivity.ts','class CoastActivity','到站、离岛、候客原因和逐笔付款。'),
+  code(ui,'lens','现场镜头调节','src/ui/coastCameraPanel.ts','class CoastCameraPanel','按 C 实时调节视野、眼高、视距、越肩后距与灵敏度。用 ?preview=camera 看池畔试镜。'),
+  code(ui,'wishes','心愿气泡与逐客账单','src/ui/coastVisitors.ts','class CoastVisitors','跟随位置显示心愿、满意度和实际付款。'),
+  code(ui,'labels','头顶气泡和池号避让','src/ui/coastLabels.ts','function layoutLabels','先排付款和心愿，再排池号。避开准星与界面面板。'),
+  code(ui,'gardenMenu','庭院装饰目录','src/ui/coastGarden.ts','function gardenPicker','7 选择装饰，Q 旋转。'),
+  ...([['bamboo','翠竹'],['pine','海松'],['hydrangea','绣球花'],['rockery','苔石组'],['basin','手水钵'],
+    ['bench','木长凳'],['parasol','朱伞'],['fence','竹篱'],['banner','汤旗'],['lantern','纸灯']]).map(([id,name],i)=>
+    code(generated,'garden.'+id,name,renderer+'garden/'+(i<5?'nature':'furniture')+'.ts','function '+id,'按 7 选择，空地预览或放置，Q 旋转。')),
+  model('pail', '木桶', attendant, '按 3 持桶，桶内水面跟随水量，换工具保留桶水。'),
 
   code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组母件，按 shoulders 调过渡色。'),
-  code(generated, 'soil_cut', '挖坑剖面与池底', terrain, 'terrain.wall(', '逐铲查看高差，土层与池底用顶点色。精模待补。'),
-  code(generated, 'bank_crown', '压顶石与苔斑', terrain, 'const crowns', '调岸尖、连岸、凹岸和分离段，避开梯口、灯与路。'),
-  code(generated, 'basalt', '玄武岩原型', library, 'function basalt', '用于岸顶与苔斑。改轮廓时检查批量实例。'),
-  code(generated, 'path', '石板路与路口', terrain, 'function pavedPath', '按 4 从站台拖动。path_single / end / line / bend / tee / cross 共用中心板和接板。'),
-  code(generated, 'grass_tuft', '草簇与小花', terrain, 'batch.draw(kit.cone', '在未开挖、无铺装的普通草地观察。'),
-  code(generated, 'islets', '岸礁、远岛、灌木与松树', sea, 'const shrub', '缩远俯视，低档减少远景松树。'),
+  code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '检查直边、斜切、较急转角的过渡和连坑土壁。'),
+  code(generated, 'soil_bridge', '对角坑之间的草皮', renderer+'coastDual.ts', 'class TurfBridges', '只共一个交点的坑分别收口，顶面沿用邻接草地材质。'),
+  code(generated, 'bank_fit', '岸件扫掠与贴图', masonry, 'bank(g:T.BufferGeometry', '按实际岸线变形，逐层测弧长。梯槽由独立刚性件接管。'),
+  code(generated, 'path', '石板路与路口', masonry, 'function pavedPath', '按 4 从站台拖动。六类路口共用圆角中心板和分缝接板，接板避让池岸。'),
+  code(generated, 'grass_tuft', '草簇与小花', terrain, 'batch.draw(kit.tuft', '在远离池沿、未开挖、无铺装的普通草地观察。'),
+  code(generated, 'islets', '远岛、灌木与松树', sea, 'const shrub', '缩远俯视，低档减少远景松树。'),
   code(generated, 'station', '站台、引桥与双轨', sea, 'for(const z of [railZ', '沿海侧查看 pier 木栈桥和 rail 轨枕，站位跟随地图。'),
   code(generated, 'train_box', '海上列车', sea, 'this.train=new', '按时刻表移动的单盒体，供到站和路线验证。', coast, '占位'),
-  code(generated, 'avatar', '斗笠苦工', motion, 'body.build(', '俯视显示，第一人称切为工具挂点。'),
-  code(generated, 'spade', '长柄铲', motion, 'const makeSpade', '按 1 挖掘，俯视和第一人称各一套挂点。精模待补。'),
-  code(generated, 'spring_lip', '泉口石圈', motion, 'stone.build(this.spout)', '发现泉眼且尚未在泉上砌池时出现。精模待补。'),
+  code(generated, 'avatar', '斗笠苦工', attendant, 'body.build(', '俯视和越肩显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。'),
+  code(generated, 'spade', '长柄铲', attendant, 'function makeTool', '按 1 挖掘，第一人称与越肩共用八种手持工具。'),
 
   code(fx, 'batch', '实例材质与颜色缓存', library, 'readonly shade', 'Batch.draw 使用平面着色，material(color) 缓存标准材质。'),
   code(fx, 'light', '备用基础材质', library, 'readonly light=', '仅找到创建和释放，未见绘制调用。', coast, '未接入'),
-  code(fx, 'grass', '草地底色与地表材质', terrain, 'this.grass=new', '底色读 ground 贴图，地块叠加顶点色。'),
+  code(fx, 'grass', '草地底色与地表材质', terrain, 'this.grass=paint.clone()', '继承 ground 的底色、切线法线、遮蔽和粗糙度，地块叠加顶点色。'),
   code(fx, 'pool_water', '池水与污损', terrain, 'water.material.color', '砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。'),
-  code(fx, 'sea_water', '海面渐变和碎光', sea, 'function ocean', '改 bands 和 palette 调近岸渐变，海面与浴池各自独立。'),
+  code(fx, 'sea_water', '海面渐变和碎光', sea, 'function ocean', '按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。'),
   code(fx, 'jet', '喷柱与水滴', motion, 'readonly jetMat', '挖出泉后出现，喷流由曲线管和水滴组成。'),
   code(fx, 'mist', '蒸汽贴图', motion, 'new T.CanvasTexture', '64×64 径向渐变生成精灵贴图，调 vapor 控制透明度。'),
   code(fx, 'foam', '水面波圈', motion, 'readonly foam', '泉上砌池且有水后显示，跟随液面。'),
   code(fx, 'impact', '动作光圈与工具摆动', motion, 'this.impact.visible', '操作后观察淡出的金环、挥铲和倾桶。'),
-  code(fx, 'travel', '苔灵动作与光环', motion, 'function traveler', '读取访客路径和阶段驱动位姿，光环在创建实例时添加。'),
-  code(fx, 'sun', '日光、天空光、阴影与海雾', scene, 'const sun=', '高档启用方向光阴影。V 切换雾密度。'),
-  code(fx, 'overlay', '选格、描边与双网格', scene, 'setDualOverlay(', '俯视按 G 切换网格线，悬停检查工具高亮。'),
+  code(fx, 'travel', '灵客行动', motion, 'function traveler', '按实际路径、候客、入池与付款回程阶段驱动。'),
+  code(fx, 'sun', '日光、天空光、阴影与海雾', scene, 'const sun=', '高档启用方向光阴影。现场按 C 调整远景视距。'),
+  code(fx, 'overlay', '选格、描边与双网格', scene, 'setGridOverlay(', '格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。'),
+  code(fx, 'field_camera', '第一人称与越肩镜头', renderer+'coastCamera.ts', 'function frameField', '共享地面交点，切换 V 校验角色眼高、工具和准星。'),
   code(fx, 'camera', '俯视镜头构图', renderer+'coastCamera.ts', 'function frameMap', '调整正交取景和缩放，检查全岛边界。'),
 
   code(ui, 'base', '公共字体与加载页', 'src/app/style.css', 'font-family', '使用系统中文字体回退，不分发字体文件。', '共用'),
@@ -117,7 +136,7 @@ export const entries: Entry[] = [
   icon('dig', '挖掘', '工具栏 1', true), icon('build', '砌池', '工具栏 2', true),
   icon('bucket', '木桶', '工具栏 3 和桶量提示', true), icon('road', '铺路', '工具栏 4', true),
   icon('erase', '拆填', '工具栏 5', true), icon('entry', '梯位', '工具栏 6', true),
-  icon('lamp', '石灯', '工具栏 7', true), icon('brush', '刷洗', '工具栏 8，无独立手持刷模型', true),
+  icon('lamp', '庭院装饰', '工具栏 7', true), icon('brush', '刷洗', '工具栏 8，无独立手持刷模型', true),
   icon('steam', '温泉', '标题标志'), icon('coin', '铜钱', '资金栏'),
   icon('train', '列车', '时刻表'), icon('eye', '视角', 'V 切换按钮'),
   icon('menu', '菜单', '打开手记'), icon('close', '关闭', '手记右上角'),
@@ -135,14 +154,32 @@ export const entries: Entry[] = [
   code(legacy, 'animation', '蒸汽、池波、灵客和工具动画', renderer+'motion.ts', 'class SceneMotion', '登记对象后由 update 驱动，释放时注销。', legacy),
 
   { group: source, id: 'GrassRest', name: '草地原型', mode: '离线', status: '制作工具',
-    file: 'art-source/ground-template.blend', use: 'Blender 中编辑四个 CAGE 顶点组，保留 UV。', origin: '项目声明原创' },
+    file: 'art-source/ground-template.blend', use: 'Blender 中编辑四个 CAGE 顶点组，保持水平面、UV 和中线。', origin: '项目声明原创' },
   { group: source, id: 'quad_template', name: '母件导出脚本', mode: '离线', status: '制作工具',
-    file: 'art-source/quad_template.py', use: '用 --export-only 导出已编辑母件，详见拼接规范。', origin: project },
+    file: 'art-source/quad_template.py', use: '用 --export-only 导出已编辑母件，再运行 bake-tiles.mjs。', origin: project },
+  { group: source, id: 'bake_tiles', name: '地块制作与烘焙入口', mode: '离线', status: '制作工具',
+    localSet: 'baking', file: 'art-source/bake-tiles.mjs', use: '生成三种池岸、两种入口和草地的运行时 GLB。', origin: project },
+  { group: source, id: 'tile_materials', name: '地块材质烘焙', mode: '离线', status: '制作工具',
+    localSet: 'baking', file: 'art-source/tile-materials.mjs', use: '生成可平铺颜色、磨损切线法线及遮蔽粗糙度贴图。', origin: project },
+  { group: source, id: 'tile_glb', name: '地块模型打包', mode: '离线', status: '制作工具',
+    localSet: 'baking', file: 'art-source/tile-glb.mjs', use: '封装双 UV、权重、扫掠参数、切线、锚点和内嵌贴图。', origin: project },
 
-  plan('bank_cap_L/R', '梯槽左右端盖', '当前靠斜接和梯后衬板收口。'),
+  edition('readme', '模型库说明', 'README.md', '总文件、六个编辑分册和来源说明。'),
+  edition('index', '模型图鉴', 'index.html', '按编号、模型、子对象及用途检索 64 条记录，可离线查看。'),
+  edition('table', '模型对照表', 'model-index.xlsx', '分册、对象、挂点、顶点组、实景分层及转角复用关系。'),
+  edition('all', 'Blender 总文件', '00-onsen-all.blend', '图鉴和六个编辑场景。整个集合可在资产浏览器里按原尺寸复用。'),
+  edition('catalogs', '资产浏览器分类', 'blender_assets.cats.txt', '与总文件放在同一目录，按六个分类浏览集合。'),
+  edition('land', '01 地表与池岸', '01-ground-banks.blend', 'A01 至 A07，含草地四边面原稿、运行网格、岸件和入口。'),
+  edition('people', '02 角色、道具与水效', '02-people-props.blend', 'B01 至 B12，含木桶、灯、接待檐和水效。B01 苔灵、B12 独立光环供核对。B05、B06 是旧比例店主与工具的历史静帧。'),
+  edition('scenery', '03 植被、车站与远景', '03-island-scenery.blend', 'C01 至 C13，含草簇、野花、树木、离岛、引桥和列车。'),
+  edition('samples', '04 道路、挖坑与成池', '04-terrain-samples.blend', 'D01 至 D16，检查路口、同高草地、错层坑、两种入口和连池。'),
+  edition('map', '05 潮见岛实景', '05-island-map.blend', 'E01，地图 1 的 284 个地块及配景，按九个集合分层。'),
+  edition('classic', '06 旧版经营模型', '06-classic.blend', 'F01 至 F15，旧版汤屋、庭院、环石泉眼和自由形池等独立归档。'),
+
+  plan('bank_cap_L/R', '可互换梯槽端盖', '两种入口已封端，独立替换件预留。'),
   plan('bank_short', '半段岸', '当前裁配直岸。'),
   plan('bank_trim', '斜边收口', '当前依靠转角截面贴合。'),
-  plan('rock_S/M/L', '三档景石各三款', '已有程序石块，缺少专用变体。'),
+  plan('rock_S/M/L', '三档景石各三款', '仅作独立布景预留，池岸和泉眼不铺景石。', '暂缓'),
   plan('fern', '蕨草三款', '现有草簇不能计入交付。'),
   plan('pine', '岛松两款', '现有远景为程序松树。'),
   plan('deck', '观景台', '现有码头引桥另计。'),

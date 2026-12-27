@@ -1,17 +1,62 @@
 import {readFileSync,readdirSync} from 'node:fs';
-import {expect,it} from 'vitest';
-import {BufferGeometry,Float32BufferAttribute,Quaternion,Vector3} from 'three';
+import {inflateSync} from 'node:zlib';
+import {expect,it,vi} from 'vitest';
+import {BufferGeometry,Quaternion,Vector3} from 'three';
+import {Box3,Group,Mesh,MeshStandardMaterial,BoxGeometry} from 'three/webgpu';
+import {CoastAssets,modelIds} from '../src/adapters/renderer/coastAssets';
+import {createMoss} from '../src/adapters/renderer/coastMotion';
 import {mapSquare,type Weights} from '../src/domain/quadCage';
-import {QuadGrid,gap} from '../src/domain/quadGrid';
+import {QuadGrid,cross,dot,gap,normal,sub} from '../src/domain/quadGrid';
+import {entrances,fitBanks} from '../src/domain/quadFit';
 import {DualGrid} from '../src/domain/dualGrid';
-import {key,same} from '../src/domain/tilemap';
+import {key,same,tangent} from '../src/domain/tilemap';
 import {DualGroundTemplate} from '../src/adapters/renderer/coastDual';
+import {Surface,pavedPath,roundedCorner} from '../src/adapters/renderer/coastMasonry';
 import coast from '../data/coast.json';
+import {readTile,groundSource,bankSource} from './coastTile';
 const folder='public/assets/coast/';
 const section=[[-.32,-.5],[0,-.5],[0,-.12],[.025,-.065],[.015,0],[-.30,0],[-.33,-.045],[-.32,-.12]];
 const required=['ground','bank_concave','bank_convex','bank_straight','bank_ladder','bank_steps','moss','pail','lamp','desk'];
 it('ships the complete set of original game assets',()=>{
  expect(readdirSync(folder)).toEqual(expect.arrayContaining(required.map(n=>n+'-lod1.glb')));
+ expect([...modelIds].sort()).toEqual([...required].sort());
+});
+
+it('loads B01 once, shares the GLB across guests and keeps B12 independent above the leaves',async()=>{
+ const file=readFileSync(folder+'moss-lod1.glb');
+ const glb=JSON.parse(file.toString('utf8',20,20+file.readUInt32LE(12)));
+ const kit=new CoastAssets(),source=new Group(),material=new MeshStandardMaterial();
+ // Reconstruct each authored bounding box without needing a browser texture decoder.
+ for(const mesh of glb.meshes){
+   const p=glb.accessors[mesh.primitives[0].attributes.POSITION];
+   const low=new Vector3().fromArray(p.min),high=new Vector3().fromArray(p.max);
+   const size=high.clone().sub(low),center=low.add(high).multiplyScalar(.5);
+   const part=new Mesh(new BoxGeometry(size.x,size.y,size.z),material);
+   part.position.copy(center);
+   source.add(part);
+ }
+ const read=vi.fn(async()=>source),release=vi.spyOn(material,'dispose');
+ try{
+   await kit.load(['moss'],read);
+   await kit.load(['moss'],read);
+   const a=createMoss(kit,1,'guest-1'),b=createMoss(kit,1,'guest-2');
+   expect(read).toHaveBeenCalledTimes(1);
+   expect(a.scale.toArray()).toEqual([1.41,1.41,1.41]);
+   expect(a.children).toHaveLength(source.children.length+1);
+   for(const [i,part] of a.children.entries()){
+     expect(part).not.toBe(b.children[i]);
+     expect((part as Mesh).geometry).toBe((b.children[i] as Mesh).geometry);
+   }
+   const halo=a.children.find(p=>(p as Mesh).geometry===kit.ring)!;
+   expect(halo.getWorldPosition(new Vector3()).y).toBeCloseTo(.81216,5);
+   expect(halo.rotation.x).toBeCloseTo(Math.PI/2,5);
+   a.remove(halo);
+   const bounds=new Box3().setFromObject(a);
+   expect(bounds.min.y).toBeCloseTo(0,5);
+   expect(bounds.max.y).toBeCloseTo(.7755,4);
+   expect(release).not.toHaveBeenCalled();
+ }finally{kit.dispose();}
+ expect(release).toHaveBeenCalledTimes(1);
 });
 for(const id of required) it(id+' is self-contained and meets the connector contract',()=>{
  const buf=readFileSync(folder+id+'-lod1.glb');
@@ -49,26 +94,64 @@ for(const id of required) it(id+' is self-contained and meets the connector cont
  }
 });
 
-function readGround(){
- const buf=readFileSync(folder+'ground-lod1.glb');
- const end=20+buf.readUInt32LE(12),glb=JSON.parse(buf.toString('utf8',20,end));
- const attributes=glb.meshes[0].primitives[0].attributes;
- const read=(id:number,stride:number)=>{
-   const a=glb.accessors[id],v=glb.bufferViews[a.bufferView];
-   const offset=end+8+(v.byteOffset??0)+(a.byteOffset??0);
-   return Array.from({length:a.count},(_,i)=>Array.from({length:stride},(_,j)=>
-     buf.readFloatLE(offset+i*(v.byteStride??stride*4)+j*4)));
- };
- const indices=glb.accessors[glb.meshes[0].primitives[0].indices];
- const view=glb.bufferViews[indices.bufferView];
- const start=end+8+(view.byteOffset??0)+(indices.byteOffset??0);
- expect(indices.componentType).toBe(5125);
- return {weights:read(attributes._CAGE_WEIGHT,4),rest:read(attributes.POSITION,3),uv:read(attributes.TEXCOORD_0,2),
-   indices:Array.from({length:indices.count},(_,i)=>buf.readUInt32LE(start+i*4))};
-}
+for(const id of required.filter(x=>x==='ground'||x.startsWith('bank_')))it(id+' has baked relief, correct texture channels and valid triangles',()=>{
+ const tile=readTile(id),{material,png,rest,indices}=tile;
+ expect(material.pbrMetallicRoughness.baseColorTexture.texCoord).toBe(1);
+ const grass=id==='ground';
+ for(const map of [material.normalTexture,material.occlusionTexture,material.pbrMetallicRoughness.metallicRoughnessTexture])
+   expect(map.texCoord??0).toBe(grass?1:0);
+ expect(tile.paint).toHaveLength(rest.length);
+ // The kit's baker emits 8-bit RGB with one unfiltered IDAT. Confirm both
+ // horizontal and vertical slopes are present in the actual packed PNG.
+ const size=png.readUInt32BE(16),pixels=inflateSync(png.subarray(41,41+png.readUInt32BE(33)));
+ expect(pixels.length).toBe(size*(3*size+1));
+ const orm=inflateSync(tile.orm.subarray(41,41+tile.orm.readUInt32BE(33)));
+ const threshold=grass?2:10;
+ let bent=0,maxSlope=0;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const k=y*(3*size+1)+1+3*x;
+   const u=Math.abs(pixels[k]-128),v=Math.abs(pixels[k+1]-128);
+   if(u>threshold&&v>threshold&&pixels[k+2]>128)bent++;
+   if(grass&&orm[k]!==255)throw Error('草地烘焙了地格遮蔽');
+   maxSlope=Math.max(maxSlope,u*u+v*v);
+ }
+ expect(bent).toBeGreaterThan(size*size*.01);
+ if(grass){
+   expect(Math.sqrt(maxSlope)).toBeLessThan(13);
+   expect(rest.every(p=>p[1]===0)).toBe(true);
+   expect(tile.normal.every(n=>n[0]===0&&n[1]===1&&n[2]===0)).toBe(true);
+   expect(tile.color.flat().every(c=>c===1)).toBe(true);
+ }
+ const points=rest.map(p=>new Vector3().fromArray(p)),faces=new Set<string>(),edges=new Map<string,number>();
+ const vertex=points.map(p=>p.toArray().map(n=>Math.round(n*1e6)).join(','));
+ for(let i=0;i<points.length;i++){
+   const n=new Vector3().fromArray(tile.normal[i]),t=new Vector3().fromArray(tile.tangent[i]);
+   if(!(Math.abs(n.length()-1)<1e-5&&Math.abs(t.length()-1)<1e-5&&Math.abs(n.dot(t))<1e-5))
+     throw Error('切线空间无效 '+i);
+ }
+ for(let i=0;i<indices.length;i+=3){
+   const tri=indices.slice(i,i+3),[a,b,c]=tri.map(j=>points[j]);
+   if(b.clone().sub(a).cross(c.clone().sub(a)).length()<1e-9)throw Error('退化三角面 '+i);
+   faces.add(tri.map(j=>vertex[j]).sort().join('/'));
+   if(id==='bank_ladder'||id==='bank_steps'){
+     if(tri.every(j=>Math.abs(points[j].y+.5)<.0001))throw Error('踏板与池底共面');
+     for(let k=0;k<3;k++){
+       const s=tri[k],e=tri[(k+1)%3];
+       if(Math.max(points[s].y,points[e].y)<=.02)continue;
+       const edge=[vertex[s],vertex[e]].sort().join('/');
+       edges.set(edge,(edges.get(edge)??0)+1);
+     }
+   }
+ }
+ expect(faces.size).toBe(indices.length/3);
+ if(id==='bank_ladder'){
+   expect(edges.size).toBeGreaterThan(0);
+   expect([...edges.values()].every(n=>n===2)).toBe(true);
+ }
+});
 
 it('reads actual Blender weight groups and matches all 13 samples of every shared seam',()=>{
- const {weights,rest}=readGround();
+ const {weights,rest}=readTile();
  const edges:Weights[][]=[[],[],[],[]];
  weights.forEach((w,i)=>{
    expect(Math.min(...w)).toBeGreaterThanOrEqual(0);
@@ -95,12 +178,7 @@ it('reads actual Blender weight groups and matches all 13 samples of every share
 });
 
 it('reassembles the GLB from dual sectors, sharing cut vertices without covering pools or flipping faces',()=>{
- const {weights,rest,uv,indices}=readGround();
- const source=new BufferGeometry();
- source.setAttribute('position',new Float32BufferAttribute(rest.flat(),3));
- source.setAttribute('_cage_weight',new Float32BufferAttribute(weights.flat(),4));
- source.setAttribute('uv',new Float32BufferAttribute(uv.flat(),2));
- source.setIndex(indices);
+ const tile=readTile(),{weights,rest,uv,indices}=tile,source=groundSource(tile);
  const kit=new DualGroundTemplate(source);
  const grid=new QuadGrid(1,coast.grid),dual=new DualGrid(grid);
  const wet=grid.survey[0],cells=grid.cells.filter(q=>!same(q.id,wet));
@@ -110,6 +188,12 @@ it('reassembles the GLB from dual sectors, sharing cut vertices without covering
  const pos=mesh.getAttribute('position'),index=mesh.index!;
  expect(pos.count).toBe(cells.length*weights.length);
  expect(index.count).toBe(cells.length*indices.length);
+ const pigment=mesh.getAttribute('uv1'),basis=mesh.getAttribute('tangent');
+ for(let i=0;i<pos.count;i++){
+   if(Math.abs(pigment.getX(i)*1.35-pos.getX(i))>1e-5||
+      Math.abs(pigment.getY(i)*1.35-pos.getZ(i))>1e-5)throw Error('地表底色被权重拉伸');
+   if(!(Math.hypot(basis.getX(i),basis.getY(i),basis.getZ(i))>.9999))throw Error('变形后切线无效');
+ }
  let area=0,minCross=Infinity;
  for(let i=0;i<index.count;i+=3){
    const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
@@ -136,9 +220,120 @@ it('reassembles the GLB from dual sectors, sharing cut vertices without covering
    }
    one.dispose();
  }
+ // Compare the in-place fast path to a fresh bake. A second shovelful
+ // changes height while leaving every dual state unchanged.
+ const edit=face.id;
+ const dug=dual.update(patches,[edit],t=>same(t,edit)?'dug':'land');
+ for(const height of [-.25,-.5,-.04]){
+   const next=new Map(paint),layout=height===-.04?patches:dug;
+   if(height!==-.04)next.set(key(edit),{height,color:0x956041,tint:1.04});
+   const basis=mesh.getAttribute('tangent');
+   const reused=kit.build(layout,next,mesh),fresh=kit.build(layout,next);
+   expect(reused).toBe(mesh);
+   expect(reused.getAttribute('tangent')).toBe(basis);
+   for(const name of ['position','color','uv1','normal','tangent']){
+     const a=reused.getAttribute(name).array,b=fresh.getAttribute(name).array;
+     let error=0;
+     for(let i=0;i<a.length;i++)error=Math.max(error,Math.abs(a[i]-b[i]));
+     expect(error,name).toBeLessThan(1e-6);
+   }
+   fresh.dispose();
+ }
+ const enlarged=dual.update(patches,[edit],()=> 'pool'),remaining=new Map(paint);
+ remaining.delete(key(edit));
+ const cut=kit.build(enlarged,remaining,mesh);
+ expect(cut).not.toBe(mesh);
+ expect(cut.index!.count).toBe(mesh.index!.count-indices.length);
+ cut.dispose();
  // Invalid replacement art must fail early instead of producing overlapping sectors.
  const far=weights.findIndex(w=>w[2]===1),near=weights.findIndex(w=>w[0]===1);
  source.setIndex([near,far,1,...indices]);
  expect(()=>new DualGroundTemplate(source)).toThrow('跨越对偶分割线');
  source.dispose();mesh.dispose();
+});
+
+it('projects stone colour in metres after fitting each course, including short returns',()=>{
+ const grid=new QuadGrid(1,coast.grid);
+ const shapes=[[{i:54,j:0}],grid.cells.map(q=>q.id).filter(t=>!same(t,grid.survey[0]))];
+ const buffers=new Map<string,BufferGeometry>();
+ for(const part of ['straight','concave','convex'])buffers.set(part,bankSource('bank_'+part));
+ const used=new Set<string>();
+ for(const cells of shapes){
+   const result=grid.trace(cells);
+   if(!result.ok)throw Error(result.error);
+   const shape=result.value;
+   for(const door of [undefined,...entrances(grid,shape)]){
+     const surface=new Surface(),parts=fitBanks(shape,door);
+     const spans=[];
+     for(const p of parts){
+       const src=buffers.get(p.part);
+       if(!src)continue;
+       used.add(p.part);
+       spans.push({base:surface.pos.length/3,attrs:src.getAttribute('_sweep')});
+       surface.bank(src,p);
+     }
+     const mesh=surface.geom(),pos=mesh.getAttribute('position'),paint=mesh.getAttribute('uv1');
+     for(const {base,attrs} of spans){
+       let previous:number|undefined;
+       for(let i=0;i<attrs.count;i++){
+         const j=base+i,band=attrs.getZ(i);
+         if(band===4||band===0){
+           if(Math.hypot(1.3*paint.getX(j)-pos.getX(j),1.3*paint.getY(j)-pos.getZ(j))>1e-5)
+             throw Error('压顶石贴图未按米投影');
+         }else if(band===1&&attrs.getY(i)===0&&pos.getY(j)===-.5){
+           if(previous!==undefined){
+             const distance=Math.hypot(pos.getX(j)-pos.getX(previous),pos.getZ(j)-pos.getZ(previous));
+             if(Math.abs(distance-1.3*(paint.getX(j)-paint.getX(previous)))>3e-5)throw Error('池壁弯道色纹变形');
+           }
+           previous=j;
+         }
+       }
+       expect(previous).toBeDefined();
+     }
+     mesh.dispose();
+   }
+ }
+ expect(used.size).toBe(3);
+ for(const g of buffers.values())g.dispose();
+});
+
+it('leaves the entire one-metre gate clear when adjacent roads meet at an angle',()=>{
+ const grid=new QuadGrid(0,coast.grid);
+ let count=0;
+ for(const q of grid.cells){
+   const result=grid.trace([q.id]);
+   if(!result.ok)throw Error(result.error);
+   for(const door of entrances(grid,result.value)){
+     const road=new Surface(),host=grid.cell(door.dry),n=normal(tangent(door));
+     pavedPath(road,host,{station:grid.station,pools:[{door,shape:result.value}]},15,door.variant);
+     const at=(i:number)=>({x:road.pos[i*3],z:road.pos[i*3+2]});
+     if(!road.indices.length)throw Error('入口前缺少石板');
+     for(let i=0;i<road.pos.length/3;i++)
+       if(dot(sub(at(i),door.slot),n)>-.34)throw Error('路口石板侵入梯槽');
+     for(let i=0;i<road.indices.length;i+=3){
+       const a=at(road.indices[i]),b=at(road.indices[i+1]),c=at(road.indices[i+2]);
+       if(cross(sub(c,a),sub(b,a))<=0)throw Error('路口石板翻面');
+     }
+     count++;
+   }
+ }
+ expect(count).toBeGreaterThan(500);
+});
+
+it('trims each shared edge identically while keeping the hover contour convex',()=>{
+ const grid=new QuadGrid(1,coast.grid);
+ const corners=(p:typeof grid.cells[number]['points'])=>
+   p.map((a,i)=>roundedCorner(p[(i+3)%4],a,p[(i+1)%4],.14));
+ for(const q of grid.cells){
+   const arcs=corners(q.points),outline=arcs.flat();
+   for(let n=0;n<outline.length;n++){
+     const a=outline[n],b=outline[(n+1)%outline.length],c=outline[(n+2)%outline.length];
+     if(cross(sub(b,a),sub(c,b))<=0)throw Error('圆角选区翻面');
+   }
+   q.sides.forEach((s,i)=>{
+     if(!s)return;
+     const peer=grid.cell(s),j=peer.sides.indexOf(q.id);
+     if(gap(arcs[i].at(-1)!,corners(peer.points)[(j+1)%4][0])>1e-8)throw Error('共边圆角错位');
+   });
+ }
 });

@@ -11,9 +11,10 @@ it('角件编号保留 A、B 方向，岛边开放且不跨海', () => {
   expect(cornerId({ states, boundary:false },0)).toBe('CT-LPR')
   expect(cornerId({ states:['pool','land','road'], boundary:false },1)).toBe('CT-LPR')
   expect(cornerId({ states:['land','pool','road'], boundary:false },0)).toBe('CT-LRP')
-  expect(cornerId({ states, boundary:true },0)).toBe('CT-LXR')
-  expect(cornerId({ states, boundary:true },2)).toBe('CT-PRX')
-  expect(cornerId({ states:['dug'], boundary:true },0)).toBe('CT-DXX')
+  expect(cornerId({ states, boundary:true },0)).toBeUndefined()
+  expect(cornerId({ states, boundary:true },2)).toBeUndefined()
+  expect(cornerId({ states:['dug'], boundary:true },0)).toBeUndefined()
+  expect(cornerId({ states, boundary:true },1)).toBe('CT-RLP')
 })
 
 it('用真实主格的边序交叉检查每个扇区的两邻格', () => {
@@ -31,15 +32,14 @@ it('用真实主格的边序交叉检查每个扇区的两邻格', () => {
   }
 })
 
-it('穷举七类交点，100 个有向接口均命中，制作表与模型登记同步', () => {
+it('穷举四类内部交点，64 个有向接口均命中，制作表与模型登记同步', () => {
   const plan = cornerPlan()
-  expect(plan.counts.reduce((n,c) => n+c.assignments,0)).toBe(5524)
-  expect(plan.counts.reduce((n,c) => n+c.sectors,0)).toBe(31140)
-  expect(new Set(plan.rows.map(row=>row.id)).size).toBe(100)
-  expect(plan.rows.reduce((n,r)=>n+r.examples.size,0)).toBe(293)
-  expect([0,1,2].map(n=>plan.rows.filter(r=>r.id.split('X').length===n+1).length)).toEqual([64,32,4])
+  expect(plan.counts.reduce((n,c) => n+c.assignments,0)).toBe(5440)
+  expect(plan.counts.reduce((n,c) => n+c.sectors,0)).toBe(30912)
+  expect(new Set(plan.rows.map(row=>row.id)).size).toBe(64)
+  expect(plan.rows.reduce((n,r)=>n+r.examples.size,0)).toBe(217)
+  expect(plan.rows.every(row=>/^CT-[LDPR]{3}$/.test(row.id))).toBe(true)
   expect(plan.rows.find(r=>r.id==='CT-LLL')!.examples.has('tip')).toBe(true)
-  expect([...plan.rows.find(r=>r.id==='CT-PXX')!.examples.keys()]).toEqual(['tip'])
   const current = readFileSync('docs/art-assets/corner-table.md','utf8').replaceAll('\r\n','\n')
   expect(current, '请运行 node --experimental-strip-types docs/art-assets/sync.ts').toBe(cornerMarkdown(plan))
 })

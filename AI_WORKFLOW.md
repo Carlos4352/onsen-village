@@ -3,9 +3,11 @@
 ## 接手前
 
 1. 确认当前目录是 `onsen-village` 仓库根目录，只在自己分配的模块路径工作。
-2. 阅读 `AGENTS.md`、`README.md`、`docs/architecture.md`、`docs/experience.md`、`docs/flows.md`、`docs/art-direction.md` 和四个 `data/*.json`。
+2. 阅读 `AGENTS.md`、`README.md`、`docs/architecture.md`、`docs/experience.md`、`docs/flows.md`、`docs/art-direction.md` 和 `data/*.json`。
 3. 先检查 `git status --short --branch`。不要清理、覆盖或暂存别组的文件；共享接口改动先协调。
 4. 使用 Node 22 与 npm。Windows 可从同级 tools 目录选取便携版，使用 npm.cmd。依赖清单变化由 D 组同步锁文件。
+
+**美术任务**　涉及美术资源的所有 agent 必须在生成或改动前阅读[美术资产制作与验收规范](docs/art-assets/standard.md)，按对应类别制作、实拼和验收。分派任务时一并传递规范路径及相关条款。
 
 ## 组别边界
 

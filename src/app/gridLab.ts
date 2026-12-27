@@ -22,7 +22,11 @@ async function loadWeights(){
     weights.getX(i),weights.getY(i),weights.getZ(i),weights.getW(i),
   ]);
   const material=mesh.material as MeshStandardMaterial;
-  material.map?.dispose();material.dispose();mesh.geometry.dispose();
+  for(const map of new Set([material.map,material.normalMap,material.aoMap,material.roughnessMap,material.metalnessMap])){
+    map?.dispose();
+    if(map?.image instanceof ImageBitmap)map.image.close();
+  }
+  material.dispose();mesh.geometry.dispose();
   return samples;
 }
 
@@ -116,7 +120,9 @@ export async function startGridLab(root:HTMLElement) {
     if(dual)url.searchParams.set('dual','1');else url.searchParams.delete('dual');
     find<HTMLAnchorElement>('[data-game]').href=url.href;
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===step)));
-    world.setAttribute('viewBox',[-.35,-.35,grid.width+.7,grid.depth+.7].join(' '));
+    const bounds=snapshots[Math.min(step,3)].vertices;
+    const width=Math.max(...bounds.map(p=>p.x)),depth=Math.max(...bounds.map(p=>p.z));
+    world.setAttribute('viewBox',[-.4,-.4,width+.8,depth+.8].join(' '));
     find('[data-id]').textContent='地图 '+seed;
     find('.dual-tools').hidden=find('.dual-inspector').hidden=!dual;
     find('.cage-inspector').hidden=dual;
@@ -142,10 +148,10 @@ export async function startGridLab(root:HTMLElement) {
     world.innerHTML=svg;
     find('[data-count]').textContent=stage.faces.length+' 个面';
     find('[data-caption]').textContent=[
-      '六边形外框内铺 '+stats.triangles+' 个等边三角形。每条内部边都由两个面共享。',
+      '沿岛的轮廓铺 '+stats.triangles+' 个等边三角形。每条内部边都由两个面共享。',
       '按地图编号给共享边排序，随机配出 '+stats.pairs+' 对。剩下 '+stats.unpaired+' 个黄色三角形保留到下一步。',
       '共用边中点，再连到面心。每个四边形分成四块，剩下的三角形各分三块，一共 '+stats.quads+' 格。',
-      '固定外圈，内部顶点按相邻面一起松弛 '+coastConfig.coast.grid.iterations+' 轮。亮线标出选中格能容纳完整入口的范围。',
+      '固定栈桥接口，岛边和内部一起松弛 '+coastConfig.coast.grid.iterations+' 轮。亮线标出选中格能容纳完整入口的范围。',
     ][step];
     inspect();
   }
