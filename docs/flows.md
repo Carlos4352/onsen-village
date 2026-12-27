@@ -1,6 +1,8 @@
-# 首日流程与节奏
+# 旧版经营 · 首日流程与节奏
 
-[在线试玩](https://carlos4352.github.io/onsen-village/) · [兼容模式](https://carlos4352.github.io/onsen-village/?backend=webgl2&quality=low) · [数值与系统](systems.md)
+[旧版经营](https://carlos4352.github.io/onsen-village/?mode=classic) · [旧版兼容模式](https://carlos4352.github.io/onsen-village/?mode=classic&backend=webgl2&quality=low) · [数值与系统](systems.md)
+
+此页讲解旧庭院的首日流程。当前海岛版从[开始游戏](https://carlos4352.github.io/onsen-village/开始游戏.html)进入，详见[露天建造与接待](gameplay/outdoor-loop.md)。
 
 ## 开门前，按自己的节奏准备
 

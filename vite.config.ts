@@ -1,24 +1,32 @@
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { coastModels, commitId, offlinePage } from './scripts/distribution.ts';
 
-const coast = new URL('./public/assets/coast/', import.meta.url);
-const files = readdirSync(coast).filter(file => file.endsWith('-lod1.glb'));
-const versions = Object.fromEntries(files.map(file => [
-  file, createHash('sha256').update(readFileSync(new URL(file, coast))).digest('hex').slice(0, 12),
-]));
+const root = fileURLToPath(new URL('./', import.meta.url));
+const models = coastModels(root);
+const versions = Object.fromEntries(models.map(({ file, version }) => [file, version]));
 
 export default defineConfig({
   base: './',
-  define: { __COAST_GLB_VERSIONS__: JSON.stringify(versions) },
+  define: { __COAST_GLB_SOURCES__: JSON.stringify(versions) },
   plugins: [{
     name: 'coast-model-versions',
     // A model can be replaced in place during a running art preview.
     configureServer(server) {
       server.watcher.on('change', file => {
-        if (files.some(name => fileURLToPath(new URL(name, coast)) === file)) void server.restart();
+        if (models.some(model => model.path === file)) void server.restart();
       });
+    },
+  }, {
+    name: 'onsen-distribution',
+    apply: 'build',
+    async generateBundle() {
+      const commit = commitId(root);
+      const emit = (fileName: string, source: string | Buffer) => this.emitFile({ type: 'asset', fileName, source });
+      emit('开始游戏.html', readFileSync(new URL('./开始游戏.html', import.meta.url)));
+      emit('version.json', JSON.stringify({ commit, models: versions }, null, 2) + '\n');
+      emit('onsen.html', await offlinePage(root, commit, models));
     },
   }],
   server: { host: '127.0.0.1' },

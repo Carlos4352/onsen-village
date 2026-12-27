@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23152522'/%3E%3Cpath d='M7 29Q24 44 41 29M15 10q-5 5 0 10t0 7M24 7q-5 5 0 10t0 10M33 10q-5 5 0 10t0 7' stroke='%23e1bf78' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
+  <title>开始游戏 · 海雾汤庭</title>
+  <style>
+    :root {
+      --ink: #143d37;
+      --muted: #52645a;
+      --cedar: #164741;
+      --paper: #fffaf0;
+      --amber: #ffcf78;
+      --rust: #a44429;
+      --rule: #d9cfb9;
+      --serif: "STKaiti", "KaiTi", "Songti SC", SimSun, serif;
+    }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      color: var(--ink);
+      font: 16px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(ellipse at 58% 0%, #fffbed, transparent 75%), #eee8d8;
+    }
+    a, button, summary { color: inherit; cursor: pointer; touch-action: manipulation }
+    a { text-underline-offset: .24em }
+    :focus-visible { outline: 3px solid #b7532c; outline-offset: 4px }
+    button { border: 0; background: none; font: inherit }
+    h1, h2, p { margin: 0 }
+    svg { display: block }
+    .icon {
+      width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.65;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    main { width: min(1060px, 92vw); padding: clamp(16px, 4vh, 48px) 0 }
+    header, footer, .brand, .switch, .start, .heading, .download, .local {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    }
+    header, footer { justify-content: space-between }
+    header { margin: 0 2px 16px }
+    .brand { font-size: 15px; letter-spacing: .12em; font-weight: 700 }
+    .seal {
+      display: grid; place-items: center; width: 38px; height: 38px;
+      border-radius: 50%; background: #b3482d; color: #ffdf9a;
+      box-shadow: inset 0 0 0 3px #b3482d, inset 0 0 0 4px #efaa6f;
+    }
+    .switch { gap: 3px; border: 1px solid #c6c9b6; padding: 3px; background: #f9f6eb; border-radius: 24px }
+    .switch button { font-size: 14px; font-weight: 650; padding: 6px 18px; border-radius: 20px }
+    .switch button:hover { background: #e8e8d7 }
+    .switch [aria-pressed="true"] { background: var(--cedar); color: white }
+    .switch [aria-pressed="true"]:hover { background: var(--ink) }
+    .ticket { background: var(--paper); border-radius: 22px; box-shadow: 0 14px 40px #44391b12, 0 0 0 1px #69572214 }
+    .island {
+      position: relative; overflow: hidden; isolation: isolate;
+      background: linear-gradient(115deg, #0f3534, #23594e);
+      border-radius: 22px 22px 0 0; color: #fff5d9;
+      padding: clamp(30px, 4.5vw, 56px) clamp(24px, 5vw, 64px);
+    }
+    .landscape { position: absolute; bottom: 0; right: 0; z-index: -1; width: 61%; pointer-events: none }
+    .place { display: flex; gap: 12px; align-items: center; color: #f1d498; font-size: 14px; letter-spacing: .17em }
+    .place::before { content: ""; width: 26px; height: 1px; background: currentColor }
+    h1 { font: 700 clamp(50px, 6.6vw, 80px)/1.3 var(--serif); letter-spacing: .09em; margin: 6px 0 }
+    .intro { color: #f7eed5; text-wrap: balance; max-width: 24em }
+    .start { margin-top: 26px; gap: 16px; color: #d6e5d5; font-size: 14px }
+    .enter {
+      display: inline-flex; align-items: center; gap: 28px; border-radius: 12px;
+      color: #1c3630; background: var(--amber); text-decoration: none; font-size: 18px;
+      font-weight: 750; padding: 13px 23px; box-shadow: inset 0 -3px #ae672957;
+    }
+    .enter:hover { background: #ffdd9a }
+    .enter:focus-visible { outline-color: #fff4c9 }
+    .trials { padding: 24px clamp(22px, 4vw, 48px) 30px }
+    .heading { gap: 6px 16px; margin-bottom: 15px }
+    h2 { font: 700 23px/1.45 var(--serif); letter-spacing: .06em }
+    .heading p, footer { font-size: 14px; color: var(--muted) }
+    nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px }
+    nav a {
+      display: grid; grid-template-columns: auto 1fr auto; gap: 7px 10px;
+      align-items: center; align-content: start; text-decoration: none;
+      border: 1px solid var(--rule); border-radius: 13px; padding: 18px; background: #fcf5e6;
+    }
+    nav a:hover { border-color: var(--cedar); background: #f0f0df }
+    nav .icon { color: var(--rust) }
+    nav strong { font-size: 18px; letter-spacing: .035em }
+    nav small { grid-column: 1 / -1; font-size: 15px; color: #42594e; text-wrap: pretty }
+    .arrow { font-size: 21px; line-height: 1 }
+    footer { align-items: baseline; margin: 20px 3px 0; gap: 8px 16px }
+    footer a, summary { color: var(--cedar); font-weight: 650 }
+    footer a:hover, summary:hover { color: var(--rust) }
+    .local, .download { gap: 6px 12px }
+    details[open] { flex-basis: 100% }
+    summary { width: fit-content }
+    details p { margin-top: 8px }
+    code { color: var(--ink); font-size: .96em; overflow-wrap: anywhere }
+    @media (max-width: 900px) {
+      .landscape { width: 55% }
+      .intro { max-width: 18em }
+      nav { gap: 9px }
+      nav a { padding: 14px }
+      nav small { font-size: 14px }
+    }
+    @media (max-width: 720px) {
+      main { width: min(94vw, 560px) }
+      .island { padding: 25px 24px clamp(94px, 30vw, 150px) }
+      .landscape { width: 72%; bottom: -4% }
+      .intro { font-size: 15px }
+      .start { margin-top: 17px; align-items: flex-start; flex-direction: column; gap: 6px }
+      .enter { padding: 11px 19px; font-size: 17px }
+      .trials { padding: 18px }
+      .heading { margin-bottom: 10px }
+      .heading p { font-size: 13px }
+      nav { grid-template-columns: 1fr }
+      nav a { padding: 12px 14px; row-gap: 3px }
+      nav small { grid-column: 2 / -1 }
+      nav strong { font-size: 17px }
+      footer { margin-top: 14px }
+    }
+    @media (max-width: 420px) {
+      .switch button { padding: 6px 12px }
+      .brand { font-size: 14px; gap: 7px; letter-spacing: .04em }
+      .seal { width: 33px; height: 33px }
+      .island { padding-inline: 19px }
+      h1 { font-size: 44px }
+      .trials { padding: 15px }
+    }
+    @media (max-width: 355px) {
+      .brand { font-size: 13px }
+      .switch button { padding-inline: 8px }
+      .island { padding-inline: 16px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">
+        <!-- 工具图标和汤印沿用项目的 src/ui/coastIcons.ts。 -->
+        <span class="seal"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 14c-4 4 1 7 8 7s12-3 8-7M7 4c-4 5 4 5 0 10m5-12c-4 5 4 5 0 10m5-8c-4 5 4 5 0 10"/>
+        </svg></span>
+        BOR 温泉乡
+      </div>
+      <div class="switch" role="group" aria-label="选择游戏版本" id="source" hidden>
+        <button type="button" aria-pressed="true" id="local">本地版</button>
+        <button type="button" aria-pressed="false" id="online">在线版</button>
+      </div>
+    </header>
+    <div class="ticket">
+      <section class="island" aria-labelledby="title">
+        <p class="place">潮见岛 · 露天温泉</p>
+        <h1 id="title">海雾汤庭</h1>
+        <p class="intro">挖出一眼热泉，铺条石路到站台，迎接坐海上列车来泡汤的灵客。</p>
+        <div class="start">
+          <a class="enter" data-game href="./" aria-label="进入海岛">进入海岛 <span class="arrow" aria-hidden="true">→</span></a>
+          <span>自动保存海岛进度</span>
+        </div>
+        <!-- 原创潮见岛小景，只作入口装饰。 -->
+        <svg class="landscape" viewBox="0 0 610 340" aria-hidden="true">
+          <defs>
+            <linearGradient id="mist">
+              <stop stop-color="white" stop-opacity="0"/>
+              <stop offset=".36" stop-color="white"/>
+            </linearGradient>
+            <mask id="fade"><path fill="url(#mist)" d="M0 0h610v340H0z"/></mask>
+            <linearGradient id="sea" x2="0" y2="1">
+              <stop stop-color="#6caaa0"/><stop offset="1" stop-color="#225e58"/>
+            </linearGradient>
+            <linearGradient id="sun" x2="0" y2="1">
+              <stop stop-color="#ffe8a1"/><stop offset="1" stop-color="#eca46a"/>
+            </linearGradient>
+            <g id="cedar">
+              <path d="M0 0v-63" stroke="#403d2f" stroke-width="4"/>
+              <path d="M0-89Q-3-70-14-58l6-2q-4 9-13 17l9-2q-5 12-16 19l14-2q-7 10-17 15l30-5 30 5q-8-5-15-16l13 3q-9-6-17-19l11 3q-8-6-14-17l7 2Z"/>
+            </g>
+            <g id="car">
+              <path fill="#a64a34" d="M0 1h65v19H0z"/>
+              <path fill="#ffd899" d="M0 4h65v10H0z"/>
+              <path stroke="#303f38" stroke-width="2" d="M6 4v10m12-10v10m12-10v10m12-10v10m12-10v10"/>
+              <path fill="#263d39" d="M-1 3 3-1h58l5 4zm4 17h59v3H3z"/>
+            </g>
+          </defs>
+          <g mask="url(#fade)">
+            <circle cx="388" cy="114" r="74" fill="url(#sun)"/>
+            <path fill="none" stroke="#fff4c9" stroke-linecap="round" opacity=".65" d="M239 101h119m-89 6h37m126-25h106m-77-6h32M342 138h137"/>
+            <path fill="#517f71" d="M0 180 97 160l23-17 15 6 55-34 15-3 27 19 16-4 45 33 28-12 19-21 22 7 16-11 25 13 62-32 46 21 44-11 55 34v72H0z"/>
+            <path fill="#34665e" d="M0 185q75 5 104-15t81 1l34-19 37 16 61 8 61-21 18 2 73-23 40 22 53-23 48 8v78H0z"/>
+            <path fill="#24534e" d="m0 195 127-10 37-16 41 12 65 6 33-9 19 5 81-14 59 10 148-20v56H0z"/>
+            <path fill="url(#sea)" d="M0 193h610v147H0z"/>
+            <g stroke-linecap="round" stroke="#e4ce90" stroke-width="2" opacity=".85">
+              <path d="M369 196h53m-78 7h57m-23 5h35m-47 26h26m-48 6h42m-60 10h50m-32 9h14"/>
+              <path d="M197 246h33m-89 30h98m-36 6h70m-79 19h36m30-35h34m-155 36h27" stroke="#93c1ac"/>
+            </g>
+            <g fill="#25433d">
+              <path d="M16 226h453v5H16zm0-5h438v2H16z"/>
+              <path d="M104 229v21m78-21v21m78-21v21m78-21v17m77-17v13" stroke="#25433d" stroke-width="8"/>
+              <path d="M88 230h32l-16 11zm78 0h32l-16 11zm78 0h32l-16 11zm78 0h32l-16 11z"/>
+            </g>
+            <use href="#car" x="167" y="199"/><use href="#car" x="235" y="199"/>
+            <path fill="#ad5038" d="M303 199h44q12 0 16 18v3h-60z"/>
+            <path fill="#ffdc9f" d="M303 203h45l8 10h-53z"/>
+            <path d="M310 203v10m11-10v10m11-10v10m11-10v10" stroke="#374f41" stroke-width="2"/>
+            <path fill="#263d39" d="M303 202v-4h42l7 4zm2 16h54v4h-54z"/>
+            <g fill="#123d36">
+              <use href="#cedar" transform="translate(424 217) scale(.66)"/>
+              <use href="#cedar" transform="translate(559 212) scale(1.22)"/>
+              <use href="#cedar" transform="translate(595 218) scale(1.75)"/>
+              <path d="M610 194q-12-4-40 6t-84 5q-50-3-88 9l-19 16-27 5 28 8h230z"/>
+            </g>
+            <path fill="#7d4730" d="M451 167h88v49h-88z"/>
+            <path fill="#f9cd81" d="M457 174h28v28h-28zm47 0h28v28h-28z"/>
+            <path stroke="#8f5838" stroke-width="2" d="M466 174v28m10-28v28m37-28v28m10-28v28m-66-14h28m19 0h28"/>
+            <path fill="#153a34" d="M487 175h15v41h-15zm-54-24q20 5 39-15h47q15 18 39 15l-8 11-8 2-2 6h-90l-2-6-7-2z"/>
+            <path fill="none" stroke="#d79259" stroke-width="3" d="M433 151q20 5 39-15h47q15 18 39 15"/>
+            <path fill="#0b342f" d="m479 161 16-11 16 11 7 1-6 6h-34l-6-6z"/>
+            <path fill="#d8673e" d="M484 174h22v11h-22z"/>
+            <path stroke="#ffdb99" stroke-width="2" d="M495 178v7"/>
+            <path fill="#0d342f" d="M610 211q-69-5-93 6l-34 4-42 13-69 6-41 18-26 16-58 9-22 23-48 10-58 24h491z"/>
+            <path fill="#47796a" d="M610 268c-91 9-70-20-142-15s-34 19-125 29l-74 20q29 19 173 12l168 4z"/>
+            <path fill="#88bbaa" d="M610 273c-86 11-75-24-140-15s-39 21-124 28l-45 14q28 14 124 10l185 7z"/>
+            <path d="M403 295h47m-22 7h70m-24-17h43m-2 16h32" stroke="#e1ddac" stroke-width="3" stroke-linecap="round"/>
+            <path d="M438 274c17-19-22-24-2-43m43 39c22-25-24-32 0-62m28 62c16-15-16-25 4-44" stroke="#fcf2ce" stroke-width="6" stroke-linecap="round" fill="none" opacity=".72"/>
+            <path fill="#0a302e" d="m226 340 92-21 78 5 77-12 37 3 61-22 39 5v42z"/>
+            <use href="#cedar" transform="translate(595 332) scale(1.27)" fill="#092f2e"/>
+            <use href="#cedar" transform="translate(556 336) scale(.7)" fill="#103b33"/>
+          </g>
+        </svg>
+      </section>
+      <section class="trials" aria-labelledby="try">
+        <div class="heading">
+          <h2 id="try">独立试玩</h2>
+          <p>不会改动海岛进度，只保留镜头设置。</p>
+        </div>
+        <nav aria-label="选择试玩场景">
+          <a data-game href="./?preview=first" aria-labelledby="first-title" aria-describedby="first-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 11 2.6 21.4 13 19l1.5-4-5.5-5.5ZM10 14l8-8m-3-3 6 6 1-6ZM5 11l8 8"/>
+            </svg>
+            <strong id="first-title">初次开张</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="first-text">从零开始，探泉、砌池、铺路，赚到第一笔浴资。</small>
+          </a>
+          <a data-game href="./?preview=water" aria-labelledby="water-title" aria-describedby="water-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 8q9 3 18 0l-2 12q-7 3-14 0zM5 8V6c0-6 14-6 14 0v2M4 13q8 3 16 0M9 11l.5 9m5.5-9-.5 9"/>
+            </svg>
+            <strong id="water-title">双池搬水</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="water-text">木桶里有 500 升泉水。先送给左边的大池，还是右边的小池？</small>
+          </a>
+          <a data-game href="./?preview=camera" aria-labelledby="camera-title" aria-describedby="camera-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/>
+            </svg>
+            <strong id="camera-title">池畔试镜</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="camera-text">切换第一人称、越肩和俯视，看看同池两位灵客各有什么心愿。</small>
+          </a>
+        </nav>
+      </section>
+    </div>
+    <footer>
+      <div id="pack" class="local" hidden>
+        <p>还没打包？可直接<a id="pages" href="https://carlos4352.github.io/onsen-village/">在线试玩 ↗</a></p>
+        <details>
+          <summary>如何生成本地版</summary>
+          <p>安装 Node.js 22 后，在项目根目录依次运行 <code>npm ci</code> 和 <code>npm run build:offline</code>。</p>
+          <p>生成 <code>本地交付/海雾汤庭.html</code> 后，回到本页选择「本地版」。</p>
+        </details>
+      </div>
+      <div id="web" class="download" hidden>
+        <a href="./onsen.html" download="海雾汤庭.html">下载离线版 ↓</a>
+        <span>下载后双击打开。</span>
+      </div>
+      <p>本地版与在线版分别存档。</p>
+      <span id="version" hidden></span>
+    </footer>
+  </main>
+  <script>
+    const get = id => document.getElementById(id);
+    if (location.protocol === 'file:') {
+      const links = document.querySelectorAll('[data-game]');
+      function pick(online) {
+        const base = online ? get('pages').href : './本地交付/海雾汤庭.html';
+        for (const link of links) link.setAttribute('href', base + link.search);
+        get('local').setAttribute('aria-pressed', String(!online));
+        get('online').setAttribute('aria-pressed', String(online));
+      }
+      get('source').hidden = get('pack').hidden = false;
+      get('local').onclick = () => pick(false);
+      get('online').onclick = () => pick(true);
+      pick(false);
+    } else if (location.protocol === 'https:' || location.protocol === 'http:') {
+      get('web').hidden = false;
+      fetch('./version.json', {cache: 'no-store'})
+        .then(response => response.ok ? response.json() : null)
+        .then(data => {
+          if (typeof data?.commit !== 'string' || !/^[a-f0-9]{40}$/.test(data.commit)) return;
+          get('version').textContent = '版本 ' + data.commit.slice(0, 7);
+          get('version').hidden = false;
+        })
+        .catch(() => { /* 缺少版本信息时，照常显示游戏入口。 */ });
+    }
+  </script>
+</body>
+</html>

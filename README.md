@@ -1,8 +1,12 @@
 # BOR 温泉乡
 
-**[GitHub Pages 发布指南](发布指南.md)**　源码用于开发，`dist/` 是静态站，`本地交付/` 里的交接包和离线对照页仅供本地查阅。
+**[开始游戏](https://carlos4352.github.io/onsen-village/开始游戏.html)**　进入海岛继续经营，或任选一个场景直接试玩。想看新版草地、木梯和石阶，可以先选「双池搬水」。
 
-**先试玩，不动原岛**　在本地游戏地址后加一项参数。三个场景都只保存镜头偏好。刷新从场景起点重来，右上角「返回海岛」回到原岛进度。
+**本机试玩**　双击仓库根目录的 `开始游戏.html`。已打包的副本可选「本地版」。刚拉取源码可选「在线版」，或用 Node.js 22 执行 `npm ci` 和 `npm run build:offline`，生成 `本地交付/海雾汤庭.html`。这一个文件含游戏和模型，可以单独带走。网页入口也提供「下载离线版」。不同站点和本地文件的进度分开保存。
+
+**[发布指南](发布指南.md)**　发布后在网页入口底部核对版本号，或查看[线上版本和模型清单](https://carlos4352.github.io/onsen-village/version.json)。
+
+**先试玩，不动原岛**　在开始页选择场景，或在游戏地址后加下表的参数。三个场景都只保存镜头偏好。刷新从场景起点重来，右上角「返回海岛」回到原岛进度。
 
 |想试什么|参数|第一步|
 |---|---|---|
@@ -40,7 +44,7 @@
 
 以下首日流程从菜单“旧版经营”或 `?mode=classic` 进入，继续使用原存档。下列公开站点链接指向已发布的版本。
 
-[开始试玩](https://carlos4352.github.io/onsen-village/)　·　[WebGL 2 兼容模式](https://carlos4352.github.io/onsen-village/?backend=webgl2&quality=low)　·　[首日操作说明](docs/flows.md)
+[旧版经营](https://carlos4352.github.io/onsen-village/?mode=classic)　·　[旧版 WebGL 2 兼容模式](https://carlos4352.github.io/onsen-village/?mode=classic&backend=webgl2&quality=low)　·　[首日操作说明](docs/flows.md)
 
 中文桌面浏览器经营原型。从汤屋前院的一把铲子开始，亲手挖出泉眼，把水挑进第一口汤池，再用灵客付的浴资雇工、接管。默认优先使用 WebGPU。
 

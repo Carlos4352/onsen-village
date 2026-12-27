@@ -183,6 +183,12 @@ docs/{experience,flows,architecture,art-direction}.md
 
 GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本地预览和仓库子路径加载。通过手动工作流 pages.yml 执行安装、测试、构建和发布，再用公开 URL 验证两种后端和刷新恢复。
 
+### 单文件与发布版本
+
+- 首次安装依赖用 `npm ci`。执行 `npm run build:offline` 生成 `本地交付/海雾汤庭.html`。双击打开，或把这一个文件复制到其他目录。保留 `?preview=first`、`?preview=water`、`?preview=camera`、`?mode=grid` 和 `?mode=classic`。本地文件的存档能力取决于浏览器，移动文件或切换站点后可能使用独立进度。
+- `npm run build` 保留 `dist/index.html` 的游戏直达行为，原样复制 [开始游戏页](../开始游戏.html)，另产出可单独下载的 `dist/onsen.html`。两种单文件均由 [离线构建](../scripts/distribution.ts) 将现有入口、动态场景和样式内联，十个 GLB 以原始字节的 data URL 交给原加载器。网页版仍读取带内容版本的独立模型。
+- `dist/version.json` 中的 `models` 以模型文件名为键，值为 SHA-256 前 12 位。`commit` 优先取有效 `GITHUB_SHA`，否则使用干净本地仓库的完整 HEAD。无法核实时写 `null`，单文件的 `onsen-commit` 元标记同步留空。复验时断网打开独立文件，对照网页在相同地图的两种后端、工坊与三个试玩场景。
+
 ## 6. 官方技术来源
 
 - [Three.js WebGPURenderer](https://threejs.org/manual/pages/webgpurenderer)：WebGPU 默认、WebGL 2 后备、forceWebGL、异步 init/TSL。
