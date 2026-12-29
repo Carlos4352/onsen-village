@@ -24,6 +24,7 @@
 |---|---|
 | 选址怎么影响经营，什么情况下留住小池 | [主循环与三个小循环](outdoor-loop.md) |
 | 玩家赚了钱想做什么，每个系统有哪些做法 | [经营方向对照](onsen-progression.md)（供讨论，未定案） |
+| 哪些事值得亲手做，种田怎样不累 | [科技树](onsen-tech-tree.svg) · [手作与参考游戏](onsen-craft.md) · [药圃](onsen-garden.md) · [独立试玩](onsen-workshop.html)（不接海岛存档） |
 | 谁会进哪一口池，多付几文，什么时候能刷洗或改岸 | [接待策划](outdoor-guests.md) · [程序时序与示例](outdoor-code.md) |
 | 第一人称会在哪里卡住，怎样只靠现场线索恢复 | [操作评审](field-review.md) · [地图 1 路线与时间](outdoor-code.md#复验) · [镜头设置](camera-research.md) |
 | 怎么新增、替换庭院摆设或灵客 | [美术制作单](outdoor-art.md) · [资产交付与接口](garden-delivery.md) · [全项目美术索引](../art-assets/README.md) |
