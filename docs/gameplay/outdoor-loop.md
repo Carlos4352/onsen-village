@@ -4,7 +4,7 @@
 
 [顾客心愿、容量与付款](outdoor-guests.md) · [装饰制作单](outdoor-art.md) · [美术交付](garden-delivery.md) · [程序拆分](outdoor-code.md)
 
-**供讨论**　[赚了钱，接下来玩什么？](onsen-progression.md)按系统列出几种可选做法。下文仍描述现行试玩版。
+**供讨论**　[赚了钱，接下来玩什么？](onsen-progression.md)按系统列出几种可选做法，也可以直接看[科技树](onsen-progression.md#科技树怎么长)。下文仍描述现行试玩版。
 
 ## 谁会坐车来泡汤？
 
