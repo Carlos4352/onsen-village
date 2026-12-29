@@ -4,7 +4,7 @@
 
 [顾客心愿、容量与付款](outdoor-guests.md) · [装饰制作单](outdoor-art.md) · [美术交付](garden-delivery.md) · [程序拆分](outdoor-code.md)
 
-**下一阶段提案**　[第一笔浴资怎么花](onsen-progression.md)从这里的收款接下去，讨论工具、引泉、药汤、扩站、路边摊、雇工和特殊来信。下文仍描述现行试玩版。
+**供讨论**　[赚了钱，接下来玩什么？](onsen-progression.md)按系统列出几种可选做法。下文仍描述现行试玩版。
 
 ## 谁会坐车来泡汤？
 

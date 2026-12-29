@@ -1,6 +1,6 @@
 # 站前那条街
 
-[经营总案与价格表](onsen-progression.md) · [剧情来信](onsen-letters.md) · [账本与验收](onsen-ledger.md)
+[方向对照](onsen-progression.md) · [旧方案示例](onsen-example.md) · [剧情来信](onsen-letters.md) · [账本与验收](onsen-ledger.md)
 
 **下一阶段提案，尚未实装。** 玩家站在泉池边，看到两只苔灵一前一后从连廊下走出来。泡完汤，一只在茶摊前接过杯子，另一只径直回站。店主翻到今天的摊账，发现有四位想吃团子的人经过了这段路。下一笔钱可以添团子摊，也可以拿去修通往另一口池的连廊。
 

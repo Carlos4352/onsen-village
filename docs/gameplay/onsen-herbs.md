@@ -1,6 +1,6 @@
 # 海雾汤庭 · 泉眼与药汤
 
-[经营总案](onsen-progression.md) · [引水与净化](onsen-works.md) · [来信与回访](onsen-letters.md) · [经营账本](onsen-ledger.md)
+[方向对照](onsen-progression.md) · [旧方案示例](onsen-example.md) · [引水与净化](onsen-works.md) · [来信与回访](onsen-letters.md) · [经营账本](onsen-ledger.md)
 
 **下一阶段玩法提案，尚未实装。** 现版的[泡位、大小和片区心愿](outdoor-guests.md)继续生效。新增的选择是，手里最后一包晚风汤，是挂在路近的大池接散客，还是留给明天特地来闻这缕香气的客人？
 

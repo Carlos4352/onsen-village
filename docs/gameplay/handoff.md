@@ -23,7 +23,7 @@
 | 想查的问题 | 去哪里看 |
 |---|---|
 | 选址怎么影响经营，什么情况下留住小池 | [主循环与三个小循环](outdoor-loop.md) |
-| 赚到的钱怎么花，下一阶段先验证什么 | [经营扩展总案](onsen-progression.md) · [日结、客流测算与分轮验收](onsen-ledger.md)（提案，未实装） |
+| 玩家赚了钱想做什么，每个系统有哪些做法 | [经营方向对照](onsen-progression.md)（供讨论，未定案） |
 | 谁会进哪一口池，多付几文，什么时候能刷洗或改岸 | [接待策划](outdoor-guests.md) · [程序时序与示例](outdoor-code.md) |
 | 第一人称会在哪里卡住，怎样只靠现场线索恢复 | [操作评审](field-review.md) · [地图 1 路线与时间](outdoor-code.md#复验) · [镜头设置](camera-research.md) |
 | 怎么新增、替换庭院摆设或灵客 | [美术制作单](outdoor-art.md) · [资产交付与接口](garden-delivery.md) · [全项目美术索引](../art-assets/README.md) |

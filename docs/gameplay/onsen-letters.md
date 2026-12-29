@@ -1,6 +1,6 @@
 # 潮见岛来信 · 寄给开铺那天的我
 
-**经营扩展提案，尚未实装。** [经营规划与定价](onsen-progression.md) · [连廊与茶摊](onsen-street.md) · [调香与泉型](onsen-herbs.md) · [原有接待规则](outdoor-guests.md)
+**经营扩展提案，尚未实装。** [方向对照](onsen-progression.md) · [旧方案示例](onsen-example.md) · [连廊与茶摊](onsen-street.md) · [调香与泉型](onsen-herbs.md) · [原有接待规则](outdoor-guests.md)
 
 第二笔浴资到账，店主在账单旁收到一封皱巴巴的信。
 
