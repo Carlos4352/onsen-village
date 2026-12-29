@@ -1,0 +1,186 @@
+import * as T from 'three/webgpu';
+import type {CoastView} from '../../domain/coast';
+import {bindSquare,mapSquare,mapSweep} from '../../domain/quadCage';
+import {dot,gap,mid,normal,offset,sub,unit,type Quad} from '../../domain/quadGrid';
+import type {Piece} from '../../domain/quadFit';
+import {same,tangent} from '../../domain/tilemap';
+import type {Vec2} from '../../domain/types';
+
+// Trim the two incident edges independently. Neighbours traversing the
+// same edge in reverse still agree on the two ends of its straight part.
+export function roundedCorner(prev:Vec2,at:Vec2,next:Vec2,radius:number,steps=3){
+  const a=sub(prev,at),b=sub(next,at);
+  const r=Math.min(.26,radius/gap(prev,at)),s=Math.min(.26,radius/gap(next,at));
+  return Array.from({length:steps+1},(_,i)=>{
+    const t=i/steps;
+    return offset(offset(at,a,r*(1-t)**2),b,s*t*t);
+  });
+}
+
+// The atlas controls local relief (UV0). Pigment uses metres in UV1, on
+// horizontal surfaces in XZ and on vertical cuts along the run and height.
+export class Surface {
+  readonly pos:number[]=[];
+  readonly indices:number[]=[];
+  private readonly tint:number[]=[];
+  private readonly uv:number[]=[];
+  private readonly paint:number[]=[];
+  vertex(p:Vec2,h:number,color:number,u:number,v:number,brightness=1,s=p.x,t=p.z){
+    const i=this.pos.length/3;
+    this.pos.push(p.x,h,p.z);
+    this.uv.push(u,v);this.paint.push(s/1.3,t/1.3);
+    const c=new T.Color(color).multiplyScalar(brightness);
+    this.tint.push(c.r,c.g,c.b);
+    return i;
+  }
+  quad(a:number,b:number,c:number,d:number){this.indices.push(a,c,b,a,d,c);}
+  top(points:readonly Vec2[],y:number,color:number,tip=color){
+    const corners=points.map((pt,i)=>this.vertex(pt,y,i===0?tip:color,
+      (i===0||i===3?270:492)/512,(i<2?420:490)/512));
+    if(corners.length===3)this.indices.push(corners[0],corners[2],corners[1]);
+    else this.quad(corners[0],corners[1],corners[2],corners[3]);
+  }
+  wall(points:readonly Vec2[],lo:number,hi:number,base:number,tip:number){
+    // Short courses keep the stratification at a similar scale in deep pits.
+    const layers=Math.ceil((hi-lo)/.32),run=[0];
+    for(let i=1;i<points.length;i++)run.push(run[i-1]+gap(points[i-1],points[i]));
+    const dark=new T.Color(base),light=new T.Color(tip);
+    for(let n=0;n<layers;n++){
+      const start=n/layers,end=(n+1)/layers;
+      const row=(k:number,v:number)=>{
+        const y=lo+(hi-lo)*k,color=dark.clone().lerp(light,k).getHex();
+        return points.map((p,i)=>this.vertex(p,y,color,(268+231*run[i]/run.at(-1)!)/512,v,1,run[i],-y));
+      };
+      const lower=row(start,490/512),upper=row(end,419/512);
+      for(let i=1;i<points.length;i++)this.quad(lower[i-1],lower[i],upper[i],upper[i-1]);
+    }
+  }
+  private readonly runs=new Map<number,number>();
+  private previousEnd?:Vec2;
+  bank(g:T.BufferGeometry,piece:Piece,baseY=0){
+    const pos=g.getAttribute('position'),uv=g.getAttribute('uv');
+    const sweep=g.getAttribute('_sweep'),color=g.getAttribute('color');
+    if(!sweep||!color||!g.index)throw Error('岸件缺少截面参数、顶点色或索引');
+    if(this.previousEnd&&gap(this.previousEnd,piece.a.at)>1e-6)this.runs.clear();
+    this.previousEnd=piece.b.at;
+    const start=this.pos.length/3;
+    // All bands sample the same ordered stations. Measure the fitted run,
+    // so even a 45 mm return never compresses a whole metre of painted stone.
+    const stations=new Map<number,number>();
+    let last:Vec2|undefined,band=-1;
+    const reference=[-.16,0,.016,.02,-.14,-.318,-.32];
+    for(let i=0;i<pos.count;i++){
+      const t=sweep.getX(i),depth=sweep.getY(i);
+      if(sweep.getZ(i)!==band){
+        band=sweep.getZ(i);stations.clear();last=undefined;
+      }
+      if(!stations.has(t)){
+        const center=mapSweep(piece,t,reference[band]);
+        const run=(this.runs.get(band)??0)+(last?gap(last,center):0);
+        stations.set(t,run);this.runs.set(band,run);last=center;
+      }
+      const p=mapSweep(piece,t,depth),y=pos.getY(i),s=stations.get(t)!;
+      this.pos.push(p.x,y+baseY,p.z);
+      this.uv.push(.063+s/1.32,uv.getY(i));
+      if(band===4||band===0)this.paint.push(p.x/1.3,p.z/1.3);
+      else this.paint.push(s/1.3,-y/1.3);
+      const value=1+Math.sin(t*Math.PI)*((piece.variant%17)-8)*.008;
+      this.tint.push(color.getX(i)*value,color.getY(i)*value,color.getZ(i)*value);
+    }
+    for(let i=0;i<g.index.count;i++)this.indices.push(start+g.index.getX(i));
+  }
+  geom(textured=true){
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(this.pos,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(this.tint,3));
+    g.setIndex(this.indices);g.computeVertexNormals();
+    if(textured){
+      g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2));
+      g.setAttribute('uv1',new T.Float32BufferAttribute(this.paint,2));
+      if(this.indices.length)g.computeTangents();
+    }
+    return g;
+  }
+}
+
+// Rounded quadratic corners around a slightly irregular inset flagstone.
+// Each ring has the same sample count. The centre fan cannot span a chipped edge.
+function flag(road:Surface,p:readonly Vec2[],color:number,salt:number){
+  const sample=(u:number,v:number,height:number,tint:number,s:number,t:number)=>
+    road.vertex(mapSquare(bindSquare(u,v),p),height,color,(8+s*240)/512,(308+t*196)/512,tint);
+  const ring=(inset:number,y:number,tint:number,margin:number)=>{
+    const ids:number[]=[];
+    for(let corner=0;corner<4;corner++){
+      const radius=.13+.058*Math.sin(salt+corner*5.31);
+      for(const step of [0,1/3,2/3,1]){
+        const a=radius*step*step,b=radius*(1-step)**2;
+        const axes=[a,b,1-a,1-b];
+        const x=axes[(4-corner)%4],z=axes[(5-corner)%4];
+        const wear=.006*Math.sin(salt+corner*7+step*3);
+        const side=(t:number)=>inset+wear+t*(1-2*(inset+wear));
+        ids.push(sample(side(x),side(z),y+wear*.32,tint,
+          margin+x*(1-2*margin),margin+z*(1-2*margin)));
+      }
+    }
+    return ids;
+  };
+  const bottom=ring(.016,-.041,.49,-.012),rim=ring(.029,.002,.8,0),top=ring(.064,.017,1,.045);
+  const center=sample(.5,.5,.022,1.04,.5,.5);
+  for(let i=0;i<bottom.length;i++){
+    const j=(i+1)%bottom.length;
+    road.quad(bottom[i],bottom[j],rim[j],rim[i]);
+    road.quad(rim[i],rim[j],top[j],top[i]);
+    road.indices.push(center,top[j],top[i]);
+  }
+}
+
+type PathView={
+  station:CoastView['station'];
+  pools:readonly Pick<CoastView['pools'][number],'shape'|'door'>[];
+};
+export function roadEnd(view:PathView,q:Quad,side:number) {
+  const dry=q.id,across=q.sides[side];
+  const door=view.pools.find(p=>p.door&&across&&same(p.door.water,across)&&same(p.door.dry,dry))?.door;
+  return door?offset(door.slot,normal(tangent(door)),-.345):mid(q.points[side],q.points[(side+1)%4]);
+}
+
+export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:number) {
+  const walls=view.pools.flatMap(p=>[p.shape.outer,...p.shape.islands].flatMap(loop=>loop.edges))
+    .filter(e=>same(e.dry,q.id)||q.sides.some(s=>s&&same(s,e.dry)));
+  const colors=[0xe4c69d,0xd2ba9b,0xd3c2a9,0xe4d1ad];
+  // A homothetic hub keeps all four sockets parallel to their host edges.
+  // Shrink it as a whole on tight faces so no corner can turn inside out.
+  let size=.47;
+  for(const e of walls)if(same(e.dry,q.id)){
+    const distance=dot(sub(e.start,q.center),normal(tangent(e)));
+    size=Math.min(size,1-.36/distance);
+  }
+  if(size<.025)return;
+  const hub=q.points.map(p=>offset(q.center,sub(p,q.center),size));
+  flag(road,hub,same(q.id,view.station)?0xdc8257:colors[salt%4],salt);
+  for(let i=0;i<4;i++){
+    if(!(mask&1<<i))continue;
+    const j=(i+1)%4,dir=unit(sub(q.points[j],q.points[i]));
+    const end=roadEnd(view,q,i),begin=mid(hub[i],hub[j]);
+    const span=dot(sub(begin,end),normal(dir));
+    if(span<.048)continue;
+    // Both neighbours trim the same joint to the same interval. This also
+    // keeps side branches out of the ladder and its jambs at a crossroads.
+    let lo=-.3,hi=.3;
+    for(const e of walls){
+      if(!same(e.dry,q.id)&&!(q.sides[i]&&same(q.sides[i]!,e.dry)))continue;
+      const n=normal(tangent(e)),slope=dot(dir,n),margin=dot(sub(e.start,end),n)-.344;
+      if(slope>1e-8)hi=Math.min(hi,margin/slope);
+      else if(slope< -1e-8)lo=Math.max(lo,margin/slope);
+      else if(margin<0)hi=lo;
+    }
+    if(hi-lo<.03)continue;
+    const a=offset(end,dir,lo),b=offset(end,dir,hi);
+    const p=[a,b,hub[j],hub[i]];
+    if(span<.23||hi-lo<.35){flag(road,p,colors[(salt+i+1)%4],salt+i+1);continue;}
+    const split1=offset(a,dir,(hi-lo)*(i%2?.39:.61));
+    const split2=mapSquare(bindSquare(i%2?.44:.56,1),p);
+    flag(road,[a,split1,split2,hub[i]],colors[(salt+i+1)%4],salt+i+2);
+    flag(road,[split1,b,hub[j],split2],colors[(salt+i+2)%4],salt+i+3);
+  }
+}

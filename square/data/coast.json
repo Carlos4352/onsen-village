@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "grid": {"surveySize": 9},
+  "train": {"period": 26, "approach": 5, "dwell": 9, "depart": 5},
+  "guests": {
+    "perTrain": 2,
+    "dispatchGap": 2,
+    "seatAreaM2": 1.3,
+    "centerRadiusM": 4,
+    "tipPerWishMon": 3,
+    "receiptLimit": 12,
+    "eventLimit": 24
+  },
+  "bucketStepL": 10,
+  "cleanPerAction": 10
+}

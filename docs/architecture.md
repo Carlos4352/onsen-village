@@ -1,13 +1,13 @@
 # BOR 温泉乡：架构与并行开发契约
 
-## 当前入口与两套存档
+## 当前入口与独立存档
 
-本地默认入口已经切到海雾汤庭。露天地图以 [不规则四边网格](quad-tilemap.md) 为准。[操作与复验](coast.md) 和 [模型接口](3d-asset-list.md) 分别定义新版的玩法、资源约定。后文第 1 至 4 节里固定泉位、1 米方格、首日前台开门、16 桶、雇工和管网均属于 `?mode=classic`。第 5 节质量目标继续适用。
+双击根目录的 index.html 打开选岛页。网页主入口仍进入海雾汤庭的潮见岛，默认露天地图以 [不规则四边网格](quad-tilemap.md) 为准。[操作与复验](coast.md) 和 [模型接口](3d-asset-list.md) 分别定义新版的玩法、资源约定。后文第 1 至 4 节里固定泉位、1 米方格、首日前台开门、16 桶、雇工和管网均属于 `?mode=classic`。第 5 节质量目标继续适用。
 
 |模块|公开接口及边界|
 |---|---|
 |`data/coast.json`，`content/load.ts`|注入岛形采样尺度 `radius`、三角边长、松弛轮数、探泉范围和列车周期。席位、赏钱、桶容量取整和营业记录由此配置。水质、基础浴资、操作距离等仍取 `balance.json`。|
-|`domain/quadGrid.ts`，`tilemap.ts`|用种子构造 `QuadGrid`，`at` 拾取地格，`adjacent` 确认共边，`stroke` 补拖动路径，`trace` 生成岸环。此处 Tile 是父面与角的组合编号，绝不能用加减一推邻格。|
+|`domain/quadGrid.ts`，`tilemap.ts`|用种子构造 `QuadGrid`，`at` 拾取地格，`adjacent` 确认共边，`stroke` 补拖动路径，`trace` 生成岸环。潮见岛 Tile 是父面与角的组合编号，叠翠岛用列行编号。共享代码必须通过网格查询邻格。|
 |`domain/dualGrid.ts`|每个主顶点构造一个对偶格。按共边遍历有序扇区，开放边界在岛边截断。`resolve` 全量选件，`around` 查一格的四个交点，`update` 针对变更重算选件。详见[调用示例](quad-tilemap.md#dual-grid)。|
 |`domain/quadFit.ts`，`quadCage.ts`|计算净空、切向与水侧、生成入口与石岸分段。`mapSquare` 读取四角权重，`mapSweep(piece,t,depth)` 以共享截面和二次曲线拟合岸件。木梯、石阶独占 1 米刚性槽。|
 |`domain/coast.ts`，`coastGuests.ts`|纯模拟 `act`、`step`、`snapshot`。复用 Terrain 的高度与指定格发现、Bath 的污损和清理、Economy 的结算。站点唯一，每趟车最多送来两位新灵客。分配锁座，付款让座，回站解除路线保护。|
@@ -34,6 +34,16 @@
 **地表显示**　`CoastRenderer.setGridOverlay(mode)` 取代 `setDualOverlay(enabled)`。原来的 true 对应 `dual`，false 对应 `main`，新增默认 `off`。菜单和 G 键只改变俯视辅助线。更新地形后，`CoastTerrain.outline(tile)` 为已开挖主格提供高亮轮廓。土壁偏移限于渲染层，不改变拾取坐标、实际深度、蓄水面积或存档。
 
 **视图兼容**　`Coast.snapshot().dualTiles` 为只读派生结果，按主顶点编号索引。渲染按地形版次更新，游戏时钟、付费和水量变化不会触发对偶网格重建。试铺和游戏均不将扇区、掩码、颜色或调试线写入存档。选中、道路、入浴、入口判定与池面积沿用主格。
+
+## 平行版本 · 叠翠岛
+
+本节模块路径相对于 `square/src/`。方格版的代码、数据和测试独立存放，完整目录边界和合并步骤见[双岛交接](../square/README.md)。原版 `src/` 保留 Tri → Quad 算法，两边的 `QuadGrid` 只在各自的运行时中使用。新增功能按目标岛选择目录，同名模块不自动同步。
+
+- 网页从 [square/index.html](../square/index.html) 进入，根入口的 `?mode=square` 兼容旧链接。统一分派在 [src/app/main.ts](../src/app/main.ts)，仅按需加载 `startSquare(root)`，保留站点前缀、查询参数和锚点。双击源码入口分别导向选岛页或方格离线文件。单文件读取 `onsen-edition` 选择默认岛，显式模式优先。三个预览场景均在潮见岛。方格默认俯视并显示主格，见[方格操作及验收](gameplay/square-island.md)。
+- `CoastConfig.layout='square'` 选用 `domain/squareIsland.ts` 的共享顶点、四邻接和边界。方格配置来自 `square/data/coast.json` 与 `square/data/balance.json`。原版沿用自己的配置和种子算法。`domain/squareRelief.ts` 用不可变快照统一 `height`、`faces`、`canStep`、`canCross` 和 `preview`。地表形状与开挖深度分开，抬高不会推进探泉进度。
+- `CoastSession.perform({tool:'terrain',tile,op,turn})` 支持 `cut / raise / lower / ramp / level`。地形连切可带有符号的整数 `span`。`cutSpan` 将拖动投影到选定对角线，`CoastSession.diagonalPlan()` 返回整段预览，单条命令同时提交所有三角和衔接平格。会话检查站位和归路，模拟域检查占用与接待。修整池格时 `QuadGrid.trace(cells, cuts)` 按保留水面的角重建边环与净面积。半格占地仍为一格，席位和入口只用完整池格。方格版快照增加 `relief` 和各池只读 `cuts`，原版快照契约不变。
+- `adapters/renderer/squareTerrain.ts`、`coastDual.ts` 在原草皮上拆出三角面并补壁。`terraceView.ts` 处理正交取景、拾取及预览，`ui/terraceTools.ts` 提供方向图。地形和接待状态只从领域读取，镜头旋转不改变命令方向。
+- 独立键 `bor-onsen-square-v1`，显式编号加 `-<seed>`。载荷 `version: 1` 且 `layout: 'square'`，与潮见岛 v3、经典经营分别校验，无迁移或覆盖。最近一条操作是地形修整时可用 `undoTerrain()` 重放去掉末条指令的日志。现场镜头偏好跨岛共用。
 
 ## 现场镜头与输入
 
@@ -159,6 +169,8 @@ interface InputAdapter { attach(canvas: HTMLCanvasElement, bus: GameCommandBus):
 
 ## 4. 目录与并行边界
 
+`square/src/`、`square/data/` 和 `square/tests/` 由叠翠岛维护。下表中原版路径仍按原分工。启动分派、根选岛页、版本打包、公共 GLB 与资产登记由集成组统一合并。两套源码互不导入，唯一例外是根启动分派的动态导入。参见[目录边界检查](../square/tests/isolation.test.ts)。
+
 ```text
 src/app/                         # 入口集成/组合根
 src/domain/{terrain,water,bath,guest,economy,pipes}/
@@ -185,8 +197,8 @@ GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本�
 
 ### 单文件与发布版本
 
-- 首次安装依赖用 `npm ci`。执行 `npm run build:offline` 生成 `本地交付/海雾汤庭.html`。双击打开，或把这一个文件复制到其他目录。保留 `?preview=first`、`?preview=water`、`?preview=camera`、`?mode=grid` 和 `?mode=classic`。本地文件的存档能力取决于浏览器，移动文件或切换站点后可能使用独立进度。
-- `npm run build` 保留 `dist/index.html` 的游戏直达行为，原样复制 [开始游戏页](../开始游戏.html)，另产出可单独下载的 `dist/onsen.html`。两种单文件均由 [离线构建](../scripts/distribution.ts) 将现有入口、动态场景和样式内联，十个 GLB 以原始字节的 data URL 交给原加载器。网页版仍读取带内容版本的独立模型。
+- 首次安装依赖用 `npm ci`。执行 `npm run build:offline` 生成 `本地交付/海雾汤庭.html` 和 `本地交付/叠翠岛-方格版.html`。同时输出 `本地交付/双岛试玩/index.html` 和潮见岛、叠翠岛各自的 `index.html`，选岛页使用 `data-folders` 路由。任选一份双击打开或单独复制。保留 `?preview=first`、`?preview=water`、`?preview=camera`、`?mode=grid` 和 `?mode=classic`。本地文件的存档能力取决于浏览器，移动文件或切换站点后可能使用独立进度。
+- `npm run build` 保留 `dist/index.html` 的网页直达行为，双击时转到[开始游戏页](../开始游戏.html)。构建另产出 `dist/square/index.html`，网页从上一级公共资源目录加载 GLB，双击打开 `dist/square.html`。构建时给开始页加 `data-packaged` 标记，定位同目录的 `dist/onsen.html` 和 `dist/square.html`，源码选岛页则指向本地交付目录。两种单文件均由 [离线构建](../scripts/distribution.ts) 将现有入口、动态场景和样式内联，十个 GLB 以原始字节的 data URL 交给原加载器。网页版仍读取带内容版本的独立模型。
 - `dist/version.json` 中的 `models` 以模型文件名为键，值为 SHA-256 前 12 位。`commit` 优先取有效 `GITHUB_SHA`，否则使用干净本地仓库的完整 HEAD。无法核实时写 `null`，单文件的 `onsen-commit` 元标记同步留空。复验时断网打开独立文件，对照网页在相同地图的两种后端、工坊与三个试玩场景。
 
 ## 6. 官方技术来源

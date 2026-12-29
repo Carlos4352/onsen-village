@@ -1,0 +1,74 @@
+import {defaultLens} from '../ports/coastLens';
+import {roadWork,type CoastTool,type CoastView} from '../domain/coast';
+import {gap,sub} from '../domain/quadGrid';
+import {same} from '../domain/tilemap';
+import type {Tile,Vec2} from '../domain/types';
+
+export type CoastMode='first'|'shoulder'|'map';
+export type Waypoint={label:string;point:Vec2;poolId?:string};
+export const previewTitles={camera:'池畔试镜',water:'双池搬水',first:'初次开张'} as const;
+export type Preview=keyof typeof previewTitles;
+type Pool=CoastView['pools'][number];
+type Sight={hover?:Tile;delivery?:string;leavingSpring?:boolean};
+export function poolName(v:CoastView,p:Pool){
+  if(p.source)return '泉眼池';
+  return v.pools.some(q=>!q.source&&q.id!==p.id)?p.number+' 号提水池':'提水池';
+}
+export function startMode(params:URLSearchParams):CoastMode {
+  const name=params.get('view');
+  if(name==='map'||params.get('dual')==='1'||params.get('grid')==='1')return 'map';
+  return name==='shoulder'?'shoulder':'first';
+}
+export function aim(from:Vec2,to:Vec2,eye=defaultLens.eye){
+  const d=sub(to,from);
+  return {yaw:Math.atan2(d.x,-d.z),pitch:-Math.min(1.47,Math.atan2(eye,gap(from,to)))};
+}
+
+// Direction comes from visible clues. Walking and acting each require a separate input.
+export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
+  road=tool==='road'?roadWork(v,focus):undefined,{hover,delivery,leavingSpring}:Sight={}):Waypoint|undefined {
+  const point=(tile:Tile,label:string)=>({point:v.grid.center(tile),label});
+  const nearest=(cells:readonly Tile[])=>cells.slice().sort((a,b)=>gap(at,v.grid.center(a))-gap(at,v.grid.center(b)))[0];
+  if(!v.source) {
+    const found=v.holes.find(p=>p.rumbling);
+    if(found)return point(found,'轰鸣处');
+    const untried=v.survey.filter(t=>!v.holes.some(h=>same(h,t)));
+    const hot=v.holes.filter(h=>h.hot);
+    const nearby=untried.find(t=>v.grid.adjacent(t).some(q=>hot.some(h=>same(h,q))));
+    return nearby?point(nearby,'热土邻格'):point(untried[0]??v.survey[0],'探泉区');
+  }
+  if(tool==='bucket'){
+    const aimed=hover&&v.pools.find(p=>p.shape.cells.some(t=>same(t,hover)));
+    if(!v.bucket){
+      const local=v.pools.find(p=>p.source);
+      return point(hover&&aimed?.source?hover:local?nearest(local.shape.cells):v.source,'取水');
+    }
+    // Drawing water leaves the player looking at the source. For deliveries
+    // keep the next trip visible until they look away and aim at it again.
+    const thirsty=v.pools.filter(p=>p.volume<p.capacity);
+    const remote=thirsty.filter(p=>!p.source);
+    const target=thirsty.find(p=>p===aimed&&!(leavingSpring&&p.source))??remote.find(p=>p.id===delivery)??
+      remote.find(p=>p.volume<p.minimum)??remote[0]??thirsty[0];
+    if(!target)return;
+    const cell=hover&&target===aimed?hover:nearest(target.shape.cells);
+    return {...point(cell,'倒水 · '+poolName(v,target)),poolId:target.id};
+  }
+  if(tool==='road'){
+    if(!road)return v.pools.length?undefined:point(v.station,'站台');
+    if(road.clear)return point(road.clear,road.pool.door?'清理路障':'清理梯前');
+    return road.remaining.length?point(road.remaining[0],'待铺路'):undefined;
+  }
+  if(tool==='brush'){
+    const blocked=new Set(v.guests.filter(g=>g.blocked).map(g=>g.poolId));
+    const empty=v.pools.filter(p=>!p.bathing);
+    const dirty=empty.find(p=>blocked.has(p.id))??empty.find(p=>p.status==='dirty'||p.waste)??empty.find(p=>p.dirty);
+    if(dirty)return point(nearest(dirty.shape.cells),'待刷洗');
+  }
+  if(tool==='build'){
+    const t=hover&&v.holes.find(h=>same(h,hover))||focus&&v.holes.find(h=>same(h,focus));
+    if(t)return point(t,'施工处');
+  }
+  if(!v.pools.length&&tool==='build')return point(v.source,'泉眼');
+  if(tool==='lamp')return {point:v.center,label:'建造中心'};
+  return undefined;
+}

@@ -328,7 +328,11 @@ export async function startCoast(root:HTMLElement) {
     if(code==='KeyR')pointAtGuide();
     if(code==='KeyE')approachGuide();
     if(code==='Space'){ev.preventDefault();action('pause');}
-    if(code==='Escape'){if(pending||confirmTile)cancel();else menu();}
+    if(code==='Escape'){
+      // Native dialog cancellation must not consume the key that opens the menu.
+      ev.preventDefault();
+      if(pending||confirmTile)cancel();else menu();
+    }
     if(code==='KeyF'&&pending){
       keys.delete(code);
       if(mode!=='map')hud.message('还在走近 · 停下后再按 F 或左键');

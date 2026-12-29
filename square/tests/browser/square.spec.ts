@@ -1,0 +1,212 @@
+import {expect,test,type Page} from '@playwright/test';
+import {OrthographicCamera,Vector3} from 'three/webgpu';
+import {frameTerraceMap} from '../../src/adapters/renderer/terraceView';
+import {QuadGrid} from '../../src/domain/quadGrid';
+import {stepHeight} from '../../src/domain/squareRelief';
+import type {Tile} from '../../src/domain/types';
+import coast from '../../data/coast.json' with {type:'json'};
+
+const grid=new QuadGrid(1,coast.grid);
+const cut={i:8,j:4},spring={i:10,j:8},gate={i:10,j:7};
+const coastKey='bor-onsen-coast-v3-1',squareKey='bor-onsen-square-v1-1';
+
+function project(page:Page){
+  const {width,height}=page.viewportSize()!;
+  const camera=new OrthographicCamera(-1,1,1,-1,.06,150);
+  return (tile:Tile,angle=0,y=0):[number,number]=>{
+    frameTerraceMap(camera,width/height,grid,1,{x:0,z:0},angle);
+    const p=grid.center(tile),screen=new Vector3(p.x,y,p.z).project(camera);
+    return [(screen.x+1)*width/2,(1-screen.y)*height/2];
+  };
+}
+
+for(const backend of ['auto','webgl2'])test(backend+' · 叠翠岛入口、旋转斜切、撤回、独立读档与第一笔浴资',async({page},info)=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
+  const press=(k:string)=>page.keyboard.press(k),xy=project(page);
+  const saved=(key:string)=>page.evaluate(k=>localStorage.getItem(k),key);
+  const square=async()=>JSON.parse((await saved(squareKey))!).payload;
+  const canvas=page.locator('.co-canvas'),hud=page.locator('.co-game');
+  const hint=page.locator('.co-hint'),undo=page.locator('[data-act="terrain-undo"]');
+  const options='?seed=1&backend='+backend+'&quality=low';
+
+  // Let the real game create a save for the same seed before using the new entrance.
+  await page.goto(options);
+  await expect(canvas).toHaveAttribute('aria-label','潮见岛露天温泉',{timeout:30000});
+  await expect(page.locator('.tr-enter')).toHaveCount(0);
+  expect(await saved(squareKey)).toBeNull();
+  await page.goto('开始游戏.html'+options);
+  const original=await saved(coastKey);
+  expect(JSON.parse(original!).payload.version).toBe(3);
+  await page.getByRole('link',{name:/叠翠岛.*方格试验版/}).click();
+  await expect(canvas).toHaveAttribute('aria-label','叠翠岛露天温泉',{timeout:30000});
+  await expect(hud).toHaveAttribute('data-view','map');
+  await expect(canvas).toHaveAttribute('data-grid','main');
+  const rendered=await canvas.evaluate(el=>{
+    const c=el as HTMLCanvasElement;
+    if(c.getContext('webgl2'))return 'webgl2';
+    const gpu=c.getContext('webgpu');
+    if(gpu&&'getConfiguration' in gpu&&typeof gpu.getConfiguration==='function'&&gpu.getConfiguration()?.device)return 'webgpu';
+    throw Error('叠翠岛未初始化图形后端');
+  });
+  console.log('叠翠岛实际后端',rendered);
+  if(backend==='webgl2')expect(rendered).toBe('webgl2');
+  await expect(hud).toHaveAttribute('data-backend',rendered);
+  expect(await square()).toMatchObject({layout:'square',version:1,seed:1,actions:[]});
+  await page.screenshot({path:info.outputPath('square-island.png')});
+
+  await press('9');
+  await expect(page.locator('[data-terrain="cut"]')).toHaveAttribute('aria-pressed','true');
+  await page.mouse.move(...xy(spring));
+  await expect(hint).toContainText('先找到泉眼');
+  await page.mouse.move(...xy(cut));
+  await expect(hint).toContainText('高半格');
+  await press('q');
+  await page.mouse.click(...xy(cut));
+  await expect(undo).toBeEnabled();
+  expect((await square()).actions).toMatchObject([{action:{tool:'terrain',op:'cut',tile:cut,turn:3}}]);
+  await press('9');
+  await press(']');
+  await page.mouse.move(...xy(cut,1,stepHeight));
+  await expect(hint).toContainText('斜切半格');
+  await page.screenshot({path:info.outputPath('square-cut-rotated.png')});
+
+  // Restoring must rebuild the two half-faces, including the interactive upper lip.
+  await page.reload();
+  await expect(canvas).toBeVisible({timeout:30000});
+  await page.mouse.move(...xy(cut,0,stepHeight));
+  await expect(hint).toContainText('斜切半格');
+  await press('9');await expect(undo).toBeEnabled();
+  await press('z');await expect(undo).toBeDisabled();
+  expect((await square()).actions).toEqual([]);
+  await press('9');await press('Space');
+  await expect(page.locator('.co-pause')).toHaveAttribute('aria-label','继续');
+
+  for(let i=0;i<3;i++)await page.mouse.click(...xy(spring));
+  await expect(page.locator('.co-instruction')).toContainText('再挖 1 铲');
+  await page.mouse.click(...xy(spring));
+  await expect(page.locator('.co-title')).toHaveText('砌第一座汤池');
+  await press('2');await page.mouse.click(...xy(spring));
+  await expect(page.locator('.co-level')).toHaveText('0 / 1125 升');
+  await press('4');
+  await expect(page.locator('.co-dot').first()).toBeVisible();
+  const speed=page.getByRole('button',{name:'切换倍速'});
+  await speed.click();await speed.click();
+  await expect(page.locator('.co-speed')).toHaveText('6×');
+  await press('Space');
+  await expect(page.locator('.co-level')).toHaveText('1125 / 1125 升',{timeout:30000});
+  await press('Space');
+  await expect(page.locator('.co-status')).toHaveText('待铺路');
+  await expect(page.locator('.co-money')).toHaveText('240');
+  await page.mouse.move(...xy(grid.station));await page.mouse.down();
+  await page.mouse.move(...xy(gate));await page.mouse.up();
+  await expect(page.locator('.co-status')).toHaveText('可入浴');
+  await press('Space');
+  await expect(page.locator('.co-guest')).toContainText(/前往汤池|正在泡汤/,{timeout:20000});
+  await expect(page.locator('.co-income')).toContainText('已接待 1 位',{timeout:20000});
+  await press('Space');
+  await expect(page.locator('.co-money')).toHaveText('261');
+  await page.screenshot({path:info.outputPath('square-first-guest.png')});
+  await page.reload();
+  await expect(page.locator('.co-money')).toHaveText('261',{timeout:30000});
+  await expect(page.locator('.co-income')).toContainText('收入 21 文');
+  expect(await saved(coastKey)).toBe(original);
+  expect(errors).toEqual([]);
+});
+
+test('WebGL 2 · 缩放后斜切汤池，水面、容量、还原和重放同步',async({page},info)=>{
+  const xy=project(page),press=(key:string)=>page.keyboard.press(key);
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  await page.goto('?mode=square&seed=1&backend=webgl2&quality=low');
+  await expect(page.locator('.co-game')).toHaveAttribute('data-backend','webgl2',{timeout:30000});
+  await press('Space');
+  const pool=async(tile:Tile,strokes:number)=>{
+    await press('1');
+    for(let n=0;n<strokes;n++)await page.mouse.click(...xy(tile));
+    await press('2');await page.mouse.click(...xy(tile));
+  };
+  const corner={i:11,j:9};
+  await pool(spring,4);await pool({i:11,j:8},2);await pool({i:10,j:9},2);await pool(corner,2);
+  const area=page.locator('.co-area'),level=page.locator('.co-level'),hint=page.locator('.co-hint');
+  await expect(area).toContainText('9.00 ㎡');
+  await expect(level).toHaveText('0 / 4500 升');
+  await press('9');
+  await page.mouse.move(...xy(corner));
+  await expect(hint).toContainText('让三角水面朝池内');
+  await page.locator('[data-facing="0"]').click();
+  await page.mouse.move(...xy(corner));
+  await expect(hint).toContainText('青色留水');
+  await page.mouse.wheel(0,-870);
+  await page.screenshot({path:info.outputPath('square-pond-preview.png')});
+  await page.mouse.click(...xy(corner));
+  await expect(area).toContainText('7.88 ㎡');
+  await expect(level).toHaveText('0 / 3937 升');
+  await press('9');await press('g');
+  await page.mouse.move(9,9);
+  await expect(page.locator('.co-canvas')).toHaveAttribute('data-grid','off');
+  await page.screenshot({path:info.outputPath('square-pond-trimmed.png')});
+  await page.reload();
+  await expect(area).toContainText('7.88 ㎡',{timeout:30000});
+  await press('9');await page.locator('[data-terrain="level"]').click();
+  await page.mouse.click(...xy(corner));await expect(area).toContainText('9.00 ㎡');
+  await press('z');await expect(area).toContainText('7.88 ㎡');
+  await press('z');await expect(area).toContainText('9.00 ㎡');
+  expect(errors).toEqual([]);
+});
+
+test('方格拖动 · 预览、保护区、整笔撤回和现场镜头',async({page},info)=>{
+  const xy=project(page),press=(key:string)=>page.keyboard.press(key);
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  const actions=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).payload.actions,squareKey);
+  const hint=page.locator('.co-hint'),screen=page.locator('.co-game');
+  const from={i:7,j:3},to={i:9,j:5};
+  const drag=async(a:Tile,b:Tile)=>{
+    await page.mouse.move(...xy(a));await page.mouse.down();
+    await page.mouse.move(...xy(b),{steps:5});
+  };
+  await page.goto('?mode=square&seed=1');
+  await expect(screen).toHaveAttribute('data-view','map',{timeout:30000});
+  await press('Space');
+  await page.getByRole('button',{name:/试试斜切半格/}).click();
+  await page.getByRole('button',{name:'高半格在右上'}).click();
+  await drag(from,to);
+  await expect(hint).toContainText('连切 3 格 · 共调整 5 格');
+  expect(await actions()).toHaveLength(0);
+  await page.screenshot({path:info.outputPath('square-line-preview.png')});
+  await press('Escape');await page.mouse.up();
+  expect(await actions()).toHaveLength(0);
+  await drag({i:8,j:5},{i:10,j:7});
+  await expect(hint).toContainText('先找到泉眼');
+  await page.mouse.up();
+  expect(await actions()).toHaveLength(0);
+  await drag(from,to);await page.mouse.up();
+  await expect(page.locator('[data-act="terrain-undo"]')).toBeEnabled();
+  expect(await actions()).toEqual([{tick:expect.any(Number),action:{tool:'terrain',op:'cut',turn:3,tile:from,span:2}}]);
+  await page.mouse.move(8,8);
+  await page.screenshot({path:info.outputPath('square-line-done.png')});
+  await page.reload();await expect(screen).toHaveAttribute('data-view','map');
+  await page.mouse.move(...xy({i:8,j:4},0,stepHeight));
+  await expect(hint).toContainText('斜切半格');
+  await press('9');await press('z');await expect(page.locator('[data-act="terrain-undo"]')).toBeDisabled();
+  expect(await actions()).toEqual([]);
+  await press('m');await expect(screen).toHaveAttribute('data-view','first');
+  await press('v');await expect(screen).toHaveAttribute('data-view','shoulder');
+  await press('m');await expect(screen).toHaveAttribute('data-view','map');
+  await press('9');
+  await page.locator('[data-terrain="raise"]').click();
+  await page.mouse.click(...xy({i:9,j:4}));
+  await page.locator('[data-terrain="ramp"]').click();
+  await page.getByRole('button',{name:'坡顶朝左'}).click();
+  await page.mouse.click(...xy({i:8,j:4}));
+  await expect(page.locator('.co-toast')).toContainText('已修好坡道');
+  expect((await actions()).map((a:{action:{op:string}})=>a.action.op)).toEqual(['raise','ramp']);
+  await press('9');await page.mouse.move(...xy({i:8,j:4},0,stepHeight/2));
+  await expect(hint).toContainText('可顺坡铺路');
+  expect(errors).toEqual([]);
+});

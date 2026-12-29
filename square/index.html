@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#152522" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23152522'/%3E%3Cpath d='M7 29Q24 44 41 29M15 10q-5 5 0 10t0 7M24 7q-5 5 0 10t0 10M33 10q-5 5 0 10t0 7' stroke='%23e1bf78' stroke-width='3' fill='none'/%3E%3C/svg%3E" />
+    <meta name="onsen-edition" content="square" />
+    <title>叠翠岛 · 方格试验版</title>
+  </head>
+  <body>
+    <main id="app">
+      <section class="loading" role="status"><h1>叠翠岛</h1><p>正在铺设方格台地…</p></section>
+      <noscript>请启用 JavaScript。<a href="../开始游戏.html">返回选岛页</a></noscript>
+    </main>
+    <template id="game-files">
+      <script type="module" src="/src/app/main.ts"></script>
+    </template>
+    <script id="file-launcher">
+      if (location.protocol === 'file:') {
+        const packaged = document.documentElement.hasAttribute('data-packaged');
+        const game = packaged ? '../square.html' : '../本地交付/叠翠岛-方格版.html';
+        location.replace(game + location.search + location.hash);
+      } else {
+        const files = document.getElementById('game-files');
+        files.replaceWith(files.content);
+      }
+    </script>
+  </body>
+</html>

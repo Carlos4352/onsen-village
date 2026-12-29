@@ -4,6 +4,35 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'vite';
 
+const editionTag = (edition:'coast'|'square') => `<meta name="onsen-edition" content="${edition}" />`;
+
+// Both files ship the same embedded game. Only the default island differs.
+export function squarePage(page:string) {
+  if (!page.includes(editionTag('coast'))) throw Error('缺少潮见岛离线版本标记');
+  return page.replace(editionTag('coast'),editionTag('square'))
+    .replace('<title>BOR 温泉乡</title>', '<title>叠翠岛 · 方格试验版</title>');
+}
+
+export function packagedLauncher(root:string,layout:'web'|'folders'='web') {
+  const page=readFileSync(join(root,'开始游戏.html'),'utf8');
+  if (!page.includes('<html lang="zh-CN">')) throw Error('缺少开始游戏页的入口标记');
+  const marker=layout==='folders'?'data-folders':'data-packaged';
+  return page.replace('<html lang="zh-CN">','<html lang="zh-CN" '+marker+'>');
+}
+
+// Vite moves the web entry's module and styles out of the template into
+// <head>. Defer them again until index.html chooses web or local navigation.
+export function webEntry(html:string) {
+  const assets:string[]=[];
+  const body=html.replace(/<script type="module"[^>]*\bsrc="[^"]+"[^>]*><\/script>|<link rel="(?:stylesheet|modulepreload)"[^>]*>/g,tag=>{
+    assets.push(tag);
+    return '';
+  });
+  if (!assets.some(tag=>tag.startsWith('<script'))||!body.includes('<template id="game-files">')) throw Error('网页入口缺少加载模板或资源');
+  return body.replace('<html lang="zh-CN">','<html lang="zh-CN" data-packaged>')
+    .replace('<template id="game-files">',tag=>tag+'\n'+assets.join('\n'));
+}
+
 export function commitId(root:string, fromCI=process.env.GITHUB_SHA):string|null {
   const valid = (s:string) => /^[a-f0-9]{40}$/i.test(s) && !/^0+$/.test(s);
   if(fromCI && valid(fromCI))return fromCI.toLowerCase();
@@ -51,12 +80,13 @@ export async function offlinePage(root:string, commit:string|null, models=coastM
   const urls=Object.fromEntries(models.map(({file,bytes})=>[file,'data:model/gltf-binary;base64,'+bytes.toString('base64')]));
   const source='const __embeddedGLBs='+JSON.stringify(urls)+';\n'+js.code;
   const document=html.source.toString()
+    .replace(/<template id="game-files">\s*<\/template>\s*<script id="file-launcher">[\s\S]*?<\/script>/,'')
     .replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/, (tag,path)=>
       path==='./'+js.fileName?'<script type="module">'+source.replace(/<\/script/gi,'<\\/script')+'</script>':tag)
     .replace(/<link\b[^>]*\bhref="([^"]+\.css)"[^>]*>/, (tag,path)=>
       path==='./'+css.fileName?'<style>'+css.source.toString().replace(/<\/style/gi,'<\\/style')+'</style>':tag)
-    .replace('</head>','<meta name="onsen-commit" content="'+(commit??'')+'" />\n  </head>');
-  if(!document.includes('<script type="module">const __embeddedGLBs=')||!document.includes('<style>'))
+    .replace('</head>',editionTag('coast')+'\n    <meta name="onsen-commit" content="'+(commit??'')+'" />\n  </head>');
+  if(document.includes('id="file-launcher"')||!document.includes('<script type="module">const __embeddedGLBs=')||!document.includes('<style>'))
     throw Error('未能内嵌游戏脚本和样式，请检查入口模板');
   return document;
 }

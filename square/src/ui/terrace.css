@@ -1,0 +1,98 @@
+/* 叠翠岛 shares the existing HUD. All version-specific controls stay inside it. */
+.co-game[data-island=square] .co-brand small {
+  color:#ffedbc;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.08em;
+  text-shadow:0 1px 4px #193633;
+}
+.co-game[data-island=square] .co-brand b {text-shadow:0 2px 5px #123735ad}
+.co-game .tr-map {
+  position:absolute;
+  left:50%;
+  top:20px;
+  transform:translateX(-50%);
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding:4px;
+  border-radius:16px;
+  background:#103336ee;
+  border:1px solid #fff4c552;
+  box-shadow:0 3px 12px #04262d26;
+}
+.co-game:not([data-view=map]) :is(.tr-map,.tr-quick) {display:none}
+.co-game .tr-map button {min-height:34px;padding:4px 9px;font-size:13px}
+.co-game[data-island=square][data-view=map] :is(.co-guide,.co-board,.tr-map,.co-dock,.co-top) {pointer-events:auto}
+.tr-map svg {width:18px;height:18px}
+.tr-map [data-act=map-out] {margin-left:2px}
+.tr-map [data-act=map-left] svg {transform:scaleX(-1)}
+.co-game .tr-map [data-act=grid] {color:#ffe6a4;min-width:96px;background:#f8e4ac10}
+.co-game .tr-map [data-act=grid]:hover {background:#f8e4ac26}
+.co-game .tr-quick {
+  width:100%;padding:7px 8px;margin-top:12px;
+  color:#fdf0d4;background:#246056;
+  border-radius:10px;justify-content:space-between;
+  font-size:13px;font-weight:600
+}
+.co-game .tr-quick:hover {background:#164c41;color:#fff2cf}
+.tr-quick svg {width:18px;height:18px}
+.tr-quick span {margin-right:auto}
+.co-game .tr-enter, .co-game .tr-back {background:#306358;color:#fff0c6}
+.co-game .tr-enter:hover, .co-game .tr-back:hover {background:#407d6a}
+.co-game .tr-tools button:disabled {opacity:.4;background:transparent;cursor:default}
+.co-game .tr-tools [aria-pressed=true],.co-game .tr-tools [aria-pressed=true]:hover {
+  background:#a9e5c6;color:#123931
+}
+.co-game.tr-edit .co-progress, .co-game.tr-edit .tr-quick {display:none}
+.co-game.tr-edit .co-hint {border-color:#8ddabc88}
+.co-game .tr-facings {display:flex;gap:4px;margin-top:10px}
+.co-game:not(.tr-edit) .tr-facings, .co-game .tr-facings[hidden],
+.tr-facings:not(.tr-ramp) .tr-high, .tr-facings.tr-ramp .tr-wet {display:none}
+.co-game .tr-facings button {
+  flex:1;min-width:0;padding:4px 1px;background:#603f1710;
+  border-radius:9px;box-shadow:inset 0 0 0 1px #63512e26
+}
+.co-game .tr-facings svg {display:block;width:100%;max-width:32px}
+.co-game .tr-facings button:hover {background:#1c594e22}
+.co-game .tr-facings button[aria-pressed=true] {background:#20534a;box-shadow:inset 0 0 0 1px #164038}
+.tr-facings.tr-pool .tr-wet {fill:#66e1e5}
+@media(max-width:850px),(max-height:620px){
+  .co-game .tr-facings {gap:2px;margin-top:5px}
+  .co-game .tr-facings button {padding:2px 1px}
+}
+.co-game[data-island=square][data-view=map] .co-toast {
+  top:auto;bottom:148px;max-width:min(570px,60vw);width:max-content
+}
+.co-game[data-island=square] .co-board {max-height:calc(100dvh - 260px);overflow-y:auto;scrollbar-width:thin}
+@media(min-width:1081px) and (max-width:1190px){
+  .co-game[data-island=square] .co-tools button {width:57px}
+}
+@media(max-width:1080px){
+  .co-game .tr-quick {font-size:12px;margin-top:9px}
+  .co-game .tr-map {top:16px}
+}
+@media(max-width:850px),(max-height:620px){
+  .co-game .tr-map {top:9px;padding:3px;gap:0}
+  .co-game .tr-map button {min-height:30px;padding:4px 7px}
+  .co-game .tr-map [data-act=grid] {min-width:68px}
+  .co-game .tr-map kbd {display:none}
+  .co-game .tr-quick {padding:5px 6px;font-size:11px}
+  .co-game[data-island=square] .co-brand small {display:inline;font-size:10px}
+  .co-game[data-island=square] .co-tools button {width:min(8.7vw,46px)}
+  .co-game[data-island=square][data-view=map] .co-toast {bottom:114px}
+  .co-game[data-island=square] .co-feed {display:none}
+}
+@media(max-width:720px) {
+  .co-game[data-island=square] .co-brand small {display:none}
+  .co-game[data-island=square] .co-brand b {font-size:17px}
+  .co-game[data-island=square] .co-brand>span {width:29px;height:29px}
+  .co-game .tr-map {top:52px}
+  .co-game[data-island=square][data-view=map] :is(.co-guide,.co-board) {top:100px}
+  .co-game[data-island=square] .co-tools button {width:10vw;min-width:0;font-size:11px}
+  .co-game[data-island=square] .co-tools {width:auto;max-width:98vw}
+  .co-game[data-island=square] .co-hint {max-width:93vw;white-space:normal;text-align:center}
+  .co-game[data-island=square] .co-cameras {left:10px;bottom:109px}
+  .co-game[data-island=square] .co-bucket {bottom:110px}
+  .co-game[data-island=square][data-view=map] .co-toast {max-width:72vw;bottom:181px}
+}

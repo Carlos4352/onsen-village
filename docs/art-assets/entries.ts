@@ -74,7 +74,34 @@ function plan(id: string, name: string, use: string, status: Entry['status'] = '
     refs: [['docs/3d-asset-list.md', id]] }
 }
 
+// These independent adapters use the same ten GLBs. Keep the files explicit
+// so that a new renderer or icon in either edition still requires review.
+function squareSet(group: string, id: string, name: string, use: string,
+                   refs: [path: string, marker: string][]): Entry {
+  return { group, id, name, mode: '叠翠岛', status: '已接入', use, origin: project,
+    refs: refs.map(([path, marker]) => ['square/' + path, marker]) }
+}
+
 export const entries: Entry[] = [
+  squareSet(generated, 'terrace_scene', '台地场景与共享模型', '从站点公共目录加载模型，独立相机、海面、场景装配和批次。', [
+    [library, 'class CoastAssets'], [renderer+'coastModelUrl.ts', 'function coastModelUrl'],
+    [scene, 'class CoastRenderer'], [renderer+'coastCamera.ts', 'function frameField'], [sea, 'const railZ'],
+  ]),
+  squareSet(generated, 'terrace_shore', '方格坑口与池岸', '按实际挖深、半格形状和台地高度定位草皮、石岸与梯槽。', [
+    [terrain, 'class CoastTerrain'], [renderer+'coastDual.ts', 'class DualGroundTemplate'],
+    [renderer+'coastExcavation.ts', 'function digProfile'], [masonry, 'function roundedCorner'],
+  ]),
+  squareSet(generated, 'terrace_cast', '店主、灵客与庭院', '沿用店主、苔灵与庭院设计，角色站位和景物根部跟随方格地表。', [
+    [attendant, 'function buildAttendant'], [motion, 'function createMoss'],
+    [renderer+'garden/index.ts', 'const blocksCamera'], [renderer+'garden/painter.ts', 'class GardenPainter'],
+    [renderer+'garden/nature.ts', 'function bamboo'], [renderer+'garden/furniture.ts', 'function bench'],
+  ]),
+  squareSet(ui, 'terrace_hud', '方格版手记、镜头与标注', '独立手记和工具栏，引导、客人标签与账单读取方格版快照。', [
+    [hud, 'class CoastHud'], [icons, 'function icon'], ['src/ui/coast.css', '.co-game'],
+    ['src/ui/coastActivity.ts', 'function describeEvent'], ['src/ui/coastCameraPanel.ts', 'class CoastCameraPanel'],
+    ['src/ui/coastGarden.ts', 'function gardenPicker'], ['src/ui/coastLabels.ts', 'function labelSlot'],
+    ['src/ui/coastVisitors.ts', 'class CoastVisitors'],
+  ]),
   model('ground', '草地母件', terrain, '四角权重变形，保留两条中线。草纹、法线与粗糙度共用世界坐标，同高草地连成整片。'),
   model('bank_straight', '直岸', terrain, '沿岸为 +X，向水为 +Z。分层砌面、湿线及磨圆压顶共用断面。'),
   model('bank_concave', '凹角岸', terrain, '水域标称 90°，按实际夹角圆弧过渡，沿弧长铺色。'),
@@ -97,6 +124,10 @@ export const entries: Entry[] = [
     code(generated,'garden.'+id,name,renderer+'garden/'+(i<5?'nature':'furniture')+'.ts','function '+id,'按 7 选择，空地预览或放置，Q 旋转。')),
   model('pail', '木桶', attendant, '按 3 持桶，桶内水面跟随水量，换工具保留桶水。'),
 
+  code(generated, 'terrace_turf', '斜切草皮与干池角', 'square/'+renderer+'squareTerrain.ts', 'function splitTurf(', '复用 A01 顶点权重。沿对角线拆成两个等面积面，池角保留干侧草皮。', '叠翠岛'),
+  code(generated, 'terrace_walls', '台地断面与坡道', 'square/'+renderer+'squareTerrain.ts', 'function buildCliffs(', '相邻两岸按真实高差补墙。坡面石板顺坡抬升，保留连接口。', '叠翠岛'),
+  code(generated, 'terrace_support', '临崖池岸托脚', 'square/'+renderer+'squareTerrain.ts', 'function supportBank(', '沿悬空的岸段底部增加窄阶托脚，避开水面与刚性梯槽。', '叠翠岛'),
+  code(generated, 'terrace_garden', '台地松竹与花丛', 'square/'+renderer+'squareTerrain.ts', 'function wildGarden(', '按种子沿高台疏植，避开坡道、斜崖、池边、站台和探泉区。', '叠翠岛'),
   code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组母件，按 shoulders 调过渡色。'),
   code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '检查直边、斜切、较急转角的过渡和连坑土壁。'),
   code(generated, 'soil_bridge', '对角坑之间的草皮', renderer+'coastDual.ts', 'class TurfBridges', '只共一个交点的坑分别收口，顶面沿用邻接草地材质。'),
@@ -122,9 +153,14 @@ export const entries: Entry[] = [
   code(fx, 'sun', '日光、天空光、阴影与海雾', scene, 'const sun=', '高档启用方向光阴影。现场按 C 调整远景视距。'),
   code(fx, 'overlay', '选格、描边与双网格', scene, 'setGridOverlay(', '格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。'),
   code(fx, 'field_camera', '第一人称与越肩镜头', renderer+'coastCamera.ts', 'function frameField', '共享地面交点，切换 V 校验角色眼高、工具和准星。'),
+  code(fx, 'terrace_camera', '方格俯视镜头与拾取', 'square/'+renderer+'terraceView.ts', 'function frameTerraceMap(', '八向正交镜头。射线可选高低半格与斜切断面。', '叠翠岛'),
+  code(fx, 'terrace_preview', '半格与池角预览', 'square/'+renderer+'terraceView.ts', 'class TerraceOverlay', '标明高低侧或水陆侧，按 Q 轮换方向。方格与对偶格线均跟随台地。', '叠翠岛'),
   code(fx, 'camera', '俯视镜头构图', renderer+'coastCamera.ts', 'function frameMap', '调整正交取景和缩放，检查全岛边界。'),
 
   code(ui, 'base', '公共字体与加载页', 'src/app/style.css', 'font-family', '使用系统中文字体回退，不分发字体文件。', '共用'),
+  code(ui, 'ui.square-launch', '叠翠岛入口小景', '开始游戏.html', '<a class="terraces"', '启动页的方格台地入口与原创 SVG 小景。', '启动页'),
+  code(ui, 'terrace_tools', '斜切、坡道与方向图', 'square/src/ui/terraceTools.ts', 'function terraceTools(', '地形工具与四方向选择，图案朝向随镜头旋转。', '叠翠岛'),
+  code(ui, 'terrace_style', '叠翠岛工具与版本标识', 'square/src/ui/terrace.css', '.tr-tools', '半格双色预览图、独立进度标记、选岛与缩放控件。', '叠翠岛'),
   code(ui, 'hud', '海岛操作面板与手记', hud, 'class CoastHud', '工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。'),
   code(ui, 'coast_style', '海岛界面样式', 'src/ui/coast.css', '.co-game', '改 .co- 系列选择器，检查俯视和第一人称。'),
   code(ui, 'grid', '主格工坊示意图', lab, 'function inspect', '第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。', '工坊'),
