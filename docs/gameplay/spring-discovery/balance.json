@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 2,
+  "status": "proposal_only",
+  "notice": "游戏设计提案。数值和时间为演算示例，尚未真人实测。reference 开头的字段只记录现行露天版的对照值。前台主显桶份，L 仅供后台水账使用。",
+  "units": {
+    "tick": "游戏分",
+    "s": "常速实秒",
+    "L": "后台经营等效升",
+    "LPerTick": "后台经营等效升/游戏分",
+    "C": "摄氏度",
+    "m": "米",
+    "m2": "平方米",
+    "mm": "毫米",
+    "mon": "文",
+    "dirt": "每池附着污量点",
+    "id": "跨回放稳定标识"
+  },
+  "islands": [
+    {
+      "id": "coast",
+      "referenceSaveKey": "bor-onsen-coast-v3",
+      "saveKey": "bor-onsen-coast-v4",
+      "referenceSeed1Source": [69, 0],
+      "referenceSeed1BucketL": 500,
+      "referenceSeed1SourcePoolL": 483
+    },
+    {
+      "id": "square",
+      "referenceSaveKey": "bor-onsen-square-v1",
+      "saveKey": "bor-onsen-square-v2",
+      "referenceSeed1Source": [10, 8],
+      "referenceSeed1BucketL": 570,
+      "referenceSeed1SourcePoolL": 1125
+    }
+  ],
+  "survey": {
+    "regionCells": 9,
+    "retryHintAt": 3,
+    "maxLiveSamples": 1,
+    "clearWithinS": 2,
+    "permanentHeightDeltaM": 0,
+    "autoKeepPit": false,
+    "guaranteedFirstTypeId": "mist",
+    "firstSetDistinctTypes": 4,
+    "secondClueAfterReceipts": 1,
+    "stationPreviewTrains": 2,
+    "firstPuzzle": "A",
+    "firstRoute": "short",
+    "routeProbeCount": "varies",
+    "capMossChecks": 1,
+    "openingStrokes": ["lift_soil", "pry_stone", "raise_cap"],
+    "previewAfterStroke": 2,
+    "releaseSpringOnStroke": 3,
+    "puzzlesPerSource": 1,
+    "secondOptionalPuzzle": "B",
+    "rareOptionalPuzzle": "C",
+    "echoDistance": "local_orthogonal_steps",
+    "portablePlugs": 1,
+    "distinctLeakResponses": 2,
+    "canBuildPoolOnSource": false,
+    "canBuildPoolOnCreek": false
+  },
+  "clock": {
+    "normalSecondsPerTick": 1,
+    "trainIntervalTicks": 26,
+    "trainOffsetTicks": 5,
+    "guestsPerTrain": 2,
+    "minDispatchGapTicks": 2,
+    "baseBathTicks": 8,
+    "openingCashMon": 240,
+    "baseFareMon": 18,
+    "tipPerWishMon": 3
+  },
+  "water": {
+    "bucketL": 250,
+    "initialReserveL": 250,
+    "maxReserveL": 500,
+    "creekFloorLPerTick": 2,
+    "poolDepthM": 0.5,
+    "openDepthM": 0.3,
+    "openMinC": 38,
+    "openMaxC": 43,
+    "effectThreshold": [1, 3],
+    "maxEffectsPerGuest": 1,
+    "ambientHeatLossPerTick": 0,
+    "passivePoolInputLPerTick": 0,
+    "guestConsumptionLPerTick": 0,
+    "aimRangeM": 2.5,
+    "loadedMPerS": 1.4,
+    "emptyMPerS": 3.6,
+    "fillS": 2,
+    "pourS": 1,
+    "displayUnit": "bucket_fraction",
+    "firstFlowOffsetTicks": 1,
+    "sourceInitialReserveOnce": true,
+    "canRefillOccupiedPool": false,
+    "requiredManualTransfers": true
+  },
+  "springTypes": [
+    {
+      "id": "mist",
+      "label": "暖雾",
+      "flowLPerTick": 32,
+      "temperatureC": 41,
+      "effectId": "sleep",
+      "guestWish": "安眠",
+      "activeRangeC": [38, 43],
+      "tipMon": 3,
+      "bathTicks": 8,
+      "dirtDelta": 0,
+      "refillOneBucketTicks": 9,
+      "expectedDirt": 25
+    },
+    {
+      "id": "ember",
+      "label": "赤晶",
+      "flowLPerTick": 18,
+      "temperatureC": 47,
+      "effectId": "heat",
+      "guestWish": "驱寒",
+      "activeRangeC": [42, 43],
+      "tipMon": 6,
+      "bathTicks": 8,
+      "dirtDelta": 10,
+      "refillOneBucketTicks": 16,
+      "expectedDirt": 35
+    },
+    {
+      "id": "wind",
+      "label": "风铃",
+      "flowLPerTick": 52,
+      "temperatureC": 35,
+      "effectId": "haste",
+      "guestWish": "赶车",
+      "activeRangeC": [38, 40],
+      "tipMon": 0,
+      "bathTicks": 6,
+      "dirtDelta": 0,
+      "refillOneBucketTicks": 5,
+      "expectedDirt": 18.75
+    },
+    {
+      "id": "moss",
+      "label": "苔灯",
+      "flowLPerTick": 14,
+      "temperatureC": 39,
+      "effectId": "stone",
+      "guestWish": null,
+      "activation": "fallback",
+      "activeRangeC": [38, 43],
+      "tipMon": 0,
+      "bathTicks": 8,
+      "dirtDelta": -10,
+      "refillOneBucketTicks": 21,
+      "expectedDirt": 15
+    }
+  ],
+  "creek": {
+    "ticksPerFace": 2,
+    "minWidthM": 0.18,
+    "maxWidthM": 0.42,
+    "bankPerSideM": 0.12,
+    "restoreWithinTicks": 8,
+    "visualFacesPerFrame": 8,
+    "routeRank": ["planarLengthMm", "faceCount", "exitFaceEdgeTuple", "faceSequence"],
+    "terminal": "outer_sea_land_face",
+    "freeFirstBridgeSlots": 1,
+    "allowUphill": false,
+    "allowPoolCrossing": false,
+    "blockedNewSource": "await_route",
+    "blockedLiveEdit": "reject_edit",
+    "maxSeamM": 0.01,
+    "tieCase": {
+      "id": "equal_rim",
+      "distancesM": {
+        "west": 3.75,
+        "east": 3.75,
+        "south": 6.75
+      },
+      "stages": ["west", "east", "south", "await_route", "east"]
+    },
+    "firstPacketRelativeTicks": [0, 2, 4, 6],
+    "mergeLPerTick": [50, 20]
+  },
+  "service": {
+    "baseDirt": 25,
+    "warnDirt": 75,
+    "stopDirt": 100,
+    "extraPatchAtDirt": 120,
+    "drainLPerTick": 75,
+    "patchAreaM2": 1.5,
+    "patchOffset": 1,
+    "minPatches": 3,
+    "maxPatches": 8,
+    "strokesPerPatch": 2,
+    "minStrokeM": 0.12,
+    "minStrokeS": 0.35,
+    "brushReachM": 1.5,
+    "avatarRadiusM": 0.25,
+    "maxStrokesPerPress": 1,
+    "starterKitMon": 0,
+    "fullPoolAutoClean": false,
+    "dirtReferenceBathTicks": 8,
+    "plannedDirt": "baseDirt * bathTicks / dirtReferenceBathTicks + dirtDelta",
+    "visibleDirt": "settledDirt + sum(plannedDirt * elapsedBathTicks / bathTicks)",
+    "reservedDirt": "settledDirt + sum(plannedDirt for dispatched or bathing guests)",
+    "stopDispatchOnReservedDirt": 100,
+    "stopEntryOnVisibleDirt": 100,
+    "settlementsPerVisit": 1,
+    "entryMaxL": 0,
+    "cleanBeforeRefill": true,
+    "exitBeforeRefill": true
+  },
+  "poolCases": [
+    {
+      "id": "coast_remote",
+      "islandId": "coast",
+      "cells": [
+        [10, 0]
+      ],
+      "minimumL": 517,
+      "capacityL": 860,
+      "referenceTrips": [2, 2],
+      "trips": [3, 4],
+      "fullRemainderL": 140
+    },
+    {
+      "id": "coast_extended",
+      "islandId": "coast",
+      "cells": [
+        [10, 0],
+        [10, 1]
+      ],
+      "minimumL": 1100,
+      "capacityL": 1831,
+      "referenceTrips": [3, 4],
+      "trips": [5, 8],
+      "fullRemainderL": 169
+    },
+    {
+      "id": "square_single",
+      "islandId": "square",
+      "cells": [
+        [7, 4]
+      ],
+      "areaM2": 2.25,
+      "minimumL": 675,
+      "capacityL": 1125,
+      "referenceTrips": [2, 2],
+      "trips": [3, 5],
+      "fullRemainderL": 125
+    },
+    {
+      "id": "square_cut",
+      "islandId": "square",
+      "areaM2": 7.875,
+      "minimumL": 2363,
+      "capacityL": 3937,
+      "referenceTrips": [5, 7],
+      "trips": [10, 16],
+      "fullRemainderL": 63
+    }
+  ],
+  "tripOrder": ["minimum", "full"],
+  "mixCases": [
+    {
+      "id": "warm_hot",
+      "litersByType": {
+        "mist": 500,
+        "ember": 250
+      },
+      "expectedC": 43
+    },
+    {
+      "id": "hot_closed",
+      "litersByType": {
+        "mist": 250,
+        "ember": 500
+      },
+      "expectedC": 45
+    },
+    {
+      "id": "hot_corrected",
+      "litersByType": {
+        "mist": 250,
+        "ember": 500,
+        "wind": 250
+      },
+      "expectedC": 42.5
+    },
+    {
+      "id": "quick",
+      "litersByType": {
+        "mist": 500,
+        "wind": 250
+      },
+      "expectedC": 39
+    },
+    {
+      "id": "less_scale",
+      "litersByType": {
+        "mist": 500,
+        "moss": 250
+      },
+      "expectedC": 40.33
+    },
+    {
+      "id": "hot_wind",
+      "litersByType": {
+        "ember": 500,
+        "wind": 250
+      },
+      "expectedC": 43
+    },
+    {
+      "id": "wind_hot",
+      "litersByType": {
+        "ember": 250,
+        "wind": 500
+      },
+      "expectedC": 39
+    }
+  ],
+  "firstDay": {
+    "id": "short_route",
+    "poolCaseIds": ["coast_remote", "square_single"],
+    "sourceTypeId": "mist",
+    "springOpenTick": 48,
+    "atSourceTick": 92,
+    "oneWayM": 7,
+    "drawFinishTicks": [94, 104, 114],
+    "firstOpenTick": 120,
+    "expectedAtOpenL": {
+      "pool": 750,
+      "reserve": 460,
+      "creekIncludingSea": 1344,
+      "total": 2554
+    },
+    "seats": 1,
+    "entryTravelTicks": 8,
+    "returnTicks": 8,
+    "originalWishMatches": 1,
+    "magicMatches": 0,
+    "arrivalTick": 135,
+    "firstDispatchTick": 136,
+    "receiptTicks": [152, 168, 184, 200],
+    "cashAfterFourMon": 324,
+    "maintenanceStartTick": 208,
+    "closeAndDrainHandleS": 2,
+    "drainTicks": 10,
+    "downS": 2,
+    "patchCount": 3,
+    "budgetSPerStroke": 1,
+    "findAndMoveS": 6,
+    "upS": 2,
+    "outTick": 236,
+    "reopenHandleS": 2,
+    "reopenTick": 268,
+    "totalTrips": 6,
+    "drainedL": 750,
+    "pourFinishTicks": [100, 110, 120],
+    "expectedDirtByReceipt": [25, 50, 75, 100],
+    "sampleTick": 196,
+    "expectedVisibleDirt": 87.5,
+    "expectedReservedDirt": 100,
+    "drainCompleteTick": 220,
+    "expectedRedToOpenS": 68,
+    "threeTripsS": 28,
+    "firstReceiptMon": 21,
+    "longRouteM": 14,
+    "longRouteThreeTripsS": 47
+  },
+  "migration": {
+    "id": "square_full",
+    "legacyQualityStopBelow": 45,
+    "legacyDirtPerGuest": 1.2,
+    "legacyFallbackType": "mist",
+    "beforeL": {
+      "reserve": 570,
+      "bucket": 570,
+      "pool": 1125
+    },
+    "afterL": {
+      "reserve": 500,
+      "bucket": 250,
+      "canister": 390,
+      "pool": 1125
+    },
+    "totalL": 2265
+  },
+  "acceptance": {
+    "retrySameRegion": 10,
+    "retriesPerSpring": 10,
+    "totalSprings": 4,
+    "maxUnwantedPits": 0,
+    "maxRemovedPlayerObjects": 0,
+    "maxWaterErrorL": 0,
+    "playersPerIsland": 12,
+    "maxMedianThreeTripS": 45,
+    "maxMedianDirtyToOpenS": 90,
+    "minVoluntarySecondSpringSeekers": 7,
+    "observeAfterFirstReceiptS": 600,
+    "minColdBranchExplanations": 9,
+    "maxPlayersOver20sLastPatch": 2,
+    "maxMisplacedPlayerObjects": 0
+  }
+}

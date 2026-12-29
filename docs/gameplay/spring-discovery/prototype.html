@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>海雾汤庭 · 探泉三案推演</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#183f39;--pine:#164d46;--line:#c8c5ac;--red:#a63f26;--paper:#fffbed;--sub:#52685c}
+body{margin:0;color:var(--ink);font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;background:radial-gradient(ellipse at top,#faf6e8,transparent 80%),#e9e5d2}
+main{width:min(1260px,96%);margin:auto;padding:22px 0}
+h1,h2,h3,p{margin:0} h1,h2,.method strong,.serif{font-family:"Songti SC","SimSun",serif;font-weight:900}
+h1{font-size:clamp(23px,2.4vw,34px);line-height:1.25;letter-spacing:.06em}
+h2{font-size:23px;line-height:1.35}h3{font-size:16px}
+button{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px 14px;cursor:pointer;font-weight:600;line-height:1.5}
+button:hover:enabled{box-shadow:0 0 0 2px #b65530;z-index:2}
+button:focus-visible,summary:focus-visible{outline:3px solid #a63714;outline-offset:3px;z-index:3}
+button:disabled{opacity:.54;cursor:default}button[aria-pressed=true],.primary{background:var(--pine);color:#fff9df;border-color:var(--pine)}
+[hidden]{display:none!important}
+.row,header,nav,.bar,.foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar,.foot{justify-content:space-between}header{padding:0 2px 17px}
+.seal{background:#ae442c;color:#fff1d6;white-space:nowrap;width:54px;height:54px;font:700 18px/1.16 "SimSun",serif;letter-spacing:1px;padding:4px;text-align:center;border:3px double #fff1d6;outline:1px solid #ae442c;border-radius:7px;transform:rotate(-3deg);margin:0 6px 0 2px}
+small,.small{font-size:13px;color:var(--sub)}.rubric{letter-spacing:.16em;color:var(--red);font-weight:700;font-size:13px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:14px}
+.method{display:flex;align-items:center;text-align:left;padding:10px 16px;gap:13px;background:#faf7e7;border-radius:10px}
+.method svg{width:42px;height:42px;flex-shrink:0}
+.method strong{font-size:21px;letter-spacing:.04em}
+.method span{font-size:14px;font-weight:500}
+.method b{font:italic 600 20px Georgia;opacity:.8;margin-right:auto}
+.method[aria-pressed=true]{box-shadow:inset 0 -4px #dda354;color:#fff8db}
+.workspace{display:grid;grid-template-columns:minmax(0,2.22fr) minmax(328px,1fr);gap:14px;align-items:start}
+.sheet,aside{border:1px solid #bebca4;border-radius:13px;background:var(--paper);box-shadow:0 6px 16px #3543330b}
+.bar,.foot{padding:11px 15px}
+.bar strong{font-size:16px}.bar .row{gap:6px}
+.bar button[aria-pressed=true].dig{background:var(--red);border-color:var(--red)}
+#map{position:relative;aspect-ratio:800/510;background:#91cec6;isolation:isolate;container-type:inline-size}
+#map>svg,#sites,#marks{position:absolute;width:100%;height:100%;inset:0}
+#map>svg{pointer-events:none}
+.point{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:12%;height:19%;padding:0 0 .25%;border:none;background:none;font-size:clamp(12px,1.82cqw,18px);line-height:1.46}
+.point svg{width:100%;height:73%;overflow:visible}
+.point span{border-radius:1em;border:1.5px solid #fff4cc;background:#1c4842;color:white;white-space:nowrap;padding:0 .52em;box-shadow:0 2px 3px #2946374a}
+.point:hover:enabled,.point:focus-visible{background:#fffbcb55;outline:2.5px dashed #204c42;box-shadow:none;border-radius:18px}
+.point.last span{background:#ffefb3;color:#1c3935;border-color:#1c3935}
+.point.no span{background:#733d2a;color:#fff5dc}
+#map.dig .point span{border-color:#ffd7ab;background:#903d25;color:white}
+#map.dig .point.no span{background:#52392d}
+#peekLabel{position:absolute;top:3%;left:2%;background:#fff8dded;border-radius:6px;padding:4px 10px;font-weight:bold}
+#key{font-size:14px;font-weight:600}
+.foot button{font-size:14px;padding:5px 10px}
+aside{padding:18px 19px 15px;display:grid;gap:13px}
+aside>section+section{border-top:1px solid var(--line);padding-top:11px}
+#intro{margin-top:5px}
+#feedback{background:#e5eddc;padding:11px 13px;border-radius:8px;border-left:4px solid #387967;min-height:79px}
+#feedback.bad{background:#f9e5cd;border-color:#a7492a}
+#response{font-size:14px;margin-top:2px}
+#study{display:flex;align-items:center;gap:8px}
+#study svg{width:88px;flex-shrink:0;margin-right:6px}
+#ledger{padding:0;list-style:none;margin:6px 0 0;font-size:14px}
+#ledger li{border-bottom:1px dashed #d7d2b9;padding:3px 0}
+#ledger li:last-child{border:none}
+#ledger b{display:inline-block;min-width:33px;color:var(--red)}
+#help{display:flex;align-items:center;justify-content:space-between}
+#hint,#reset,#change,#motion{font-size:14px}
+#tip{color:#884327;margin-top:6px;font-size:14px}
+#finding{border-top:3px double #b9b495;padding-top:9px}
+#finding h2{color:#a13d25}#finding p{margin:5px 0;font-size:14px}
+#bucket{width:100%}
+#order{display:flex;gap:6px;margin:8px 0 6px}
+#order span{flex:1;text-align:center;padding:3px;font-size:14px;border:1px dashed #a49e7b;border-radius:5px;background:#f6f0da}
+#order span.poured{background:#d3e9dc;border:1px solid #498675;font-weight:700}
+#order span.loaded{background:#ffdfa0;border:1px solid #ab6c35}
+#pool{display:block;margin-top:6px;font-size:14px;font-weight:700}
+#level{width:100%;height:10px;background:#e1dec7;position:relative;border-radius:3px;margin:4px 0 0}
+#level:after{content:"";position:absolute;top:-2px;bottom:-2px;left:var(--threshold);border-left:3px solid #853720}
+#fill{height:100%;border-radius:3px;background:#329583}
+#next{min-height:45px}
+#finding #capacity{font-size:12.5px;margin:2px 0;color:#5b5544}
+#ledger svg{display:inline-block;vertical-align:middle;width:51px;margin:1px 8px 1px 0}
+#ledger li:has(svg){padding:2px 0}
+#short{margin-top:7px;letter-spacing:.01em}
+#short b{color:#95472b}
+
+
+#flow{color:#126760;font-size:14px;font-weight:bold}
+footer{margin:13px 2px 0;font-size:13px;color:var(--sub)}
+footer strong{color:var(--ink)}
+svg{display:block}svg text{font-family:"Microsoft YaHei",sans-serif;font-weight:bold}
+.lift{transform-box:fill-box;transform-origin:center bottom;animation:lift .95s both}
+.sink{animation:restore .65s both}.fade{animation:restore .58s reverse both}
+@keyframes lift{0%,100%{opacity:0;transform:translateY(6px)}22%,70%{opacity:1;transform:translateY(-8px) rotate(-8deg)}}
+@keyframes restore{0%,50%{opacity:1}100%{opacity:0}}
+.reduced *{animation:none!important}.reduced .sink,.reduced .lift{display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}.sink,.lift{display:none}}
+@media(max-height:820px) and (min-width:981px){main{padding-top:12px;width:min(1180px,96%)}header{padding-bottom:10px}.method{padding:7px 12px}.bar,.foot{padding:8px 12px}nav{margin-bottom:10px}aside{gap:9px;padding:14px}footer{margin-top:8px}}
+@media(max-width:1100px){.method span{display:none}.method b{margin:0}.method{justify-content:center}.method strong{font-size:19px}.bar strong{font-size:14px}button{padding:7px 10px}}
+@media(max-width:960px){.workspace{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr;align-items:start}aside>section+section{border:none;padding:0}.method{gap:7px}}
+@media(max-width:640px){aside{grid-template-columns:1fr}main{width:96%;padding-top:12px}.method svg,.method b{display:none}.method strong{font-size:16px}.method{padding:9px 0}nav{gap:4px}.point{width:16%;height:21%;font-size:clamp(9px,2.5cqw,13px)}.foot{padding:7px}.bar{padding:8px}#key{font-size:12px}.seal{width:46px;height:46px;font-size:15px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="row"><div class="seal">海雾<br>汤庭</div><div><div class="rubric">野外勘查手记　/　玩法提案</div><h1>探泉三案推演</h1></div></div>
+ <div class="row"><button id="motion" aria-pressed="false">减少动效</button><button id="change">换勘区 ⇄</button><button id="reset">↺ 本案重来</button></div>
+</header>
+<nav aria-label="切换探泉方法，各自保留进度">
+ <button class="method" aria-pressed="true"><b>A</b><svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="currentColor" fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M16 31 36 11M29 5l13 13Q48 0 29 5ZM5 43Q4 31 13 24L24 35Q19 42 5 43Z" fill="#df9d50"/><path d="M7 14q-3-3 2-8m6 13q-3-4 3-10m13 30 11-5m-6 10 7-2"/></g></svg><strong>追热脉</strong><span>翻草读土</span></button>
+ <button class="method" aria-pressed="false"><b>B</b><svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="currentColor" fill="none" stroke-width="2.4" stroke-linecap="round"><path fill="#df9d50" d="M6 37 13 24 31 20 42 33 40 41 14 42Z"/><path d="M6 37 21 33 31 20m-10 13 19 8M16 15q7-7 14 0M10 10q13-13 26 0"/></g></svg><strong>叩石听泉</strong><span>叠合回波</span></button>
+ <button class="method" aria-pressed="false"><b>C</b><svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="currentColor" fill="none" stroke-width="2.4" stroke-linecap="round"><path fill="#df9d50" d="M13 9h22l-5 19H18Z"/><ellipse cx="24" cy="9" rx="11" ry="4" fill="#ffe0a3"/><path d="M8 24q-12 9 16 10t16-10M3 34q3 7 21 7t21-7M6 18l-3-4m38 4 3-4"/></g></svg><strong>封漏聚压</strong><span>看水联动</span></button>
+</nav>
+<div class="workspace">
+<article class="sheet" aria-label="勘查地图">
+ <div class="bar"><strong id="area"></strong><div class="row"><button id="probe" aria-pressed="true"></button><button id="dig" class="dig" aria-pressed="false">凿开主眼</button><button id="compare" aria-pressed="false">看探前</button></div></div>
+ <div id="map">
+ <svg viewBox="0 0 800 510" aria-hidden="true">
+ <defs>
+  <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#72b9bc"/><stop offset="1" stop-color="#3c8e97"/></linearGradient>
+  <linearGradient id="grass" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#91b977"/><stop offset=".47" stop-color="#c2cf83"/><stop offset="1" stop-color="#9ab963"/></linearGradient>
+  <pattern id="wave" width="105" height="65" patternUnits="userSpaceOnUse"><path d="M1 12q8 4 16 0t16 0m30 33h16m-7 5h18M31 31h7" fill="none" stroke="#cdf1da" stroke-width="2" stroke-linecap="round" opacity=".53"/></pattern>
+  <pattern id="blades" width="84" height="67" patternUnits="userSpaceOnUse"><path d="M15 21l-3-5m6 4 1-7m3 7 4-4m35 38-2-3m5 2 3-6" stroke="#547d41" opacity=".42" stroke-width="2.3" stroke-linecap="round"/><path d="M54 9h6M28 50h3M4 38h8" stroke="#f8eb9f" stroke-width="3" stroke-linecap="round" opacity=".58"/></pattern>
+  <path id="land" d="M62 224Q53 178 113 164Q145 157 139 122Q138 72 204 75Q233 76 266 50Q307 13 364 43L395 49Q427 62 471 42Q549 10 590 72Q614 93 658 98Q724 104 700 169Q687 198 731 218Q786 254 730 295L704 317Q686 331 696 363Q706 416 628 416Q584 413 556 444Q528 473 477 454Q438 438 408 457Q353 492 302 445Q276 422 230 436Q174 454 152 417L99 384Q48 359 80 302Q109 273 62 224Z"/>
+  <g id="pine">
+   <ellipse cy="1" rx="22" ry="8" fill="#244e3d" opacity=".24"/>
+   <path d="M-4-35H4L5 0H-5Z" fill="#835339"/>
+   <path d="M0-80-17-48-10-50-24-30-15-31-29-12Q-1-2 28-15L15-31 23-30 10-51 16-49Z" fill="#245847"/>
+   <path d="M0-80-17-48-10-50-24-30-15-31-29-12-3-19 4-35-4-33 4-52Z" fill="#3f8055"/>
+   <path d="M0-80-16-49-3-54 5-52ZM-10-50-23-30-7-37 0-46Z" fill="#7dac5e"/>
+  </g>
+  <g id="stone"><ellipse cy="4" rx="16" ry="6" opacity=".24" fill="#244337"/><path fill="#596c64" d="M-15 1-10-11 6-15 15-6 13 4-5 7Z"/><path fill="#a7b7a3" d="M-15 1-10-11 6-15 2-4Z"/><path fill="#7c9282" d="M6-15 15-6 2-4Z"/></g>
+  <g id="reed"><path fill="#437147" d="M0 0Q-20-21-18-26L-5-14Q-10-25-5-36L2-11 14-27 8-8 21-18 11-1Z"/><path fill="#94b348" d="M0 0-10-19 2-10 7-26 8-8 19-13 8 0Z"/><path d="M-11-14-18-32M9-12 18-30" stroke="#967543" stroke-width="2"/><path d="M-18-32l-4-7m40 9 5-8" stroke="#f8ce66" stroke-linecap="round" stroke-width="5"/></g>
+  <g id="drop"><path d="M0-11Q-13 5 0 7Q13 5 0-11Z" fill="#9bedec" stroke="#175354" stroke-width="1.8"/><path d="M-3 2l2-5" stroke="white" stroke-width="2" stroke-linecap="round"/></g>
+  <g id="pad"><ellipse cy="4" rx="30" ry="11" fill="#637c38" opacity=".34"/><path d="M-28 3Q-32-9-20-8Q-17-19-5-14Q7-25 16-13Q29-14 29 2Q12 14-28 3" fill="#406f41"/><path d="M-26 0Q-28-10-17-7Q-12-16-4-12Q4-21 13-12Q23-14 25-4Q12 3-26 0" fill="#6f9e43"/><path d="M-19-5l4-2m9 0 7-5m5 6 7-2" stroke="#bfd563" stroke-width="3" stroke-linecap="round"/></g>
+  <g id="plug"><path d="M-16-15 16-15 11 2Q0 8-11 2Z" fill="#b97840" stroke="#673d24" stroke-width="2"/><ellipse cy="-15" rx="16" ry="6" fill="#f7c471" stroke="#673d24" stroke-width="2"/><path d="M-8-15H8" stroke="#674731" stroke-width="2"/></g>
+ </defs>
+ <rect width="800" height="510" fill="url(#sea)"/><rect width="800" height="510" fill="url(#wave)"/>
+ <g stroke-linejoin="round"><use href="#land" fill="#a4ddd1" stroke="#bfe6cd" stroke-width="51" stroke-opacity=".48" transform="translate(0 9)"/>
+ <use href="#land" fill="#5d8275" stroke="#e8f6d9" stroke-width="24" transform="translate(0 11)"/>
+ <use href="#land" fill="#657365" stroke="#7e9680" stroke-width="11" transform="translate(0 14)"/>
+ <use href="#land" fill="url(#grass)" stroke="#eed699" stroke-width="11"/>
+ <use href="#land" fill="url(#blades)"/></g>
+ <g opacity=".28" fill="none" stroke="#fffdbe" stroke-width="2"><path d="M88 226Q92 185 135 185T160 128Q157 87 223 93T323 52M478 60Q530 31 568 78T651 117Q688 127 677 154M714 229Q751 258 707 289T676 357Q684 405 609 398M264 413Q297 409 337 443T416 427"/></g>
+ <g id="flora"></g>
+ <g transform="translate(53 54)" fill="#fff4cc" stroke="#225953" stroke-linejoin="round"><circle r="22" fill="none" stroke="#f3edce"/><path d="M0-29 7-5 24 0 7 5 0 27-7 5-24 0-7-5Z"/><path fill="#225953" d="M0-29V27L7 5 24 0 7-5Z"/><text y="-34" text-anchor="middle" stroke="none" font-size="14">北</text></g>
+ <g transform="translate(119 337) rotate(-9)"><rect x="-45" y="-32" width="90" height="70" rx="13" fill="#536c4b" opacity=".5"/><rect x="-43" y="-34" width="86" height="66" rx="9" fill="#ce8444" stroke="#674633" stroke-width="3"/><path d="M-31-33V31M-16-33V31M0-33V31M16-33V31M31-33V31" stroke="#7e512e" stroke-width="2"/><rect x="-35" y="-26" width="70" height="50" rx="8" fill="#94704b" stroke="#ffdb8e" stroke-width="4"/><path d="M-30-11H30M-30 1H30M-30 13H30" stroke="#765133"/><rect id="bath" x="-31" y="-21" width="62" height="41" rx="6" fill="#8bded6" opacity="0"/><g id="bathFx"></g></g>
+ <g transform="translate(120 384)"><rect x="-43" y="-13" width="86" height="25" rx="5" fill="#67442c" stroke="#fcd8a0" stroke-width="2"/><text id="bathText" fill="#fff8dc" y="5" font-size="14" text-anchor="middle">空汤池</text></g>
+ <g id="route"></g><g id="tracks"></g>
+ </svg>
+ <div id="sites"></div>
+ <svg id="marks" viewBox="0 0 800 510" aria-hidden="true"></svg>
+ <span id="peekLabel" hidden>探前原貌 · 只读</span>
+ </div>
+ <div class="foot"><span id="key"></span><button id="hintsView" aria-pressed="false">收起标记</button></div>
+</article>
+<aside aria-label="勘查手记">
+ <section><div class="rubric" id="index"></div><h2 id="title"></h2><p id="intro"></p></section>
+ <section id="feedback" role="status"><h3 id="result"></h3><div id="study"><div id="cut"></div><p id="response"></p></div></section>
+ <section id="finding" hidden><h2 id="spring"></h2><div id="flow"></div><p id="magic"></p><div id="order"></div><div aria-live="polite"><span id="pool"></span><div id="level" aria-hidden="true"><div id="fill"></div></div><p id="capacity">潮见单格池 · 开业线 517 / 池容 860 等效升</p><p id="next"></p></div><button class="primary" id="bucket"></button></section>
+ <section id="advice"><div id="help"><h3>还没看出门道？</h3><button id="hint">看提示 1 / 3</button></div><p id="tip"></p></section>
+ <section><div class="row" style="justify-content:space-between"><h3>勘查记录</h3><span class="small" id="score"></span></div><ul id="ledger"></ul></section>
+</aside>
+</div>
+<footer class="row" style="justify-content:space-between"><span><strong>探完不留坑。</strong> 探完即合拢，记录留在纸上。换勘区可到随机雾谷。切换保留进度，刷新重抽并清空。</span><span>Tab 选控件　Enter / 空格 操作　Esc 回到勘查</span></footer>
+<div class="small" id="short"><b>短局简化</b>　B 只数横竖步，C 单塞轮换。省略末段破盖、步行和等水。每桶 250 等效升，迎客水温为 38–43 ℃。全程无声。</div>
+<noscript>请在允许本地脚本的浏览器中打开此文件。</noscript>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const methods=[...document.querySelectorAll('.method')];
+const ids=['A1','B1','C1','A2','B2','C2','A3','B3','C3'];
+const pos=k=>[240+160*'ABC'.indexOf(k[0]),20+120*Number(k[1])];
+const dist=(a,b)=>Math.abs(a.charCodeAt(0)-b.charCodeAt(0))+Math.abs(a[1]-b[1]);
+const placed=(x,y,s,art)=>`<g transform="translate(${x} ${y}) scale(${s})">${art}</g>`;
+const use=(id,x=0,y=0,s=1)=>placed(x,y,s,`<use href="#${id}"/>`);
+const svg=art=>`<svg aria-hidden="true" viewBox="-48 -40 96 64">${art}</svg>`;
+const label=(x,y,t,fill='#234939')=>`<text x="${x}" y="${y}" font-size="16" text-anchor="middle" fill="${fill}" stroke="#fff5cc" stroke-width="4" paint-order="stroke">${t}</text>`;
+const decor={
+ pine:[[136,224,.97],[165,218,1.24],[176,243,.75],[311,103,.84],[341,95,.64],[475,115,.88],[498,120,.64],[651,169,.97],[678,172,.7],[681,292,.9],[703,280,.69],[638,376,1.12],[663,363,.84],[318,405,.76],[350,441,1.06],[373,449,.8]],
+ reed:[[193,179,.66],[177,315,.58],[292,201,.68],[476,342,.67],[626,226,.76],[499,443,.83],[458,192,.55],[319,298,.62],[608,129,.5],[226,430,.49],[699,263,.56]],
+ stone:[[35,290,.76],[55,278,1.23],[42,271,.82],[97,241,1.5],[115,245,.64],[176,142,1.15],[308,358,1.1],[326,351,.53],[274,82,.6],[344,111,.83],[629,162,1.1],[675,191,.78],[651,179,.65],[630,386,.55],[753,373,.78],[727,389,1.44],[439,419,.6],[298,459,.72],[282,459,.49],[500,213,.65],[149,279,.55]]
+};
+$('flora').innerHTML=Object.entries(decor).flatMap(([id,list])=>list.map(v=>use(id,...v))).join('');
+const zones=[
+ {name:'松岬',a:{A2:'A1',C2:'C3'},source:['A1','B1','B2'],c:{A1:['A2','B2'],C1:['B2','C2'],B3:['A3','C3']}},
+ {name:'枫湾',a:{A2:'A3',C2:'C1'},source:['C1','A2','A2'],c:{A1:['A2','B1'],C1:['B2','C2'],B3:['A2','C3']}}
+];
+// 第三个勘区只在载入时抽一次，探测与重来均不改变真相。
+function drawZone(){
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ const a={A2:pick(['A1','A3']),C2:pick(['C1','C3'])};
+ const keys=['A1','C1','B3'],vents=ids.filter(k=>!keys.includes(k));
+ const take=pool=>pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+ const shared=take(vents),c={};
+ c[take(keys)]=[shared,take(vents)];c[take(keys)]=[take(vents),shared];c[take(keys)]=[take(vents),take(vents)];
+ return {name:'雾谷 · 随机',a,source:[pick(Object.values(a)),pick(ids),shared],c};
+}
+zones.push(drawZone());
+// 三个方案各自独立，首局放暖雾，其余为已有暖雾眼的试配情境。
+const springs=[
+ {name:'暖雾',flow:32,temp:41,effect:'安眠',glow:'#fffce5',glyph:'<g fill="none" stroke="white" stroke-width="2.5"><ellipse rx="10" ry="5"/><ellipse cy="-6" rx="7" ry="4"/></g>',gain:'安眠客多付 3 文。下一班怕冷，去枫湾找赤晶配 43 ℃。'},
+ {name:'赤晶',flow:18,temp:47,effect:'驱寒',glow:'#ff8255',glyph:'<path d="M0-12 8-1 0 10-8-1Z"/><path d="M0-9V7L5 0Z" fill="#ffd999"/>',gain:'驱寒客多付 6 文，也多积 10 污量。'},
+ {name:'风铃',flow:52,temp:35,effect:'轻身',glow:'#cdfdfa',glyph:'<path d="M-12-4H8Q13-4 11-9M-6 2H13M-10 8H1" fill="none" stroke="#effffd" stroke-width="3.4" stroke-linecap="round"/>',gain:'赶车客泡浴从 8 游戏分缩到 6 游戏分。'},
+ {name:'苔灯',flow:14,temp:39,effect:'护石',glow:'#caee75',glyph:'<path d="M-7 8Q-11-8 8-10Q12 8-7 8Z"/><path d="M-7 8 4-4" stroke="#41774a" stroke-width="2"/><circle cx="4" cy="-6" r="3" fill="#fff4a3"/>',gain:'未匹配其他魔法时才护石，每客少积 10 污量。'}
+];
+const types=[[0,2,3],[1,3,2],[2,1,3]];
+const spring=()=>springs[types[z][m]];
+const unit=250,capacity=860,threshold=517;
+const warm=springs[0];
+$('level').style.setProperty('--threshold',threshold/capacity*100+'%');
+function mixture(count){
+ if(!count)return null;
+ const temp=(spring().temp+(count-1)*warm.temp)/count;
+ return {temp,display:Number(temp.toFixed(1))+' ℃',enough:count*unit>=threshold,ok:temp>=38&&temp<=43};
+}
+function order(){
+ const a=spring(),first=a===warm,b=mixture(s.water),v=s.water*unit;
+ const full=mixture(3);
+ $('spring').textContent=target()+' · '+a.name+'泉';
+ $('magic').textContent=`${a.flow} 等效升 / 游戏分　${a.temp} ℃ · ${a.effect}`;
+ $('order').innerHTML=[a,warm,warm].map((x,i)=>`<span class="${i<s.water?'poured':i===s.water&&s.held?'loaded':''}">${i<s.water?'✓':i===s.water&&s.held?'手提':i+1} ${x.name}</span>`).join('');
+ $('pool').textContent=`西南池　${v} 等效升`+(b?` · ${b.display} · ${!b.ok?(b.temp>43?'过热':'过凉'):b.enough?'水位达标':'水位不足'}`:' · 待取水');
+ $('fill').style.width=v/capacity*100+'%';
+ const pure=a.temp>43?'纯汤过热':a.temp<38?'纯汤过凉':'纯汤温度合适';
+ $('next').textContent=s.water===3
+  ? (b.ok&&b.enough?`已过开业线，尚未满池。${a.gain}`:'暂不迎客，需调温或补水。')
+  : first?'溪水不进池。先提三桶暖雾，试试单用这眼泉能否越过开业线。'
+  : `${pure}。用已有的暖雾泉配两桶，调到 ${full.display} 试${a.effect}。`;
+ $('bucket').disabled=s.peek;
+ $('bucket').textContent=s.water===3?'换勘区找另一眼 →':s.held?'倒入西南池 · 第 '+(s.water+1)+' 桶':'从'+(s.water?warm:a).name+'泉提第 '+(s.water+1)+' 桶';
+}
+const guides=[
+ ['追热脉','浅探','先翻 B2 的湿苔，沿断面箭头找凝露。土线越贴近草根，热脉越浅。','苔团起步　水滴是凝露　箭头指向下一处','从湿苔下找分叉','点地图上的 B2 浅探。每次只翻一片草，收铲合拢，手记保留断面。'],
+ ['叩石听泉','叩击','点两块不同的石头。数字是到泉眼的步数，只走横竖。找同时符合每次回波的位置。','横竖一段算一步　双圈是本次回波　手记可查旧圈','先敲一块石头','铲背叩击就能看到回波。换一边再敲，比较两次圈到的石头。'],
+ ['封漏聚压','封漏','用一枚木栓封方形侧漏，看哪些圆口冒高水柱。换个侧漏再试。能被两处顶起的是主眼。','方口可封　圆口看水　▲ 当次升压　数字记升压次数','先封一处侧漏','每次只封一处。换口时自动拔掉上一枚栓，旧水位照样记在纸上。']
+];
+const start=()=>({read:[],miss:[],dig:false,h:0,won:false,peek:false,plain:false,actions:0,water:0,held:false,notice:null,cut:'',flow:0,path:[]});
+const games=zones.map(()=>methods.map(start));
+let m=0,z=0,s=games[z][m],timer,quiet=false;
+const systemQuiet=matchMedia('(prefers-reduced-motion: reduce)');
+const reduced=()=>quiet||systemQuiet.matches;
+const zone=()=>zones[z],target=()=>zone().source[m],guide=()=>guides[m],last=()=>s.read.at(-1);
+const keyAt=k=>m===0?!['B1','B3'].includes(k):true;
+const leak=k=>Object.hasOwn(zone().c,k);
+const echo=k=>ids.filter(i=>dist(k,i)===dist(k,target()));
+
+const linked=i=>s.read.filter(k=>zone().c[k].includes(i));
+const branch=k=>Object.hasOwn(zone().a,k);
+const genuine=k=>zone().a[k]===target();
+function trace(k){
+ if(k==='B2')return ['中层分叉','← A2　C2 →','中层有两条热纹。东西各翻一片，比一比哪条贴近草根。',2];
+ if(branch(k)){
+  const dir=zone().a[k][1]==='1'?'↑':'↓';
+  return genuine(k)?['浅层暖纹',dir+' '+zone().a[k],'土线往上抬，草根暖。沿箭头找露珠从土里往外冒的地方。',1]:['深层冷纹',dir+' '+zone().a[k],'土线往下沉，石缝冰凉。尽头也有露，回分叉试试另一边。',3];
+ }
+ if(k===target())return ['贴根冒泡','◎','热纹在根下收拢，擦掉的露珠又从土里冒出来。',0];
+ return ['表层冷露','×','只有叶尖挂水，土里没有热纹。潮雾也会结露。',4];
+}
+function reading(k){
+ if(m===0){const [t,d]=trace(k);return t+'　'+d}
+ if(m===1)return dist(k,target())+' 步　'+echo(k).join('、');
+ return '顶起　'+zone().c[k].join('、');
+}
+function section(k){
+ const depth=trace(k)[3],end=[10,17,26,39,0][depth];
+ return `<svg width="94" viewBox="0 0 94 54" aria-hidden="true"><rect x="1" y="7" width="92" height="43" rx="6" fill="#956041"/><path d="M2 25 39 22 92 29V44Q92 50 86 50H7Q2 50 2 44Z" fill="#684934"/><path d="M4 8H90" stroke="#548249" stroke-width="10" stroke-linecap="round"/><path d="M14 11v7m5-6 3 4m47-5 1 6m7-6-2 8" stroke="#e2bc71" stroke-width="2"/>${depth===2?'<path d="M47 47V38Q47 24 7 25M47 38Q47 24 87 25" stroke="#ffcf67" fill="none" stroke-width="4"/>':depth===4?use('drop',45,10,.65):`<path d="M5 29Q32 29 45 ${end+2}T89 ${end}" stroke="${depth===3?'#7ed6de':'#ffcf67'}" fill="none" stroke-width="4" stroke-dasharray="${depth===3?'5 4':'none'}"/>`}${depth===0?'<circle cx="45" cy="9" r="6" fill="#fff6ba"/>':''}</svg>`;
+}
+const openSpring=()=>s.read.length>=2&&(m!==0||s.read.includes('B2')&&s.read.some(branch));
+function probe(k){
+ if(m===2&&!leak(k)){s.notice=['这是渗口','圆口只看水位。选方口封漏，或切到「凿开主眼」再点圆口。'];render();return}
+ s.read=s.read.filter(x=>x!==k).concat(k);s.actions++;s.cut='';
+ if(m===0){s.notice=[k+' · '+trace(k)[0],trace(k)[2]];s.cut=section(k)}
+ if(m===1){
+  const d=dist(k,target());
+  s.notice=[k+' · 回波 '+d+' 步',d===0?'水声就在脚下。零步也算一条证据。':s.read.length===1?'双圈标出等距的石头。换个方向叩击，留意重合处。':'比对手记，哪块石头每次都在圈里？还有多处时，换个方向再敲。'];
+ }
+ if(m===2)s.notice=[k+' · 侧漏已封',zone().c[k].join(' 和 ')+' 水位上升。'+(ids.some(i=>linked(i).length>1)?'有一处被不同侧漏顶起过。':'换个方口，看有没有重复的水柱。')];
+ render();if(m===0)flip(k);
+}
+function flip(k){
+ if(reduced())return;
+ const [x,y]=pos(k);
+ $('marks').innerHTML=placed(x,y-6,1,`<g class="lift"><path d="M-36 0Q-7-11 36-3L32 16Q0 23-33 13Z" fill="#835335" stroke="#583e29" stroke-width="2"/><path d="M-29 8 30 6" stroke="#eabd72" stroke-width="3"/>${use('pad',0,-1,1.18)}</g>`);
+}
+function wrong(k){
+ if(m===0)return trace(k)[2];
+ if(m===1){const ref=s.read.find(j=>!echo(j).includes(k));return ref?`从 ${ref} 到这里是 ${dist(ref,k)} 步，回波却是 ${dist(ref,target())} 步。`:'这里也符合已知回波。再从另一个方向叩击，分开重合点。'}
+ if(leak(k))return '这是分流的方口，主眼只会在圆口里。';
+ return linked(k).length===1?'只见过一次升压。换侧漏再看，找被两处顶起的圆口。':'这几次封漏都没顶起它。再试别的方口。';
+}
+function select(k){
+ if(s.won||s.plain||s.peek)return;
+ if(!s.dig){probe(k);return}
+ s.dig=false;
+ if(k!==target()){
+  if(!s.miss.includes(k))s.miss.push(k);
+  s.notice=[k+(m===0?' · 试凿未中，草皮已合拢':' · 试凿未中，碎砂已归位'),wrong(k),true];s.cut='';
+  render();if(m===0)flip(k);return;
+ }
+ const old=$('tracks').innerHTML+ids.filter(keyAt).map(p=>placed(...pos(p),1,$('site'+p).querySelector('svg').innerHTML)).join('');
+ s.won=true;Object.assign(s,coast(k));s.flow=reduced()?s.path.length:0;s.cut='';s.notice=null;
+ render();if(!reduced())$('marks').innerHTML=`<g class="sink">${old}</g>`;
+}
+function hint(){
+ const hints=[
+ ['湿苔说明有水，露珠也可能来自海雾。先看热纹往哪里分。','把 B2 当作中层。比较东西两侧，找往上抬的土线。','沿浅层箭头再翻一片。只有贴根冒泡才值得凿。'],
+ ['数虚线段，斜着走要算两步。','一次回波只给距离。观察所有双圈，再换到另一侧叩击。','若还有多个重合点，直接敲其中一个。零步表示泉就在正下方。'],
+ ['升压说明水有来路，只升一次还不能定主眼。','同一方口反复封只算一次。比较两条记录里的圆口编号。','若两组完全不同，再封第三个方口。圈出在两组里都出现的编号。']
+ ];
+ return s.h?hints[m][s.h-1]:'';
+}
+// 岛形内每 20 个绘图单位取一个中心点。四邻等权，止于首个临海外缘的陆格。格心至岸线的一小段只画白沫。
+function coast(k){
+ const queue=[[pos(k)]],seen=new Set([pos(k).join()]);
+ for(let i=0;i<queue.length;i++){
+  const path=queue[i],[x,y]=path.at(-1);
+  for(const [dx,dy] of [[0,-20],[20,0],[0,20],[-20,0]]){
+   const p=[x+dx,y+dy];if(seen.has(p.join()))continue;
+   const next=path.concat([p]);
+   if(!$('land').isPointInFill(new DOMPoint(...p))){
+    let lo=0,hi=1;
+    for(let n=0;n<12;n++){
+     const t=(lo+hi)/2;
+     if($('land').isPointInFill(new DOMPoint(x+dx*t,y+dy*t)))lo=t;else hi=t;
+    }
+    return {path,outlet:[x+dx*lo,y+dy*lo]};
+   }
+   seen.add(p.join());queue.push(next);
+  }
+ }
+ throw Error('找不到海岸');
+}
+function water(){
+ const a=s.path.slice(0,s.flow);
+ if(!a.length)return '';
+ const [x,y]=a[0],[u,v]=s.outlet;
+ const bend=a.map((p,i)=>p.map((n,j)=>n+(!i||i===s.path.length-1?0:Math.round(7*Math.sin(i*1.36+j*2)))));
+ let d='M'+bend[0];
+ for(let i=1;i<bend.length;i++){
+  const p=bend[i-1],q=bend[i];
+  d+=' Q'+p+' '+q.map((v,j)=>(v+p[j])/2);
+ }
+ d+=' L'+bend.at(-1);if(s.flow===s.path.length)d+=' L'+s.outlet;
+ const stones=Array.from({length:12},(_,i)=>{
+  const r=i*Math.PI/6;
+  return use('stone',Math.cos(r)*39,Math.sin(r)*25,.46+(i%3)*.14)
+ }).join('');
+ const {glow,glyph}=spring();
+ if(s.water===3)$('bathFx').innerHTML=`<g fill="${glow}" stroke="#466555" stroke-width=".7">${placed(-15,4,.73,glyph)}${placed(6,-7,.66,glyph)}${placed(20,8,.58,glyph)}</g>`;
+ return `<g stroke-linejoin="round" stroke-linecap="round" fill="none">${[['#6a8052',25],['#d8cf8d',20],['#2c8584',15],['#80eee2',9],['#edfff2',2]].map(([color,w])=>`<path d="${d}" stroke="${color}" stroke-width="${w}" ${w===2?'stroke-dasharray="9 7"':''}/>`).join('')}</g>`+
+ a.slice(2,-1).map(([x,y],i)=>i%2?use('reed',x+14,y,.32):use('stone',x-12,y,.32)).join('')+
+ (s.flow===s.path.length?placed(u,v,1,'<ellipse rx="19" ry="9" fill="#abfff1" stroke="#fffdd4" stroke-width="2"/><ellipse rx="10" ry="4" fill="#79cbc1"/>'):'')+
+ placed(x,y,1,`<ellipse cy="5" rx="54" ry="32" fill="#517d4366"/>${stones}${use('pad',-35,8,.65)}${use('reed',-37,0,.84)}${use('reed',36,-4,.6)}<ellipse rx="37" ry="24" fill="#257774"/><ellipse cy="1" rx="32" ry="20" fill="#66e0d7"/><ellipse rx="21" ry="11" stroke="#d1fff3" fill="none" stroke-width="3"/><ellipse rx="9" ry="5" fill="#fbffe2"/><path d="M-7-4Q-16-14-6-23T-4-40M6-8Q-2-17 7-27T9-47" stroke="#fffbed" opacity=".89" fill="none" stroke-linecap="round" stroke-width="5"/><g fill="${glow}" font-size="22" stroke="#476655" stroke-width="1" paint-order="stroke">${placed(-22,-28,.86,glyph)}${placed(24,-38,.77,glyph)}${placed(26,10,.64,glyph)}</g>`);
+}
+function advance(){
+ clearTimeout(timer);
+ if(!s.won||s.peek)return;
+ if(reduced())s.flow=s.path.length;
+ $('route').innerHTML=(s.flow?ids.filter(keyAt).filter(i=>s.path.every(([x,y])=>Math.hypot(x-pos(i)[0],y-pos(i)[1])>55)).map(i=>placed(...pos(i),.86,m===1?baseIcon(i,true):use('pad')+use('reed',-14,1,.5))).join(''):'')+water();
+ const n=s.path.length-1;
+ $('flow').textContent=s.flow===0?'收起勘查标记…':`溪流 ${s.flow-1} / ${n} 格　${s.flow===s.path.length?'已入海':'正在漫过草岸'}`;
+ if(s.flow<s.path.length)timer=setTimeout(()=>{s.flow++;advance()},s.flow===0?620:280);
+}
+function baseIcon(k,raw){
+ if(m===0)return k==='B2'?use('pad',0,1,1.24)+use('reed',-8,-6,.45):branch(k)?use('pad',0,1,.9)+use('drop',8,-16,.75):use('pad',0,0,.7)+use('drop',-5,-19,1.28)+use('drop',11,-11,.72);
+ if(m===1)return use('stone',0,5,1.69)+use('stone',-22,9,.57);
+ if(leak(k))return '<rect x="-22" y="-14" width="44" height="26" rx="4" fill="#c28c52" stroke="#644831" stroke-width="3"/><rect x="-16" y="-8" width="32" height="14" fill="#296c6c"/>'+(last()===k&&!raw?use('plug'):use('drop',0,-8,.95));
+ return '<ellipse rx="24" ry="13" fill="#496b60" stroke="#c7d8a2" stroke-width="4"/><ellipse rx="18" ry="8" fill="#96e8e2"/><ellipse rx="9" ry="4" fill="#45a7ab"/>';
+}
+function art(k){
+ let t=baseIcon(k,false),suffix='',desc='';
+ if(m===0&&s.read.includes(k)){suffix=trace(k)[1];desc=trace(k)[0]}
+ if(m===1&&last()){
+  if(echo(last()).includes(k))t='<g fill="none" stroke="#164846" stroke-width="2.7"><ellipse rx="41" ry="22"/><ellipse rx="35" ry="17" stroke="#fff6b9" stroke-width="4"/></g>'+t;
+  if(s.read.includes(k))suffix=dist(k,target())+'步';
+  if(echo(last()).includes(k))desc='本次回波圈内';
+ }
+ if(m===2){
+  suffix=leak(k)?(last()===k?'封住':s.read.includes(k)?'试过':'侧漏'):'渗口';
+  if(!leak(k)){
+   const n=linked(k).length;
+   if(n)suffix='升'+n+'次';
+   if(linked(k).includes(last()))desc='本次升压';
+   if(linked(k).includes(last()))t+='<path d="M-8 2Q-5-12-2-27M6 2Q9-13 6-23" fill="none" stroke="#155962" stroke-width="7" stroke-linecap="round"/><path d="M-8 2Q-5-12-2-27M6 2Q9-13 6-23" fill="none" stroke="#afffff" stroke-width="4" stroke-linecap="round"/>'+label(-21,-17,'▲');
+  }
+ }
+ if(s.miss.includes(k))suffix+=' ×';
+ const b=$('site'+k);
+ b.innerHTML=svg(t)+`<span>${k} ${suffix}</span>`;
+ b.className='point'+(last()===k?' last':'')+(s.miss.includes(k)?' no':'');
+ b.setAttribute('aria-label',[s.dig?'试凿':guide()[1],k,suffix,desc,s.miss.includes(k)?'已排除':''].join(' '));
+}
+function tracks(){
+ if(m===1)return '<path d="M240 140H560M240 260H560M240 380H560M240 140V380M400 140V380M560 140V380" stroke="#345d47" stroke-dasharray="6 6" stroke-width="2" opacity=".78" fill="none"/>';
+ if(m!==0)return '';
+ const arrow=(x,y,angle,cold)=>placed(x,y,1,`<g transform="rotate(${angle})" stroke="#fff5cf" stroke-width="3" fill="${cold?'#345a62':'#9a3c21'}"><path d="M-16-4H4V-11L20 0 4 11V4H-16Z"/></g>`);
+ return s.read.map(k=>k==='B2'?arrow(320,256,180)+arrow(480,256,0):branch(k)?arrow(pos(k)[0],zone().a[k][1]==='1'?201:322,zone().a[k][1]==='1'?-90:90,!genuine(k)):'').join('');
+}
+for(const k of ids){
+ const b=document.createElement('button'),[x,y]=pos(k);
+ b.id='site'+k;b.style.left=x/8+'%';b.style.top=y/5.1+'%';
+ b.onclick=()=>select(k);$('sites').append(b);
+}
+const press=(b,v)=>b.setAttribute('aria-pressed',String(v));
+function render(){
+ clearTimeout(timer);
+ const [name,action,desc,key,head,body]=guide();
+ const bare=s.peek||s.plain;
+ methods.forEach((b,i)=>press(b,i===m));
+ $('area').textContent=`${zone().name}　/　勘区 0${z+1}`;
+ $('probe').textContent=action;$('probe').hidden=$('dig').hidden=s.won;
+ $('dig').disabled=!openSpring()||bare;$('probe').disabled=bare;
+ press($('probe'),!s.dig&&!bare);press($('dig'),s.dig);
+ $('map').className=s.dig?'dig':'';
+ $('compare').textContent=s.peek?'回到当前':'看探前';press($('compare'),s.peek);
+ $('hintsView').textContent=s.plain?'展开标记':'收起标记';
+ $('hintsView').hidden=s.won||s.peek;press($('hintsView'),s.plain);
+ $('peekLabel').hidden=!bare;$('peekLabel').textContent=s.peek?'探前原貌 · 只读':'标记已收起 · 只读';
+ $('index').textContent='方案 '+ 'ABC'[m]+'　/　'+(s.won?'已出泉':s.dig?'选点试凿':'现场勘查');
+ $('title').textContent=name;
+ $('intro').textContent=s.won?'泉眼禁建池。提水到西南独立池，逐桶试配。':desc;
+ $('key').textContent=s.won?(s.peek?'探前 · 草地与空汤池':'泉眼只取水　溪水入海　汤池独立'):(bare?'展开地图标记可继续勘查':key);
+ $('feedback').hidden=s.won;$('advice').hidden=s.won;$('finding').hidden=!s.won;
+ const note=bare?['只看地表','点击「'+(s.peek?'回到当前':'展开标记')+'」继续。']:s.dig?['下一铲 · 凿开主眼','点你认为藏泉的位置。试错后会自动合草，保留所有记录。']:(s.notice||[head,body]);
+ $('feedback').className=note[2]?'bad':'';
+ $('result').textContent=note[0];$('response').textContent=note[1];
+ $('cut').innerHTML=bare||s.dig?'':s.cut;$('cut').hidden=!$('cut').innerHTML;
+ $('hint').disabled=s.h>=3;$('hint').textContent=s.h>=3?'已看完提示':'看提示 '+(s.h+1)+' / 3';
+ $('tip').textContent=hint();
+ $('score').textContent=`${action} ${s.actions} 次 · 排除 ${s.miss.length} 处`;
+ $('ledger').innerHTML=s.read.map(k=>`<li><b>${k}</b>${m===0?section(k):''}${reading(k)}</li>`).join('')+(s.miss.length?`<li><b>×</b>已排除 ${s.miss.join('、')}</li>`:'')+(!openSpring()?`<li>${m===0?'浅探 B2 和任一分支后可试凿。':'在两处不同位置'+action+'后可试凿。'}</li>`:s.won?`<li><b>泉</b>${target()}　出泉，地面无试坑。</li>`:'<li>可继续观察，也可选「凿开主眼」。</li>');
+ $('marks').innerHTML='';$('route').innerHTML='';
+ $('tracks').innerHTML=bare||s.won?'':tracks();
+ $('bathFx').innerHTML='';$('bath').setAttribute('opacity',s.peek?0:s.water*.29);
+ $('bathText').textContent=s.peek||!s.water?'空汤池':'已倒 '+s.water+' 桶';
+ $('sites').hidden=bare||s.won;
+ if(s.peek||!s.won&&s.plain)$('tracks').innerHTML=ids.filter(keyAt).map(k=>placed(...pos(k),1,baseIcon(k,true))).join('');
+ if(!s.won&&!bare)for(const k of ids){$('site'+k).hidden=!keyAt(k);if(keyAt(k))art(k)}
+ if(!s.won)for(const id of ['spring','flow','magic','order','pool','next','bucket'])$(id).textContent='';
+ if(s.won){
+  order();
+  if(s.peek)$('flow').textContent='探前对照 · 暂停推演';else advance();
+ }
+}
+function switchTo(method,area){m=method;z=area;s=games[z][m];render()}
+methods.forEach((b,i)=>b.onclick=()=>switchTo(i,z));
+$('change').onclick=()=>switchTo(m,(z+1)%zones.length);
+$('reset').onclick=()=>{s=games[z][m]=start();render()};
+$('probe').onclick=()=>{s.dig=false;render()};
+$('dig').onclick=()=>{s.dig=!s.dig;render()};
+$('compare').onclick=()=>{s.peek=!s.peek;s.plain=false;s.dig=false;render()};
+$('hintsView').onclick=()=>{s.plain=!s.plain;s.dig=false;render()};
+$('motion').onclick=()=>{quiet=!quiet;document.body.classList.toggle('reduced',quiet);press($('motion'),quiet);render()};
+$('hint').onclick=()=>{s.h=Math.min(3,s.h+1);render()};
+$('bucket').onclick=()=>{
+ if(s.water===3){switchTo(m,(z+1)%zones.length);return}
+ if(s.held)s.water++;s.held=!s.held;render()
+};
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&(s.peek||s.plain||s.dig)){s.peek=false;s.plain=false;s.dig=false;render()}});
+render();
+</script>
+</body>
+</html>
