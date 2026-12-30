@@ -20,6 +20,7 @@ test('离线主页默认对偶图，旧图可重放搬移，两图现场作业�
       localStorage.setItem(key,JSON.stringify({schemaVersion:1,savedAt:new Date().toISOString(),payload}));
       localStorage.setItem('bor-onsen-square-v1','保留方格岛存档');
       localStorage.setItem('bor-onsen-coast-dual-v1','原平地档不参与重放');
+      localStorage.setItem('bor-onsen-coast-terraces','原台地档不参与重放');
     }
   },{key:coastKey,payload:old.save()});
   await page.goto(pathToFileURL(resolve('dist/index.html')).href);
@@ -33,7 +34,7 @@ test('离线主页默认对偶图，旧图可重放搬移，两图现场作业�
   const read=(key:string)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).payload,key);
   await load('pole-aware');
   const initial=await read(dualCoastKey);
-  expect(initial.layout).toBe('terraces');
+  expect(initial.layout).toBe('slopes');
   expect(initial.actions).toHaveLength(0);
   const url=page.url();
   await page.goto(url+'?grid=legacy&backend=webgl2&quality=low');
@@ -55,6 +56,7 @@ test('离线主页默认对偶图，旧图可重放搬移，两图现场作业�
     expect((await read(dualCoastKey)).actions).toHaveLength(0);
     expect(await page.evaluate(()=>localStorage.getItem('bor-onsen-square-v1'))).toBe('保留方格岛存档');
     expect(await page.evaluate(()=>localStorage.getItem('bor-onsen-coast-dual-v1'))).toBe('原平地档不参与重放');
+    expect(await page.evaluate(()=>localStorage.getItem('bor-onsen-coast-terraces'))).toBe('原台地档不参与重放');
   }
   expect(errors).toEqual([]);
 });

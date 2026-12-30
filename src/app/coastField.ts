@@ -57,7 +57,7 @@ export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
   }
   if(tool==='road'){
     if(!road)return v.pools.length?undefined:point(v.station,'站台');
-    if(road.clear)return point(road.clear,road.pool.door?'清理路障':'清理梯前');
+    if(road.clear)return point(road.clear,road.blockedByPool?'池格挡路':road.pool.door?'清理路障':'清理梯前');
     return road.remaining.length?point(road.remaining[0],'待铺路'):undefined;
   }
   if(tool==='brush'){

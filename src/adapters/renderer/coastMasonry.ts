@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import type {CoastView} from '../../domain/coast';
-import {baseY} from '../../domain/coastElevation';
+import {baseY,groundY,rampAt} from '../../domain/coastElevation';
 import {bindSquare,mapSquare,mapSweep} from '../../domain/quadCage';
 import {crossing,dot,gap,mid,normal,offset,sideStarts,standingPoint,sub,unit,type Quad} from '../../domain/quadGrid';
 import type {Piece} from '../../domain/quadFit';
@@ -18,11 +18,14 @@ export function roundedCorner(prev:Vec2,at:Vec2,next:Vec2,radius:number,steps=3)
   });
 }
 
+export type StoneBed=number|((p:Vec2)=>number);
+export const bedY=(bed:StoneBed,p:Vec2)=>typeof bed==='number'?bed:bed(p);
+
 // The atlas controls local relief (UV0). Pigment uses metres in UV1, on
 // horizontal surfaces in XZ and on vertical cuts along the run and height.
 export class Surface {
   readonly pos:number[]=[];
-  readonly footprints:{points:readonly Vec2[];groundY:number}[]=[];
+  readonly footprints:{points:readonly Vec2[];groundY:StoneBed}[]=[];
   readonly indices:number[]=[];
   private readonly tint:number[]=[];
   private readonly uv:number[]=[];
@@ -55,6 +58,22 @@ export class Surface {
       const lower=row(start,490/512),upper=row(end,419/512);
       for(let i=1;i<points.length;i++)this.quad(lower[i-1],lower[i],upper[i],upper[i-1]);
     }
+  }
+  /** Trim a bank return where a sloped edge crosses its level. */
+  taper(a:Vec2,b:Vec2,loA:number,loB:number,hiA:number,hiB:number){
+    const da=hiA-loA,db=hiB-loB;
+    if(da<=0&&db<=0)return;
+    if(da<0||db<0){
+      const ratio=da/(da-db),cut=offset(a,sub(b,a),ratio),y=loA+(loB-loA)*ratio;
+      if(da<0){a=cut;loA=hiA=y;}
+      else{b=cut;loB=hiB=y;}
+    }
+    const length=gap(a,b);
+    const foot=(p:Vec2,h:number,u:number)=>this.vertex(p,h,0x614436,(268+231*u)/512,490/512,1,u*length,-h);
+    const top=(p:Vec2,h:number,u:number)=>this.vertex(p,h,0x95704c,(268+231*u)/512,419/512,1,u*length,-h);
+    const from=foot(a,loA,0),to=top(b,hiB,1);
+    if(db>0)this.indices.push(from,to,foot(b,loB,1));
+    if(da>0)this.indices.push(from,top(a,hiA,0),to);
   }
   private readonly runs=new Map<number,number>();
   private previousEnd?:Vec2;
@@ -106,10 +125,12 @@ export class Surface {
 
 // Rounded quadratic corners around a slightly irregular inset flagstone.
 // Each ring has the same sample count. The centre fan cannot span a chipped edge.
-function flag(road:Surface,p:readonly Vec2[],color:number,salt:number,groundY:number,treadY=groundY){
+function flag(road:Surface,p:readonly Vec2[],color:number,salt:number,groundY:StoneBed){
   road.footprints.push({points:p,groundY});
-  const sample=(u:number,v:number,height:number,tint:number,s:number,t:number)=>
-    road.vertex(mapSquare(bindSquare(u,v),p),height,color,(8+s*240)/512,(308+t*196)/512,tint);
+  const sample=(u:number,v:number,height:number,tint:number,s:number,t:number)=>{
+    const at=mapSquare(bindSquare(u,v),p);
+    return road.vertex(at,bedY(groundY,at)+height,color,(8+s*240)/512,(308+t*196)/512,tint);
+  };
   const ring=(inset:number,y:number,tint:number,margin:number)=>{
     const ids:number[]=[];
     for(let corner=0;corner<4;corner++){
@@ -126,8 +147,8 @@ function flag(road:Surface,p:readonly Vec2[],color:number,salt:number,groundY:nu
     }
     return ids;
   };
-  const bottom=ring(.012,groundY-.041,.51,-.012),rim=ring(.023,treadY-.009,.89,0),top=ring(.049,treadY+.006,1.07,.045);
-  const center=sample(.5,.5,treadY+.009,1.02,.5,.5);
+  const bottom=ring(.012,-.041,.51,-.012),rim=ring(.023,-.009,.89,0),top=ring(.049,.006,1.07,.045);
+  const center=sample(.5,.5,.009,1.02,.5,.5);
   for(let i=0;i<bottom.length;i++){
     const j=(i+1)%bottom.length;
     road.quad(bottom[i],bottom[j],rim[j],rim[i]);
@@ -139,6 +160,7 @@ function flag(road:Surface,p:readonly Vec2[],color:number,salt:number,groundY:nu
 type PathView={
   station:CoastView['station'];
   elevations?:CoastView['elevations'];
+  ramps?:CoastView['ramps'];
   pools:readonly Pick<CoastView['pools'][number],'shape'|'door'>[];
 };
 export function roadEnd(view:PathView,q:Quad,side:number) {
@@ -148,7 +170,9 @@ export function roadEnd(view:PathView,q:Quad,side:number) {
 }
 
 export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:number) {
-  const terrain={elevations:view.elevations??[]},y=baseY(terrain,q.id);
+  const terrain={elevations:view.elevations??[],ramps:view.ramps};
+  const ramp=rampAt(terrain,q.id);
+  const y:StoneBed=ramp?p=>groundY(terrain,q.id,p):baseY(terrain,q.id);
   const walls=view.pools.flatMap(p=>[p.shape.outer,...p.shape.islands].flatMap(loop=>loop.edges))
     .filter(e=>same(e.dry,q.id)||q.sides.some(s=>s&&same(s,e.dry)));
   const colors=[0xe7d1b0,0xc3b8ae,0xd9c6ab,0xefd8ba,0xd6cbbd,0xd9b08c];
@@ -163,7 +187,8 @@ export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:num
   if(size<.025)return;
   const hub=starts.map(i=>offset(center,sub(q.points[i],center),size));
   const color=same(q.id,view.station)?0xdc8257:colors[salt%colors.length];
-  if(hub.length===4)flag(road,hub,color,salt,y);
+  if(ramp)polygonStone(road,q.points.map(p=>offset(center,sub(p,center),size)),center,color,y);
+  else if(hub.length===4)flag(road,hub,color,salt,y);
   else polygonStone(road,hub,center,color,y);
   for(const [k,i] of starts.entries()){
     if(!(mask&1<<i))continue;
@@ -173,29 +198,37 @@ export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:num
     if(span<.048)continue;
     // Both neighbours trim the same joint to the same interval. This also
     // keeps side branches out of the ladder and its jambs at a crossroads.
-    let lo=-Math.min(.3,gap(end,q.points[i])*.94),hi=Math.min(.3,gap(end,to)*.94);
-    for(const e of walls){
-      if(!same(e.dry,q.id)&&!(q.sides[i]&&same(q.sides[i]!,e.dry)))continue;
-      const n=normal(tangent(e)),slope=dot(dir,n),margin=dot(sub(e.start,end),n)-.344;
-      if(slope>1e-8)hi=Math.min(hi,margin/slope);
-      else if(slope< -1e-8)lo=Math.max(lo,margin/slope);
-      else if(margin<0)hi=lo;
-    }
-    if(hi-lo<.03)continue;
-    const a=offset(end,dir,lo),b=offset(end,dir,hi);
-    const p=[a,b,hub[j],hub[k]];
-    const other=baseY(terrain,q.sides[i]),tint=colors[(salt+i+1)%colors.length];
-    if(other>y){
-      // Only the lower connector grows treads. Their bases reach the local
-      // lawn and the top course meets the neighbouring slab at the joint.
-      if(span<.12)flag(road,p,tint,salt+i+1,y,other);
-      else{
-        const left=mid(a,hub[k]),right=mid(b,hub[j]);
-        flag(road,[a,b,right,left],tint,salt+i+1,y,other);
-        flag(road,[left,right,hub[j],hub[k]],colors[(salt+i+2)%colors.length],salt+i+2,y,(y+other)/2);
+    const trim=(axis:Vec2,lo:number,hi:number)=>{
+      for(const e of walls){
+        if(!same(e.dry,q.id)&&!(q.sides[i]&&same(q.sides[i]!,e.dry)))continue;
+        const n=normal(tangent(e)),slope=dot(axis,n),margin=dot(sub(e.start,end),n)-.344;
+        if(slope>1e-8)hi=Math.min(hi,margin/slope);
+        else if(slope< -1e-8)lo=Math.max(lo,margin/slope);
+        else if(margin<0)hi=lo;
+      }
+      return {lo,hi};
+    };
+    const width=(p:Vec2)=>Math.min(.3,gap(end,p)*.94);
+    const tint=colors[(salt+i+1)%colors.length];
+    // On a ramp the socket bends at the true shared midpoint. Split the
+    // paving there to keep each connector on one plane of the slope.
+    if(ramp||rampAt(terrain,q.sides[i])){
+      const joint=ramp?offset(center,sub(end,center),size):begin;
+      for(const half of [k,j]){
+        const limit=q.points[starts[half]],axis=unit(sub(limit,end));
+        const {lo,hi}=trim(axis,0,width(limit));
+        if(hi-lo<.03)continue;
+        const side=offset(end,axis,hi),at=lo?offset(end,axis,lo):end;
+        const inner=lo?offset(joint,sub(hub[half],joint),lo/hi):joint;
+        if(half===k)flag(road,[side,at,inner,hub[k]],tint,salt+i+1,y);
+        else flag(road,[at,side,hub[j],inner],colors[(salt+i+2)%colors.length],salt+i+2,y);
       }
       continue;
     }
+    const {lo,hi}=trim(dir,-width(q.points[i]),width(to));
+    if(hi-lo<.03)continue;
+    const a=offset(end,dir,lo),b=offset(end,dir,hi);
+    const p=[a,b,hub[j],hub[k]];
     if(span<.23||hi-lo<.35){flag(road,p,tint,salt+i+1,y);continue;}
     const split1=offset(a,dir,(hi-lo)*(i%2?.39:.61));
     const split2=mapSquare(bindSquare(i%2?.44:.56,1),p);
@@ -204,16 +237,16 @@ export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:num
   }
 }
 
-function polygonStone(road:Surface,points:Vec2[],center:Vec2,color:number,groundY:number){
+function polygonStone(road:Surface,points:Vec2[],center:Vec2,color:number,groundY:StoneBed){
   road.footprints.push({points,groundY});
   const n=points.length;
   const outline=points.flatMap((p,i)=>roundedCorner(points[(i+n-1)%n],p,points[(i+1)%n],.06));
   const layer=(scale:number,y:number,shade:number)=>outline.map(p=>{
     const q=offset(center,sub(p,center),scale);
-    return road.vertex(q,groundY+y,color,.25+(q.x-center.x)*.32,.79+(q.z-center.z)*.32,shade);
+    return road.vertex(q,bedY(groundY,q)+y,color,.25+(q.x-center.x)*.32,.79+(q.z-center.z)*.32,shade);
   });
   const base=layer(.97,-.041,.49),rim=layer(.94,.002,.8),top=layer(.87,.017,1);
-  const middle=road.vertex(center,groundY+.022,color,.25,.79,1.04);
+  const middle=road.vertex(center,bedY(groundY,center)+.022,color,.25,.79,1.04);
   for(let i=0;i<base.length;i++){
     const j=(i+1)%base.length;
     road.quad(base[i],base[j],rim[j],rim[i]);road.quad(rim[i],rim[j],top[j],top[i]);

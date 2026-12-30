@@ -1,13 +1,17 @@
 import {Coast,tools,type CoastAction,type CoastView} from '../domain/coast';
+import {baseY,canCross,groundY,rampAt} from '../domain/coastElevation';
 import type {CoastConfig} from '../domain/coastGuests';
+import {intersects} from '../domain/geometry';
 import {crossing,standingPoint} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {err,type Tile,type Vec2} from '../domain/types';
 
-const islandLayout='terraces' as const;
+const islandLayout='slopes' as const;
+const reviewLayout='terrain-review' as const;
+const layoutFor=(dual:boolean,review:boolean)=>review?reviewLayout:dual?islandLayout:undefined;
 export interface CoastSave {
   version:3;
-  layout?:typeof islandLayout;
+  layout?:typeof islandLayout|typeof reviewLayout;
   bucketCapacity:number;
   seed:number;
   tick:number;
@@ -31,22 +35,46 @@ export function mapRestriction(tool:CoastAction['tool']|'inspect',terrainReview=
   }
 }
 const distance=(a:Vec2,b:Vec2)=>Math.hypot(a.x-b.x,a.z-b.z);
+const lowestStep=-.5;
 
 export function walkable(view:CoastView,reserved?:ReadonlySet<string>){
   const blocked=new Set([...view.lamps,...view.pools.flatMap(p=>p.shape.cells),
-    ...view.holes.filter(p=>p.height<-.5)].map(key));
+    ...view.holes.filter(p=>p.height<lowestStep)].map(key));
   return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t))&&!reserved?.has(key(t));
+}
+
+// Use the same stop condition for E and F. A nearby patch on top of a
+// cliff cannot be worked from below. A ramp has a low and a high mouth.
+function inReach(v:CoastView,from:Vec2,at:Tile,target:Tile,range:number){
+  const goal=range===0?standingPoint(v.grid.cell(target)):v.grid.center(target);
+  const horizontal=distance(from,goal);
+  if(horizontal>range)return false;
+  if(!v.elevations.length||same(at,target))return true;
+  if(Math.hypot(horizontal,groundY(v,at,from)-baseY(v,target))>range)return false;
+  // Follow only shared edges pierced by the tool's line. Two patches at
+  // the same height may still be separated by a strip of higher ground.
+  const queue=[at],seen=new Set([at.i]);
+  for(const tile of queue){
+    const {sides,points}=v.grid.cell(tile);
+    for(let i=0;i<sides.length;i++){
+      const t=sides[i];
+      if(!t||seen.has(t.i)||!canCross(v,tile,t)||!intersects(from,goal,points[i],points[(i+1)%points.length]))continue;
+      if(same(t,target))return true;
+      if(!rampAt(v,t)){seen.add(t.i);queue.push(t);}
+    }
+  }
+  return false;
 }
 
 // Walking never queues an action at the destination.
 export function approach(view:CoastView,from:Vec2,target:Tile,range:number,reserved?:ReadonlySet<string>) {
-  const {grid}=view, start=grid.at(from),goal=grid.center(target);
+  const {grid}=view, start=grid.at(from);
   if(!start)return;
-  if(distance(from,goal)<=range)return [];
+  if(inReach(view,from,start,target,range))return [];
   const allowed=walkable(view,reserved), queue=[start];
   const back=new Map<string,Tile|null>([[key(start),null]]);
   for(const t of queue) {
-    if(distance(standingPoint(grid.cell(t)),goal)<=range) {
+    if(inReach(view,standingPoint(grid.cell(t)),t,target,range)) {
       const path:Vec2[]=[];
       for(let p:Tile|null=t;p;p=back.get(key(p))!){
         const q=grid.cell(p),prev=back.get(key(p));
@@ -58,7 +86,7 @@ export function approach(view:CoastView,from:Vec2,target:Tile,range:number,reser
       }
       return path.reverse();
     }
-    for(const n of grid.adjacent(t))if(allowed(n)&&!back.has(key(n))) {
+    for(const n of grid.adjacent(t))if(!back.has(key(n))&&allowed(n)&&canCross(view,t,n)) {
       queue.push(n);back.set(key(n),t);
     }
   }
@@ -84,15 +112,20 @@ export class CoastSession {
     const {grid,station}=this.current;
     this.location=grid.adjacent(station).map(t=>standingPoint(grid.cell(t))).sort((a,b)=>a.x-b.x)[0];
   }
+  private exits(tile:Tile){
+    return this.view.grid.adjacent(tile).filter(t=>this.allowed(t)&&canCross(this.view,tile,t));
+  }
   private refresh() {
     const last=this.current;
     this.current=this.sim.snapshot();
     if(this.current.revision!==last.revision) {
       this.allowed=walkable(this.current);
       // Excavating under the player must not trap them or put them in a wall.
-      if(!this.allowed(this.current.grid.at(this.location))) {
+      const at=this.current.grid.at(this.location);
+      if(!this.allowed(at)) {
         const {grid,station}=this.current;
-        const options=grid.cells.filter(q=>this.allowed(q.id)).map(standingPoint);
+        const options=at&&this.current.elevations.length?this.exits(at).map(t=>standingPoint(grid.cell(t))):
+          grid.cells.filter(q=>this.allowed(q.id)).map(standingPoint);
         const prev=this.location;
         this.location=options.sort((a,b)=>distance(a,prev)-distance(b,prev))[0]??grid.center(station);
       }
@@ -100,8 +133,13 @@ export class CoastSession {
   }
   move(x:number,z:number) {
     if(this.playerMode==='map')return false;
-    const next={x,z};
-    if(!this.allowed(this.current.grid.at(next)))return false;
+    const next={x,z},{grid}=this.view,tile=grid.at(next);
+    if(!tile||!this.allowed(tile))return false;
+    if(this.view.elevations.length){
+      const at=grid.at(this.location);
+      if(!at)return false;
+      if(!same(at,tile)&&(!grid.cell(at).sides.includes(tile)||!canCross(this.view,at,tile)))return false;
+    }
     this.location=next;
     return true;
   }
@@ -110,7 +148,10 @@ export class CoastSession {
     if(tile&&at&&same(tile,at))return '请给店主留出站位';
     return this.sim.decorationError(tile,from);
   }
-  tooFar(tile:Tile){return distance(this.location,this.current.grid.center(tile))>this.reach+1e-6;}
+  tooFar(tile:Tile){
+    const at=this.view.grid.at(this.location);
+    return !at||!inReach(this.view,this.location,at,tile,this.reach+1e-6);
+  }
   inspect(tile:Tile){
     if(this.playerMode!=='first'||!this.view.grid.contains(tile)||this.tooFar(tile))return;
     const pool=this.view.pools.find(p=>p.shape.cells.some(t=>same(t,tile)));
@@ -138,13 +179,22 @@ export class CoastSession {
     if(!action.tile||!this.current.grid.contains(action.tile))return '请选择岛上的地格';
     if(action.tool==='move'&&(!action.from||!this.view.grid.contains(action.from)))return '请选择要移动的装饰';
     const field=this.playerMode?this.playerMode==='first':checkSetupDistance;
-    if((field||action.tool==='bucket')&&
-      (this.tooFar(action.tile)||action.tool==='move'&&this.tooFar(action.from)))return '距离过远，请先走近';
+    if(field||action.tool==='bucket'){
+      const far=this.tooFar(action.tile)?action.tile:action.tool==='move'&&this.tooFar(action.from)?action.from:undefined;
+      if(far)return distance(this.location,this.view.grid.center(far))>this.reach?
+        '距离过远，请先走近':'前方有高差，请沿坡道走近';
+    }
     if(this.playerMode){
       if(action.tool==='lamp'||action.tool==='move')return this.decorationError(action.tile,action.tool==='move'?action.from:undefined);
       if(action.tool==='build'){
         const at=this.view.grid.at(this.location);
         if(at&&same(action.tile,at))return '请先离开施工格';
+      }
+      if(action.tool==='dig'&&this.view.elevations.length){
+        const at=this.view.grid.at(this.location);
+        const depth=this.view.holes.find(h=>same(h,action.tile))?.height??0;
+        if(at&&same(action.tile,at)&&depth-this.sim.config.balance.terrain.digRateM3PerMinute<lowestStep&&
+          !this.exits(at).length)return '没有能退到的落脚处，请先离开挖掘格';
       }
       return this.sim.workError(action);
     }
@@ -162,14 +212,16 @@ export class CoastSession {
   }
   step(){this.sim.step();this.refresh();}
   save():CoastSave {
-    return {version:3,...(this.view.grid.primal?{layout:islandLayout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
+    const layout=layoutFor(!!this.view.grid.primal,this.terrainReview);
+    return {version:3,...(layout?{layout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
       position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
   }
-  static restore(config:CoastConfig,save:CoastSave) {
+  static restore(config:CoastConfig,save:CoastSave,terrainReview=false) {
     if(!save||save.version!==3||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
       !Array.isArray(save.actions)||save.actions.length>100_000)throw Error('海岸存档格式异常');
-    if(save.layout!==(config.coast.grid.quality==='pole-aware-v1'?islandLayout:undefined))throw Error('海岛存档地块编号不匹配');
-    const session=new CoastSession(config,save.seed);
+    const layout=layoutFor(config.coast.grid.quality==='pole-aware-v1',terrainReview);
+    if(save.layout!==layout)throw Error('海岛存档地块编号不匹配');
+    const session=new CoastSession(config,save.seed,terrainReview);
     // v3 is the irregular coast and the new service simulation. Older formats
     // use incompatible tile IDs or transfer rules, even for the same seed.
     if(save.bucketCapacity!==session.view.bucketCapacity)throw Error('木桶容量不匹配，无法重放此档');
@@ -184,7 +236,10 @@ export class CoastSession {
     }
     while(session.sim.tick<save.tick)session.sim.step();
     session.refresh();
-    if(!save.position||!Number.isFinite(save.position.x)||!Number.isFinite(save.position.z)||!session.move(save.position.x,save.position.z))throw Error('存档位置异常');
+    // Restore a verified standing point, not a movement from the station.
+    if(!save.position||!Number.isFinite(save.position.x)||!Number.isFinite(save.position.z)||
+      !session.allowed(session.view.grid.at(save.position)))throw Error('存档位置异常');
+    session.location={...save.position};
     return session;
   }
 }

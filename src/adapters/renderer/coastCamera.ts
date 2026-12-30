@@ -11,11 +11,19 @@ export function stepEyeLevel(previous:number,target:number,seconds:number){
   return Math.abs(rest)<.002?target:target+rest;
 }
 
-export function frameMap(camera:OrthographicCamera,aspect:number,width:number,depth:number,zoom:number,pan:Vec2) {
-  const half=Math.max(depth*.555, (width+1.1)/(aspect*1.74))/zoom;
+// Face inland on sloping maps. Looking back at the station would hide the
+// two inland cliffs behind their upper lawns. Keep flat fixture bearings.
+// Reserve the strip below the pier for the toolbar and construction hint.
+const mapCenter=(depth:number,inland:boolean)=>depth*(inland ? .405 : .512);
+export function mapHome(width:number,depth:number,position:Vec2,groundY:number,inland=false){
+  return {x:position.x-width*.5,z:position.z-mapCenter(depth,inland)+(inland?1:-1)*groundY/Math.tan(mapTilt)};
+}
+
+export function frameMap(camera:OrthographicCamera,aspect:number,width:number,depth:number,zoom:number,pan:Vec2,inland=false) {
+  const half=Math.max(depth*(inland ? .58 : .555), (width+1.1)/(aspect*1.74))/zoom;
   camera.top=half;camera.bottom=-half;camera.right=half*aspect;camera.left=-half*aspect;
-  const x=width*.5+pan.x,z=depth*.512+pan.z;
-  camera.position.set(x,23.4,z+23.4/Math.tan(mapTilt));
+  const x=width*.5+pan.x,z=mapCenter(depth,inland)+pan.z;
+  camera.position.set(x,23.4,z+(inland?-23.4:23.4)/Math.tan(mapTilt));
   camera.lookAt(x,0,z);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }

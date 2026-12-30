@@ -126,7 +126,10 @@ it('种子 1 固定复验点共用一个批次，三、四、五件各只挖一�
     }
     scene.setCornerPreview(false);
     expect(app.view.holes.length-view.holes.length).toBe(3);
-    const replay=CoastSession.restore(config,app.save());
+    expect(()=>CoastSession.restore(config,app.save())).toThrow('地块编号');
+    const replay=CoastSession.restore(config,app.save(),true);
+    expect(replay.view.ramps).toEqual([]);
+    expect(replay.view.elevations).toEqual([]);
     expect(replay.view.holes).toEqual(app.view.holes);
     scene.update(replay.view);
     expect(scene.root.getObjectByName('duo_corner')).toBeDefined();

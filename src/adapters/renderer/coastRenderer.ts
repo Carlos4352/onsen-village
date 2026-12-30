@@ -9,7 +9,7 @@ import {Scenery} from './coastSea';
 import {CoastMotion} from './coastMotion';
 import {frameField,frameMap} from './coastCamera';
 import {CoastPicking} from './coastPicking';
-import {baseY} from '../../domain/coastElevation';
+import {baseY,groundY,rampAt} from '../../domain/coastElevation';
 import {timetable,type CoastRules} from '../../domain/coastGuests';
 import type {CoastView,CoastTool} from '../../domain/coast';
 import type {Tile,Vec2} from '../../domain/types';
@@ -48,8 +48,8 @@ export class CoastRenderer {
   private aspect=1;
   private clock=0;
   private obstacles:Vec2[]=[];
-  constructor(private canvas:HTMLCanvasElement,private grid:IslandGrid,private rules:CoastRules,view?:Pick<CoastView,'elevations'>){
-    this.picking=new CoastPicking(grid,view?.elevations);
+  constructor(private canvas:HTMLCanvasElement,private grid:IslandGrid,private rules:CoastRules,view?:Pick<CoastView,'elevations'|'ramps'>){
+    this.picking=new CoastPicking(grid,view?.elevations,view?.ramps);
   }
   async init(webgl:boolean,low:boolean){
     this.renderer=new T.WebGPURenderer({canvas:this.canvas,antialias:!low,forceWebGL:webgl});
@@ -88,7 +88,8 @@ export class CoastRenderer {
       object.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*(contour.length+1)),3));
       object.frustumCulled=false;
     }
-    this.hover.geometry.setIndex(contour.slice(2).flatMap(i=>[0,i,i-1]));
+    this.hover.geometry.setIndex(this.grid.primal?Array<number>(3*contour.length).fill(0):
+      contour.slice(2).flatMap(i=>[0,i,i-1]));
     this.scene.add(this.hover,this.edge,this.gridLines,this.preview);
     return (this.renderer.backend as unknown as {isWebGLBackend?:boolean}).isWebGLBackend?'webgl2' as const:'webgpu' as const;
   }
@@ -104,7 +105,7 @@ export class CoastRenderer {
       frameField(this.fp,state,this.obstacles);
       const scale=handFraming(state.lens.fov);
       this.motion.firstHand.scale.set(scale,scale,1);
-    } else frameMap(this.map,this.aspect,this.grid.width,this.grid.depth,state.zoom,state.pan);
+    } else frameMap(this.map,this.aspect,this.grid.width,this.grid.depth,state.zoom,state.pan,!!this.picking.elevations.length);
     this.gridLines.visible=!field&&this.overlay!=='off';
     // A light outline remains readable through the shoulder and close foliage.
     this.edge.material.depthTest=!field;
@@ -154,7 +155,7 @@ export class CoastRenderer {
     this.gridLines.material.opacity=enabled?(this.grid.primal ? .52 : .92):.23;
   }
   render(v:CoastView,tool:CoastTool|null,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number,detail?:T.Camera){
-    if(this.picking.elevations!==v.elevations)this.picking=new CoastPicking(this.grid,v.elevations);
+    if(this.picking.elevations!==v.elevations)this.picking=new CoastPicking(this.grid,v.elevations,v.ramps);
     this.terrain.update(v);this.clock=time;
     if(this.outlineRevision!==v.revision){
       this.obstacles=v.lamps.filter(t=>blocksCamera(t.decoration))
@@ -168,15 +169,16 @@ export class CoastRenderer {
           if(q.sides[i]&&q.indices[i]>=q.indices[j])return;
           const point=(p:Vec2,h:number)=>new T.Vector3(p.x,h+.045,p.z);
           if(display===this.grid){
-            const h=Math.max(baseY(v,q.id),baseY(v,q.sides[i]));
-            lines.push(point(a,h),point(b,h));
+            const rim=(p:Vec2)=>Math.max(groundY(v,q.id,p),groundY(v,q.sides[i],p));
+            lines.push(point(a,rim(a)),point(b,rim(b)));
           }else{
             // A primal edge runs from one dual centre to the next. Break it
             // at the welded midpoint where it crosses a terrace riser.
-            const start=baseY(v,this.grid.cells[q.indices[i]].id),end=baseY(v,this.grid.cells[q.indices[j]].id);
-            const m=mid(a,b);
-            if(start!==end)lines.push(point(a,start),point(m,start),point(m,start),point(m,end),point(m,end),point(b,end));
-            else lines.push(point(a,start),point(b,end));
+            const from=this.grid.cells[q.indices[i]].id,to=this.grid.cells[q.indices[j]].id;
+            const start=baseY(v,from),end=baseY(v,to),m=mid(a,b);
+            const left=groundY(v,from,m),right=groundY(v,to,m);
+            lines.push(point(a,start),point(m,left),point(m,right),point(b,end));
+            if(Math.abs(left-right)>1e-6)lines.push(point(m,left),point(m,right));
           }
         });
       }else if(this.overlay==='dual'){
@@ -232,23 +234,26 @@ export class CoastRenderer {
       // Close the line explicitly on both WebGPU and WebGL 2.
       this.edge.geometry.setDrawRange(0,points.length+1);
       const line=this.edge.geometry.getAttribute('position'),fill=this.hover.geometry.getAttribute('position');
-      const y=baseY(v,hover)+(dug?-.023:.054);
+      const ramp=rampAt(v,hover);
       points.forEach((p,n)=>{
+        const y=groundY(v,hover,p)+(dug?-.023:.054);
         line.setXYZ(n,p.x,y,p.z);
         if(this.hover.visible)fill.setXYZ(n,p.x,y,p.z);
       });
       line.setXYZ(points.length,line.getX(0),line.getY(0),line.getZ(0));
       line.needsUpdate=true;
       if(this.hover.visible){
-        fill.needsUpdate=true;
         if(this.grid.primal){
-          // Clipped shoreline fans can be concave. A fixed four-corner
-          // fan would both spill out of them and clip larger polygons.
-          const triangles=T.ShapeUtils.triangulateShape(points.map(p=>new T.Vector2(p.x,p.z)),[]).flat();
+          // Ramps follow the actual non-coplanar fan. Flat, clipped shores
+          // can be concave, so their outline needs a polygon triangulator.
+          if(ramp)fill.setXYZ(points.length,ramp.center.x,baseY(v,hover)+.054,ramp.center.z);
+          const triangles=ramp?points.flatMap((_,i)=>[points.length,(i+1)%points.length,i]):
+            T.ShapeUtils.triangulateShape(points.map(p=>new T.Vector2(p.x,p.z)),[]).flat();
           const index=this.hover.geometry.index!;
           index.array.set(triangles);index.needsUpdate=true;
           this.hover.geometry.setDrawRange(0,triangles.length);
         }
+        fill.needsUpdate=true;
       }
     }
     if(!hover){this.hover.visible=false;this.hovered=undefined;}

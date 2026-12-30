@@ -1,16 +1,19 @@
 import * as T from 'three/webgpu';
+import type {Ramp} from '../../domain/coastElevation';
 import type {DualSector,DualTile} from '../../domain/dualGrid';
 import {gap,sub,offset,unit,type GridCell,type IslandGrid} from '../../domain/quadGrid';
 import {key,variation} from '../../domain/tilemap';
 import type {Tile,Vec2} from '../../domain/types';
 import {CornerBatch,DuoCorner,fitBend,MeshWriter,port,type Port,type Rim} from './duoCorner';
+import {RampDeck} from './duoRamp';
 import {shoreRails} from './duoShore';
 import type {GroundPaint} from './coastDual';
 
 type Wedge=Place&{s:DualSector;outer:Vec2[]};
 type Group=Wedge[];
 type Colours=Map<number,{tint:T.Color;n:number}>;
-type Place={q:GridCell;h:number;grass:boolean;tint:T.Color};
+type Place={q:GridCell;h:number;grass:boolean;tint:T.Color;slope?:RampDeck};
+export const turfDrop=.04;
 const next=(a:number,n:number)=>(a+1)%n;
 const delta=(a:Vec2,b:Vec2)=>sub(b,a);
 const start=(w:Wedge)=>w.s.points[1],end=(w:Wedge)=>w.s.points[3];
@@ -43,7 +46,8 @@ export class DuoSurface {
   private readonly seed:number;
   private readonly seaEnds=new Set<Vec2>();
 
-  constructor(master:DuoCorner,grid:IslandGrid,tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,seed:number,showPieces=false){
+  constructor(master:DuoCorner,grid:IslandGrid,tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,seed:number,
+    showPieces=false,ramps:readonly (Ramp|undefined)[]=[]){
     this.edge=new CornerBatch(master,showPieces);
     this.seed=seed;
     // Dug earth on a ridge can be higher than intact grass in a valley.
@@ -53,7 +57,8 @@ export class DuoSurface {
       const data=paint.get(key(q.id));
       const h=data?.height??-Infinity;
       const tint=data?new T.Color(data.color).multiplyScalar(data.tint):new T.Color(0);
-      this.places.set(q.id,{q,h,grass:!!data&&!dug.has(q.id),tint});
+      const ramp=ramps[q.id.i],slope=ramp?new RampDeck(ramp,h,turfDrop):undefined;
+      this.places.set(q.id,{q,h,grass:!!data&&!dug.has(q.id),tint,slope});
       if(q.fan!.boundary){
         this.seaEnds.add(q.points[1]);this.seaEnds.add(q.points.at(-1)!);
       }
@@ -61,8 +66,9 @@ export class DuoSurface {
       for(const p of [q.center,...q.points]){
         const colors=this.colors.get(p)??new Map<number,{tint:T.Color;n:number}>();
         this.colors.set(p,colors);
-        const value=colors.get(h)??{tint:new T.Color(0),n:0};
-        value.tint.add(tint);value.n++;colors.set(h,value);
+        const y=slope?.height(p)??h;
+        const value=colors.get(y)??{tint:new T.Color(0),n:0};
+        value.tint.add(tint);value.n++;colors.set(y,value);
       }
     }
     for(const colors of this.colors.values())for(const val of colors.values())val.tint.multiplyScalar(1/val.n);
@@ -75,9 +81,10 @@ export class DuoSurface {
 
   /** Each terrain colour is evaluated in world space. Joining lips and
    * meadow use the same function even across two independently fitted fans. */
-  private tint=({h,tint}:Place)=>(p:Vec2)=>{
+  private tint=({h:flat,tint,slope}:Place)=>(p:Vec2)=>{
     // A bent strip creates new points outside the original corner table.
     // Its cap must reuse that exact colour even at a mixed-material join.
+    const h=slope?.height(p)??flat;
     const swatches=this.colors.get(p),color=swatches?.get(h)?.tint??tint;
     if(!swatches)this.colors.set(p,new Map([[h,{tint,n:1}]]));
     else if(!swatches.has(h))swatches.set(h,{tint,n:1});
@@ -163,7 +170,7 @@ export class DuoSurface {
 
   /** Store the owner outline in the same half-edge order as grid.sideAt.
    * A visual bevel never changes which tile a command addresses. */
-  private record(g:Group,points:Vec2[]){
+  private record(g:Group,points:Vec2[],split?:number){
     const n=g.length;
     for(let i=0;i<n;i++){
       const {s,q}=g[i];
@@ -174,7 +181,7 @@ export class DuoSurface {
       // The internal spokes of a shared plateau remain selectable.
       const centre=s.points[0];
       if(n===1){
-        const k=at(.5);
+        const k=split??at(.5);
         sides[indices[3]]=points.slice(0,k+1);
         sides[indices[0]]=points.slice(k);
       }else{
@@ -207,6 +214,7 @@ export class DuoSurface {
       rim=draw(rails,level(floors[0]));cuts=[0,rails.length-1];
     }else if(rails.length===2){
       const p=port(c,delta(a.at,b.at));
+      p.floor=Math.max(level(floors[0]),level(floors[1]));
       const left=draw([a,p],level(floors[0])),right=draw([p,b],level(floors[1]));
       rim={upper:[...left.upper,right.upper[1]],lower:[a.at,c,b.at]};cuts=[0,1,2];
     }else{
@@ -239,9 +247,57 @@ export class DuoSurface {
     }
   }
 
+  /** Work in unmerged fan sectors next to a ramp. The two complete mouths
+   * stay flush with the landings, and each flank meets one exact C–M edge.
+   * Neighbouring flat strips keep their ordinary model port at M. */
+  private rampJunction(w:Wedge[],c:Vec2,salt:number){
+    const core=w.map(()=>[c]);
+    const index=w.findIndex(q=>q.slope);
+    const h=w.map(q=>q.slope?.height(c)??q.h);
+    // When two opposite digs meet here, four walls cannot share the same
+    // vertical segment. Split the contact on the side opposite the slope,
+    // leaving a short passage between the two other flat sectors.
+    if(h.every(isLand)&&(Math.min(h[0],h[2])>Math.max(h[1],h[3])||
+        Math.min(h[1],h[3])>Math.max(h[0],h[2]))){
+      const pivot=(index+2)%4,before=(index+1)%4,after=(index+3)%4;
+      const tip=offset(c,sub(w[pivot].q.center,c),.13);
+      core[pivot]=[tip];core[before]=[tip,c];core[after]=[c,tip];
+      if(h[before]>h[after])this.edge.flank(tip,c,h[before],h[before],h[after],h[after],{tint:this.tint(w[before])});
+      if(h[after]>h[before])this.edge.flank(c,tip,h[after],h[after],h[before],h[before],{tint:this.tint(w[after])});
+    }
+    for(const [i,left] of w.entries()){
+      const j=next(i,4),right=w[j],at=core[i][0];
+      if(!isLand(left.h)||!isLand(right.h))continue;
+      if(left.slope||right.slope){
+        const m=end(left);
+        const l=left.slope?.height(m)??left.h,r=right.slope?.height(m)??right.h,owner=l>r?left:right;
+        // A dug bank may be above the slope at M but below it at C.
+        // Sample the actual upper deck at every vertex, including pins.
+        const a=this.tint(left),b=this.tint(right);
+        const lip={port:owner.grass&&Math.abs(l-r)>.02?this.port(owner,l>r):undefined,
+          tint:(p:Vec2)=>(left.slope?.height(p)??left.h)>(right.slope?.height(p)??right.h)?a(p):b(p)};
+        const cut=left.slope?left.slope.join(this.edge,m,at,right.h,lip):right.slope!.join(this.edge,at,m,left.h,lip);
+        if(cut){core[i].unshift(cut);core[j].push(cut);}
+      }else if(left.h!==right.h){
+        const out=left.h>right.h,owner=out?left:right,p=this.port(owner,out);
+        const tip=port(at,out?delta(p.at,at):delta(at,p.at),true);
+        const rim=this.edge.draw(out?[p,tip]:[tip,p],owner.h,Math.min(left.h,right.h),owner.grass,this.tint(owner),salt);
+        owner.outer[out?owner.outer.length-1:0]=rim.upper[out?0:1];
+      }
+    }
+    for(const [i,q] of w.entries()){
+      if(!isLand(q.h))continue;
+      const rim=[q.outer.at(-1)!,...core[i],q.outer[0]];
+      if(q.slope)q.slope.cap(this.deck,rim,this.tint(q));
+      else this.cap([...q.outer,...core[i]],q);
+      this.record([q],rim,Math.max(1,rim.indexOf(c)));
+    }
+  }
+
   private junction(tile:DualTile){
     const c=tile.center,w=tile.sectors.map(s=>this.wedge(s)),runs=groups(w);
     const salt=variation(this.seed,String(tile.vertex));
+    if(w.some(q=>q.slope))return this.rampJunction(w,c,salt);
     if(!tile.poolMask&&runs.length===4){
       // Two diagonal pits have independent rounded tips. Join the high
       // sectors through the remaining dry polygon, not through a wall.

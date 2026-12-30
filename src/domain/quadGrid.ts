@@ -239,7 +239,7 @@ export abstract class IslandGrid {
     return index;
   }
   // Pick a connected stroke even when a pointer jumps across several faces in one frame.
-  stroke(start:Tile,end:Tile,allowed:(p:Tile)=>boolean=()=>true) {
+  stroke(start:Tile,end:Tile,allowed:(p:Tile,from:Tile)=>boolean=()=>true) {
     if(!this.contains(start)||!this.contains(end))return [];
     const origin=this.center(start),line=sub(this.center(end),origin);
     const distance=(p:Tile)=>Math.abs(cross(line,sub(this.center(p),origin)));
@@ -251,7 +251,7 @@ export abstract class IslandGrid {
         return path.reverse();
       }
       for(const n of this.adjacent(t).sort((a,b)=>distance(a)-distance(b))) {
-        if(!back.has(key(n))&&allowed(n)){queue.push(n);back.set(key(n),t);}
+        if(!back.has(key(n))&&allowed(n,t)){queue.push(n);back.set(key(n),t);}
       }
     }
     return [];

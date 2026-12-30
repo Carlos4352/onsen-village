@@ -11,7 +11,7 @@ import { err, ok, type Tile } from './types';
 import {key,same,roadRoute,jointKind,variation,type Footprint} from './tilemap';
 import {sideStarts,type IslandGrid} from './quadGrid';
 import {coastGrid} from './dualIsland';
-import {baseY,islandElevations} from './coastElevation';
+import {baseY,canCross,islandRelief,rampAt,type Ramp} from './coastElevation';
 import {DualGrid,type DualState,type DualTile} from './dualGrid';
 import {entrances,fitBanks,type Landing} from './quadFit';
 
@@ -57,11 +57,13 @@ function adjoining<P extends {shape:Footprint}>(grid:IslandGrid,pools:readonly P
 
 // A bath has one rim and a single level water surface. Use the same
 // footprint check for previews and commits, including multi-pool joins.
-function terraceError(site:Pick<Coast,'grid'|'elevations'>,shape:Footprint) {
+const slopeWork='坡道可顺坡铺路，请在平地挖掘或砌池';
+function terraceError(site:Pick<Coast,'grid'|'elevations'|'ramps'>,shape:Footprint) {
   if(!site.elevations.length)return;
+  if(shape.cells.some(t=>rampAt(site,t)))return slopeWork;
   const y=baseY(site,shape.cells[0]),{grid}=site;
   if(shape.cells.some(t=>baseY(site,t)!==y))return '池面有高差，请沿同一层台地扩池';
-  if(!shape.outer.edges.some(e=>grid.contains(e.dry)&&!same(e.dry,grid.station)&&baseY(site,e.dry)===y))
+  if(!shape.outer.edges.some(e=>grid.contains(e.dry)&&!same(e.dry,grid.station)&&!rampAt(site,e.dry)&&baseY(site,e.dry)===y))
     return '梯口需要同高的落脚处，请在池岸留一格平地';
 }
 
@@ -69,6 +71,7 @@ function terraceError(site:Pick<Coast,'grid'|'elevations'>,shape:Footprint) {
 export class Coast {
   readonly grid:IslandGrid;
   readonly elevations:readonly number[];
+  readonly ramps:readonly (Ramp|undefined)[];
   private readonly dual:DualGrid;
   private readonly junctions?:DualGrid;
   // Guest route revisions also redraw shores, but never change dual occupancy.
@@ -95,7 +98,9 @@ export class Coast {
     if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('地图编号无效');
     const {coast:c,balance:b}=config;
     this.grid=coastGrid(seed,c.grid);
-    this.elevations=flatFixture?[]:islandElevations(this.grid);
+    const relief=flatFixture?{elevations:[],ramps:[]}:islandRelief(this.grid);
+    this.elevations=relief.elevations;
+    this.ramps=relief.ramps;
     this.water=new CoastWater(bucketCapacity(this.grid,b.water.poolTargetDepthM,c.bucketStepL),b.spring.quality);
     this.dual=new DualGrid(this.grid);
     if(this.grid.primal)this.junctions=new DualGrid(this.grid,'junctions');
@@ -115,7 +120,7 @@ export class Coast {
   private at(t:Tile) { return this.pools.find(p=>p.shape.cells.some(a=>same(a,t))); }
   private onSource(p:Pool) {return p.shape.cells.some(t=>same(t,this.source));}
   private landings(shape:Footprint) {
-    return entrances(this.grid,shape).filter(e=>baseY(this,e.water)===baseY(this,e.dry));
+    return entrances(this.grid,shape).filter(e=>!rampAt(this,e.dry)&&baseY(this,e.water)===baseY(this,e.dry));
   }
   private connects(p:Pool) {
     const {station}=this.grid;
@@ -124,7 +129,8 @@ export class Coast {
     if(p.pinned&&!all.some(e=>p.pinned===e.id))p.pinned=undefined;
     const allowed=all.filter(e=>(!p.pinned||e.id===p.pinned)&&!this.lamps.has(key(e.dry))&&
       this.land.heightAt(e.dry)===0);
-    const route=roadRoute(station,new Set(this.roads.keys()),allowed,t=>this.grid.adjacent(t));
+    const route=roadRoute(station,new Set(this.roads.keys()),allowed,
+      t=>this.grid.adjacent(t).filter(next=>canCross(this,t,next)));
     p.route=route;
     p.door=route?.door??allowed.find(e=>this.roads.has(key(e.dry)))??allowed[0];
   }
@@ -230,6 +236,7 @@ export class Coast {
   private entryPlan(p:Pool,t:Tile,side?:number,positionOnly=false):Result<Landing,string> {
     if(this.guests.uses(p.bath.id))return err('入口使用中，等灵客回站再改');
     const candidate=side===undefined?undefined:this.grid.cell(t).sides[side];
+    if(rampAt(this,candidate))return err('坡道不能当梯口，请选同高的平地');
     if(candidate&&baseY(this,t)!==baseY(this,candidate))return err('梯口两侧要同高，请改选同层的岸边');
     const edge=this.landings(p.shape).find(e=>candidate&&same(e.water,t)&&same(e.dry,candidate));
     if(!edge)return err('这里放不下完整梯槽，请换一边或向外扩池');
@@ -256,6 +263,7 @@ export class Coast {
     if(!t||!this.grid.contains(t))return '请选择岛上的地格';
     if(from&&(!this.grid.contains(from)||!this.lamps.has(key(from))))return '原处没有可移动的装饰';
     if(same(t,this.grid.station))return '这里是车站，请留出通道';
+    if(rampAt(this,t))return '坡道要留给行人和石路，请把装饰放在平地';
     if(this.discovered===undefined)return '先找到泉眼，避免盖住泉脉';
     if(this.at(t))return '池里不能放置装饰';
     if((this.lamps.has(key(t))&&(!from||!same(from,t)))||this.roads.has(key(t)))return '此处已有路或装饰，请换一格或在第一人称下拆除';
@@ -280,6 +288,7 @@ export class Coast {
     if(tool==='bucket'||tool==='lamp')return;
     const p=this.at(t),k=key(t);
     if(same(t,this.grid.station))return '这里是车站，从旁边一格起铺';
+    if((tool==='dig'||tool==='build')&&rampAt(this,t))return slopeWork;
     if(tool==='erase'){
       if(p)return;
       if(this.guests.blocks(t))return '灵客还要沿原路回站，稍后再拆';
@@ -431,7 +440,7 @@ export class Coast {
       const linked=new Set(network);
       for(const p of this.pools)if(p.door&&same(p.door.dry,t))linked.add(key(p.door.water));
       const q=this.grid.cell(t);
-      const mask=q.sides.reduce((m,s,n)=>m|((s?linked.has(key(s)):
+      const mask=q.sides.reduce((m,s,n)=>m|((s?linked.has(key(s))&&canCross(this,t,s):
         same(t,this.grid.station)&&q.points[n].z===0&&q.points[(n+1)%q.points.length].z===0)?1<<n:0),0);
       const ports=sideStarts(q),active=ports.filter(i=>mask&1<<i);
       const kind=ports.length===4?jointKind(ports.reduce((m,i,n)=>m|(mask&1<<i?1<<n:0),0)):
@@ -455,7 +464,7 @@ export class Coast {
       entry:p.type,manual:!!p.pinned,pinned:p.pinned,status:this.status(p),busy:this.guests.uses(p.bath.id),
       parts:fitBanks(p.shape,p.door,p.type),candidates:this.landings(p.shape),
     }));
-    return {tick:this.clock,seed:this.seed,grid:this.grid,station:this.grid.station,elevations:this.elevations,
+    return {tick:this.clock,seed:this.seed,grid:this.grid,station:this.grid.station,elevations:this.elevations,ramps:this.ramps,
       revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.grid.survey,holes,
       center,seatAreaM2:c.guests.seatAreaM2,centerRadiusM:c.guests.centerRadiusM,
       pools,roads,lamps:Array.from(this.lamps.values(),t=>({...t})),...this.water.snapshot(),
@@ -500,14 +509,28 @@ export function proposedSeats(v:CoastView,t:Tile):number|undefined {
   return plan?.pool?.busy?undefined:plan?.seats;
 }
 
+const roadObstacles=(v:CoastView)=>[...v.holes,...v.lamps,...v.pools.flatMap(p=>p.shape.cells)];
+
+/** A stroke may start or finish on an existing road, including the station. */
+export function roadAllowed(v:CoastView,t:Tile){
+  return v.grid.contains(t)&&!roadObstacles(v).some(other=>same(t,other));
+}
+
+function traceRoad(v:CoastView,start:Tile,end:Tile,blocked:ReadonlySet<string>){
+  if(blocked.has(key(start))||blocked.has(key(end)))return [];
+  return v.grid.stroke(start,end,(t,from)=>!blocked.has(key(t))&&canCross(v,from,t));
+}
+export function roadStroke(v:CoastView,start:Tile,end:Tile){
+  return traceRoad(v,start,end,new Set(roadObstacles(v).map(key)));
+}
+
 /** A guidance overlay only. A suggested path never lets a passenger use an unbuilt tile. */
 export function proposeRoad(v:CoastView,pool:CoastView['pools'][number]){
-  const blocked=new Set([...v.holes,...v.lamps,...v.pools.flatMap(p=>p.shape.cells)].map(key));
-  const allowed=(t:Tile)=>!blocked.has(key(t));
   const doors=pool.manual?(pool.door?[pool.door]:[]):pool.candidates;
+  const blocked=new Set(roadObstacles(v).map(key));
   const built=new Set(v.roads.map(key));
   const cost=(path:Tile[])=>path.reduce((s,t)=>s+(built.has(key(t))?1:5),0);
-  return doors.filter(d=>allowed(d.dry)).map(d=>v.grid.stroke(v.station,d.dry,allowed))
+  return doors.map(d=>traceRoad(v,v.station,d.dry,blocked))
     .filter(p=>p.length).sort((a,b)=>cost(a)-cost(b))[0]??[];
 }
 
@@ -523,10 +546,15 @@ export function roadWork(v:CoastView,focus?:Tile) {
   const fixed=new Set(v.pools.flatMap(p=>p.shape.cells).map(key));
   if(v.source)fixed.add(key(v.source));
   const obstructions=new Set([...v.holes,...v.lamps].map(key));
-  const plans=pool.candidates.filter(d=>!pool.pinned||pool.pinned===d.id)
-    .map(d=>v.grid.stroke(v.station,d.dry,t=>!fixed.has(key(t))))
+  const doors=pool.candidates.filter(d=>!pool.pinned||pool.pinned===d.id);
+  const blockers=(avoid:ReadonlySet<string>)=>doors.map(d=>traceRoad(v,v.station,d.dry,avoid))
     .filter(path=>path.length)
-    .map(path=>path.filter(t=>obstructions.has(key(t))))
-    .sort((a,b)=>a.length-b.length);
-  return {pool,remaining,clear:plans[0]?.[0]};
+    .map(path=>path.filter(t=>obstructions.has(key(t))||fixed.has(key(t))))
+    .sort((a,b)=>a.length-b.length)[0];
+  const plan=blockers(fixed);
+  if(plan||!v.ramps.length)return {pool,remaining,clear:plan?.[0]};
+  // A pool can occupy the only landing. Only suggest reclaiming a pool
+  // tile once every detour (including removable holes/props) has failed.
+  const clear=blockers(new Set(v.source?[key(v.source)]:[]))?.[0];
+  return {pool,remaining,clear,blockedByPool:!!clear&&fixed.has(key(clear))};
 }

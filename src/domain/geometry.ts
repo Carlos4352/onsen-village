@@ -4,7 +4,7 @@ export type PolygonError = 'SELF_INTERSECTION' | 'OUT_OF_BOUNDS' | 'TOO_NARROW' 
 const EPS = 1e-9;
 const cross = (a: Vec2, b: Vec2, c: Vec2) => (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
 const onSegment = (a: Vec2, b: Vec2, p: Vec2) => Math.abs(cross(a, b, p)) < EPS && p.x >= Math.min(a.x, b.x) - EPS && p.x <= Math.max(a.x, b.x) + EPS && p.z >= Math.min(a.z, b.z) - EPS && p.z <= Math.max(a.z, b.z) + EPS;
-function intersects(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
+export function intersects(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
   const abC = cross(a, b, c), abD = cross(a, b, d), cdA = cross(c, d, a), cdB = cross(c, d, b);
   return ((abC > EPS && abD < -EPS) || (abC < -EPS && abD > EPS)) && ((cdA > EPS && cdB < -EPS) || (cdA < -EPS && cdB > EPS)) || onSegment(a, b, c) || onSegment(a, b, d) || onSegment(c, d, a) || onSegment(c, d, b);
 }

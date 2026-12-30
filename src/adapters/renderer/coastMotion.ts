@@ -3,7 +3,7 @@ import type {CoastAssets} from './coastAssets';
 import {CoastAttendant} from './coastAttendant';
 export {buildAttendant} from './coastAttendant';
 import type {CoastTool,CoastView} from '../../domain/coast';
-import {baseY,surfaceY} from '../../domain/coastElevation';
+import {baseY,groundY,surfaceY} from '../../domain/coastElevation';
 import type {Visit} from '../../domain/coastGuests';
 import {crossing,gap,offset,standingPoint,sub,type Quad} from '../../domain/quadGrid';
 import {same,variation} from '../../domain/tilemap';
@@ -67,10 +67,10 @@ export function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:nu
       const f=move.onSteps?(step>0?alpha:1-alpha):1;
       y=y+(level-y)*f;
     }else{
-      // The stair occupies the lower half of this shared road. Clear its
-      // last tread before crossing the rim, in both directions of travel.
-      const rise=baseY(view,g.steps[g.index+step])-startY;
-      y+=rise*(rise>0?T.MathUtils.smoothstep(alpha,.12,.5):T.MathUtils.smoothstep(alpha,.5,.88));
+      // Each half-leg belongs to one side of the shared crossing. Sample
+      // the walker's actual position so the climb reverses on the way home.
+      const tile=g.steps[alpha<.5?g.index:g.index+step];
+      y=groundY(view,tile,position)+.13+float;
     }
   }else if(g.stage==='bathing'){
     const pool=view.pools.find(p=>p.id===g.poolId)!;
@@ -137,7 +137,7 @@ export class CoastMotion {
     this.actionTime=time;
     this.impact.position.set(point.x,groundY+.06,point.z);
   }
-  update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera,groundY=surfaceY(view,view.grid.at(p))) {
+  update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera,groundY=surfaceY(view,view.grid.at(p),p)) {
     const since=time-this.actionTime;
     this.impact.visible=since<.6;
     this.impact.scale.setScalar(.26+since*1.5);

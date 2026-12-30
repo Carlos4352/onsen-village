@@ -4,11 +4,11 @@ import {lookRate} from '../ports/coastLens';
 import {CoastCameraPanel} from '../ui/coastCameraPanel';
 import {CoastSession,approach,coastKey,dualCoastKey,mapRestriction,type CoastSave} from '../application/coastSession';
 import {CoastRenderer,type CoastCameraState,type GridOverlay} from '../adapters/renderer/coastRenderer';
-import {aimAtGround,mapTilt,stepEyeLevel} from '../adapters/renderer/coastCamera';
+import {aimAtGround,mapHome,mapTilt,stepEyeLevel} from '../adapters/renderer/coastCamera';
 import {LocalSaveStore} from '../adapters/persistence/save';
 import {coastConfig as originalConfig,terraceConfig,validateContent} from '../content/load';
-import {tools,bucketIntent,roadWork,type CoastAction,type CoastTool} from '../domain/coast';
-import {baseY,surfaceY} from '../domain/coastElevation';
+import {tools,bucketIntent,roadAllowed,roadStroke,roadWork,type CoastAction,type CoastTool} from '../domain/coast';
+import {groundY,surfaceY} from '../domain/coastElevation';
 import {gap,mid,offset,sub} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {clamp,type Tile,type Vec2} from '../domain/types';
@@ -17,7 +17,7 @@ import {aim,startMode,waypoint,poolName,previewTitles,type CoastMode,type Garden
 import {CoastHud} from '../ui/coastHud';
 
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
-type Hit={tile:Tile;side:number};
+type Hit=NonNullable<ReturnType<CoastRenderer['pick']>>;
 
 export async function startCoast(root:HTMLElement,scene?:string|null) {
   validateContent();
@@ -65,14 +65,15 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const abort=new AbortController(),{signal}=abort;
   let mode=app.setView(terrain||overview?'map':preview?'first':startMode(opts));
   let guide:Waypoint|undefined;
-  const ground=()=>app.view.elevations.length?surfaceY(app.view,grid.at(app.position)):0;
+  const ground=()=>app.view.elevations.length?surfaceY(app.view,grid.at(app.position),app.position):0;
   let eyeFloor=ground();
-  const home=()=>({x:app.position.x-grid.width*.5,z:app.position.z-grid.depth*.512-ground()/Math.tan(mapTilt)});
+  const inland=app.view.elevations.length>0;
+  const home=()=>mapHome(grid.width,grid.depth,app.position,ground(),inland);
   const nearStart=()=>app.view.elevations.length>0&&!app.view.source&&gap(app.position,grid.center(grid.station))<app.reach;
   const mapStart=()=>nearStart()?{x:0,z:0}:home();
   let paused=terrain||preview==='camera',speed=1,zoom=overview?1.12:1,pan=overview?{x:0,z:0}:mapStart();
   let lens=loadLens();
-  const aimHere=(p:Vec2,eye=lens.eye)=>aim(app.position,p,eye+eyeFloor-baseY(app.view,grid.at(p)));
+  const aimHere=(p:Vec2)=>aim(app.position,p,lens.eye+eyeFloor-groundY(app.view,grid.at(p),p));
   const pond=preview==='water'?mid(grid.center(app.view.pools[0].door!.water),grid.center(app.view.pools[1].door!.water)):
     preview==='camera'?waypoint(app.view,'bucket',app.position)?.point:undefined;
   const initial=aimHere(pond??grid.center(app.view.source??grid.survey[0]));
@@ -146,8 +147,8 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const changeLens=(next:typeof lens)=>{
     // Raising the eye should not make the player select a different tile.
     if(lens.eye!==next.eye){
-      const at=aimAtGround(pose(),baseY(app.view,hover?.tile));
-      if(at)pitch=aimHere(at,next.eye).pitch;
+      const at=hover?.point??aimAtGround(pose());
+      if(at)pitch=aim(app.position,at,next.eye+eyeFloor-(hover?.point.y??0)).pitch;
     }
     lens=next;dirty=true;
     renderer.pose(pose());
@@ -464,25 +465,21 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(!h){hud.message('请选择岛上的地格',true);return;}
     if(tool==='road'){
       if(!app.view.source){hud.message('切到第一人称，先挖出泉眼',true);return;}
-      if(!roadAllowed(h.tile)){hud.message('请从平地或已有道路起铺',true);return;}
+      if(!roadAllowed(app.view,h.tile)){hud.message('请从空地、坡道或已有道路起铺',true);return;}
       pointer=e.pointerId;canvas.setPointerCapture(pointer);
       stroke=[h.tile];dirty=true;return;
     }
     interact(h);
   },{signal});
-  function roadAllowed(tile:Tile){
-    const view=app.view;
-    return !view.holes.some(t=>same(t,tile))&&!view.lamps.some(t=>same(t,tile))&&
-      !view.pools.some(p=>p.shape.cells.some(t=>same(t,tile)));
-  }
   function extendStroke(tile:Tile){
     const last=stroke.at(-1);
-    if(!last||same(last,tile)||!roadAllowed(tile))return;
-    const path=grid.stroke(last,tile,roadAllowed);
+    if(!last||same(last,tile)||!roadAllowed(app.view,tile))return;
+    const path=roadStroke(app.view,last,tile);
     if(path.length){stroke.push(...path.slice(1));dirty=true;}
   }
   function panBy(dx:number,dz:number){
-    pan={x:clamp(pan.x+dx,-grid.width*.6,grid.width*.6),z:clamp(pan.z+dz,-grid.depth*.6,grid.depth*.6)};
+    const sign=inland?-1:1;
+    pan={x:clamp(pan.x+sign*dx,-grid.width*.6,grid.width*.6),z:clamp(pan.z+sign*dz,-grid.depth*.6,grid.depth*.6)};
   }
   canvas.addEventListener('pointermove',e=>{
     if(mode!=='map'||pointer!==undefined&&pointer!==e.pointerId)return;

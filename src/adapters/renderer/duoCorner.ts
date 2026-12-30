@@ -4,7 +4,8 @@ import type {Vec2} from '../../domain/types';
 
 /** A strip runs with the upper surface on the left in XZ. Neighbouring
  * patches share the same port object. Only a free end may taper to a pin. */
-export type Port={at:Vec2;out:Vec2;pin?:boolean;width?:number};
+export type Port={at:Vec2;out:Vec2;pin?:boolean;width?:number;floor?:number;grade?:{top:number;base:number}};
+export type TurfLip={port?:Port;tint:Tint};
 export const right=({x,z}:Vec2)=>({x:z,z:-x});
 const turn=({x,z}:Vec2,a:number)=>({x:x*Math.cos(a)-z*Math.sin(a),z:x*Math.sin(a)+z*Math.cos(a)});
 export const port=(at:Vec2,towards:Vec2,pin=false):Port=>({at,out:right(unit(towards)),pin});
@@ -76,12 +77,12 @@ export class MeshWriter {
   private readonly uv:number[]=[];
   protected readonly world:number[]=[];
   readonly faces:number[]=[];
-  add(p:Vec2,h:number,c:T.Color,nx=0,ny=1,nz=0,u=0,v=0,tx=1,tz=0,w=-1){
+  add(p:Vec2,h:number,c:T.Color,nx=0,ny=1,nz=0,u=0,v=0,tx=1,tz=0,w=-1,ty=0){
     const id=this.positions.length/3;
     this.positions.push(p.x,h,p.z);
     this.colors.push(c.r,c.g,c.b);
     this.normals.push(nx,ny,nz);
-    this.tangent.push(tx,0,tz,w);
+    this.tangent.push(tx,ty,tz,w);
     this.uv.push(u,v);
     this.world.push(p.x/1.35,p.z/1.35);
     return id;
@@ -183,12 +184,29 @@ export class CornerBatch extends MeshWriter {
   }
   override geometry(){this.unwrap();this.splitEnds();return super.geometry();}
   constructor(readonly template:DuoCorner,private readonly showPieces=false){super();}
+  /** A ramp flank tapers to its C endpoint. Keep the playable fan intact
+   * and use the original grass profile beneath the shared midpoint. */
+  flank(a:Vec2,b:Vec2,topA:number,topB:number,baseA:number,baseB:number,lip:TurfLip){
+    const dir=sub(b,a);
+    const section=(at:Vec2,top:number,base:number):Port=>({
+      ...(lip.port?.at===at?lip.port:port(at,dir,true)),grade:{top,base},width:.72,
+    });
+    this.draw([section(a,topA,baseA),section(b,topB,baseB)],topA,baseA,true,lip.tint,0);
+  }
   draw(rails:Port[],hi:number,floor:number|number[],grass:boolean|((p:Vec2)=>boolean),tint:Tint,salt:number,coast=false,cap?:Vec2):Rim {
     const {vertices,faces,inset}=this.template;
-    const upper=rails.map(s=>crest(s,inset)),lower=rails.map(s=>s.at);
+    const lower=rails.map(s=>s.at);
     const full=rails.length===6;
     const beds=Array.isArray(floor)?floor:rails.slice(1).map(()=>floor);
     const lo=Math.max(...beds);
+    // Three 25 cm digs in an 80 cm rise leave only 5 cm of wall. Shrink
+    // the full cross-section there, with an identical scale at both ports
+    // of a join, so the rock course cannot turn inside out.
+    const scales=rails.map((s,i)=>{
+      const bottom=s.floor??(i===0?beds[0]:i===rails.length-1?beds.at(-1)!:lo);
+      return Math.min(1,5*(s.grade?s.grade.top-s.grade.base:hi-bottom));
+    });
+    const upper=rails.map((s,i)=>s.grade?s.at:crest(s,inset*scales[i]));
     const split=(k:number)=>k>0&&k<beds.length&&beds[k-1]!==beds[k];
     const run=[0],points:[number,number][]=[];
     for(let i=1;i<lower.length;i++)run.push(run[i-1]+gap(lower[i-1],lower[i]));
@@ -198,8 +216,10 @@ export class CornerBatch extends MeshWriter {
       const src=vertices[i],s=rails[station],normal=s.pin&&i<30?rails[station===0?1:station-1].out:s.out;
       const rock=i>=30,control=i===42||i===43;
       const relief=control&&!split(station)?Math.min(1,(hi-lo)/.75,gap(lower[2],lower[3])/.15):0;
-      const depth=control?vertices[(salt&1)?85-i:i].depth*relief:src.depth;
-      const h=s.pin&&i<36?hi:i>=36?(control?(hi-.15+lo)*.5:base):hi-src.dy;
+      const scale=scales[station];
+      const depth=control?vertices[(salt&1)?85-i:i].depth*relief:src.depth*scale;
+      const top=s.grade?.top??hi;
+      const h=s.pin&&i<36?top:i>=36?(control?(hi-.15*scale+lo)*.5:s.grade?.base??base):top-src.dy*scale;
       const point=src.dy===0?upper[station]:crest(s,depth);
       const color=rock?src.rgb.clone():tint(upper[station]);
       if(control){
@@ -252,12 +272,13 @@ export class CornerBatch extends MeshWriter {
     }else{
       // Only two terminals. Four profile quads plus one unbroken rock quad.
       this.strips++;
+      const rock=rails.map(s=>!s.grade||s.grade.top>s.grade.base);
       for(let j=0;j<7;j++){
         put(j*6,0);put(j*6+5,1);
         if(j===4||j===6)continue;
         const k=first+j*2;
-        if(j===5||!rails[0].pin)this.faces.push(k,k+1,k+2);
-        if(j===5||!rails[1].pin)this.faces.push(k+1,k+3,k+2);
+        if(j===5?rock[0]:!rails[0].pin)this.faces.push(k,k+1,k+2);
+        if(j===5?rock[1]:!rails[1].pin)this.faces.push(k+1,k+3,k+2);
       }
     }
     return {upper,lower};

@@ -1,11 +1,11 @@
 import {expect,test} from '@playwright/test';
 import {OrthographicCamera,Vector3} from 'three/webgpu';
 import {CoastSession,dualCoastKey} from '../../src/application/coastSession';
-import {baseY,surfaceY} from '../../src/domain/coastElevation';
+import {baseY,rampAt,surfaceY} from '../../src/domain/coastElevation';
 import {proposeRoad} from '../../src/domain/coast';
 import rules from '../../data/balance.json' with {type:'json'};
 import type {Tile,Vec2} from '../../src/domain/types';
-import {frameMap,mapTilt} from '../../src/adapters/renderer/coastCamera';
+import {frameMap,mapHome} from '../../src/adapters/renderer/coastCamera';
 import coast from '../../data/coast.json' with {type:'json'};
 
 for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺、走近挖掘、俯视建造、首单与重放',async({page},info)=>{
@@ -99,9 +99,9 @@ for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺�
   expect(tile).toEqual({i:268,j:0});
   await press('m');
   const {width,height}=page.viewportSize()!,camera=new OrthographicCamera(-1,1,1,-1,.06,150);
-  const {x,z}=opened.position;
-  const ground=surfaceY(opened.view,grid.at(opened.position));
-  frameMap(camera,width/height,grid.width,grid.depth,1,{x:x-grid.width*.5,z:z-grid.depth*.512-ground/Math.tan(mapTilt)});
+  const ground=surfaceY(opened.view,grid.at(opened.position),opened.position);
+  const pan=mapHome(grid.width,grid.depth,opened.position,ground,true);
+  frameMap(camera,width/height,grid.width,grid.depth,1,pan,true);
   const project=(p:Vec2,tile:Tile):[number,number]=>{
     const screen=new Vector3(p.x,baseY(opened.view,tile),p.z).project(camera);
     return [(screen.x+1)*width/2,(1-screen.y)*height/2];
@@ -118,7 +118,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺�
     const [x,y]=xy(q.id);
     return x>width*.28&&x<width*.68&&y>height*.3&&y<height*.62&&
       !path.some(t=>t.i===q.id.i)&&!(view.holes.some(t=>t.i===q.id.i))&&
-      grid.at(opened.position)?.i!==q.id.i&&q.fan!.sectors.length===5;
+      !rampAt(view,q.id)&&grid.at(opened.position)?.i!==q.id.i&&q.fan!.sectors.length===5;
   });
   const [parcel,to]=free;
   await press('7');

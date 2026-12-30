@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu';
 import type {CoastView} from '../../domain/coast';
-import {baseY} from '../../domain/coastElevation';
+import {baseY,groundY,rampAt,terraceStepM} from '../../domain/coastElevation';
 import {pointInPolygon} from '../../domain/geometry';
 import {bindSquare,mapSquare} from '../../domain/quadCage';
 import {gap,mid,standingPoint,sub} from '../../domain/quadGrid';
@@ -9,9 +9,10 @@ import {drawDecoration} from './garden';
 import {Batch,CoastAssets,clearInstances} from './coastAssets';
 import {DualGroundTemplate,TurfBridges,type GroundPaint} from './coastDual';
 import {LawnDetail} from './coastVerge';
+import {plantGrove} from './coastGrove';
 import {DuoCorner} from './duoCorner';
 import {shoreBacking} from './duoShore';
-import {DuoSurface} from './duoSurface';
+import {DuoSurface,turfDrop} from './duoSurface';
 import {ExcavationWalls} from './coastExcavation';
 import {Surface,pavedPath,roundedCorner} from './coastMasonry';
 import type {Tile,Vec2} from '../../domain/types';
@@ -93,19 +94,22 @@ export class CoastTerrain {
     const paths=new Map(view.roads.map(t=>[key(t),t]));
     const modern=!!view.grid.primal;
     const raised=view.elevations.length>0;
+    // Warmer grass on the exposed ridges, without tint changes along any
+    // continuous meadow. The middle of a ramp takes the two adjacent hues.
+    const grass=new T.Color(),low=new T.Color(0x5db247),high=new T.Color(0x8cbb4c);
     for(const q of view.grid.cells) {
       const k=key(q.id),depth=holes.get(k)??0;
       if(filled.has(k))continue;
       // Apply the grass/flagstone clearance *after* the sum. A cut exactly
       // down to the next terrace must share its vertices without a 4 cm lip.
-      const height=baseY(view,q.id)+depth-(raised||!depth ? .04 : 0);
-      const color=depth?0x956041:survey.has(k)?0xe0ac44:0x5db247;
+      const y=baseY(view,q.id),height=y+depth-(raised||!depth ? turfDrop : 0);
+      const color=depth?0x956041:survey.has(k)?0xe0ac44:grass.lerpColors(low,high,y/(2*terraceStepM)).getHex();
       paint.set(k,{height,color,tint:modern?Math.max(.7,1+.18*depth):1});
     }
     const height=(t:Tile)=>paint.get(key(t))?.height??baseY(view,t)-.5;
     const bridges=new TurfBridges(),walls=new ExcavationWalls(),wet=new Set(view.groundTiles.filter(p=>p.poolMask).flatMap(p=>p.sectors.map(s=>key(s.tile))));
     if(modern&&!this.corner)throw Error('缺少潮见岛共用角件 duo_corner');
-    const fitted=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed,this.showPieces).build():undefined;
+    const fitted=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed,this.showPieces,view.ramps).build():undefined;
     this.fittedOutline=fitted?.outline;
     if(fitted){
       const cliff=new T.Mesh(fitted.edge,this.cliff!);
@@ -118,11 +122,22 @@ export class CoastTerrain {
     for(const q of view.grid.cells) {
       const k=key(q.id),y=height(q.id),salt=variation(view.seed,k);
       const digging=holes.has(k),pool=filled.has(k),road=paths.get(k);
+      const ramp=rampAt(view,q.id);
+      const grassY=(p:Vec2)=>ramp?groundY(view,q.id,p)-turfDrop:y;
       if(q.fan?.boundary)shoreBacking(terrain,q,y);
       const color=paint.get(k)?.color??0x35575a;
       for(let i=0;i<q.points.length;i++){
         const a=q.points[i],b=q.points[(i+1)%q.points.length],s=q.sides[i];
         const below=s?height(s):-3.25;
+        // The bank stays level. Close only the part of the sloping flank
+        // above the rim or below the bottom of this neighbouring bath.
+        if(ramp&&s&&filled.has(key(s))){
+          const rim=baseY(view,s)-.025;
+          terrain.taper(a,b,rim,rim,grassY(a),grassY(b));
+          terrain.taper(b,a,grassY(b),grassY(a),below,below);
+          continue;
+        }
+        if(pool&&rampAt(view,s))continue;
         // The top of a lower bath stops at its own rim. Close the exposed
         // strip above that rim without extending or scaling the bank rig.
         if(modern&&!pool&&s&&filled.has(key(s))&&y>baseY(view,s))
@@ -153,24 +168,26 @@ export class CoastTerrain {
         // Fewer stems grow in the shadow of a placed ornament.
         const occupied=occupiedTiles.has(k);
         const rim=fitted?.outline(q.id);
-        const count=occupied?1:2+salt%4;
+        const count=occupied||ramp?1:2+salt%4;
         for(let i=0;i<count;i++){
           const p=mapSquare(bindSquare(rng(i*3)*.84+.08,rng(i*3+1)*.82+.09),q.fan?.sectors[(salt+i)%q.fan.sectors.length].points??q.points);
           if(rim&&!pointInPolygon(p,rim))continue;
+          if(ramp&&gap(p,q.center)<.4)continue;
           const size=.47+.58*rng(i*3+2),turn=6.28*rng(i+33);
           const tint=i%2?0xf5e889:0xd1efa2;
           const kind=i===0&&!occupied&&salt%4===0?(salt%8?'cream':'gold'):i%2?'tuft':'clover';
           const s=kind==='tuft'?size*.91:size;
-          batch.herb(kind,kind==='cream'||kind==='gold'?0xffffff:tint,p.x,y,p.z,s,s,s,turn);
+          batch.herb(kind,kind==='cream'||kind==='gold'?0xffffff:tint,p.x,grassY(p),p.z,s,s,s,turn);
           if(i===1&&!occupied&&salt%3===0){
             const q2=mapSquare(bindSquare(rng(i*3)*.73+.11,rng(i*3+1)*.73+.19),q.fan?.sectors[(salt+i)%q.fan.sectors.length].points??q.points);
             if(rim&&!pointInPolygon(q2,rim))continue;
-            batch.herb('tuft',0xfde6a0,q2.x,y,q2.z,.57,.61,.62,turn+1.82);
+            batch.herb('tuft',0xfde6a0,q2.x,grassY(q2),q2.z,.57,.61,.62,turn+1.82);
           }
         }
       }
     }
-    this.lawn.apply(mesh,view,paving.footprints,batch);
+    this.lawn.apply(mesh,view,paving.footprints,batch,this.showPieces?undefined:fitted?.edge);
+    plantGrove(view,batch,kit);
     for(const patch of view.groundTiles){
       for(const [i,sector] of patch.sectors.entries()){
         if(patch.states[i]!=='pool')continue;

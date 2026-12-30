@@ -63,6 +63,6 @@ test('离线开始页进入高差图初次开张，第一人称接待首客后�
   await expect(game).toHaveAttribute('data-view','first',{timeout:45000});
   await expect(game).not.toHaveAttribute('data-preview');
   await expect(page.locator('.co-money')).toHaveText('240');
-  expect(JSON.parse((await save())!).payload).toMatchObject({layout:'terraces',actions:[]});
+  expect(JSON.parse((await save())!).payload).toMatchObject({layout:'slopes',actions:[]});
   expect(errors).toEqual([]);
 });

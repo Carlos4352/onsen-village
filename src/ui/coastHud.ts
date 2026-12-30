@@ -3,7 +3,7 @@ import {poolName,previewTitles,type CoastMode,type GardenMode,type Waypoint,type
 import {mapRestriction,type CoastSession} from '../application/coastSession';
 import {CoastActivity} from './coastActivity';
 import {gap,sub} from '../domain/quadGrid';
-import {baseY} from '../domain/coastElevation';
+import {baseY,rampAt,terraceStepM} from '../domain/coastElevation';
 import {tools,bucketPreview,constructionSite,type roadWork,discardError,type CoastTool,type CoastView} from '../domain/coast';
 import type {Tile,Vec2} from '../domain/types';
 import {key,same} from '../domain/tilemap';
@@ -268,7 +268,8 @@ export class CoastHud {
         '空桶先按 R 找泉眼，E 走近，F 取水。再按 R 回看要补水的池。';
     }
     if(road&&p?.candidates.length){
-      if(road.clear)help=field?'按 R 看向障碍，E 走近后用 5 拆填。清理完再按 4 继续铺路。':'用 9 移走装饰，或按 M 回第一人称，走近后用 5 拆填。';
+      if(road.blockedByPool)help=field?'汤池占了通道。按 R 看向阻路池格，走近后用 5 拆除、回填。':'汤池占了通道。按 M 回现场，走近标出的池格，用 5 拆除、回填。';
+      else if(road.clear)help=field?'按 R 看向障碍，E 走近后用 5 拆填。清理完再按 4 继续铺路。':'用 9 移走装饰，或按 M 回第一人称，走近后用 5 拆填。';
       else if(!road.remaining.length)help='这段岸线没有可铺的路线。换一个梯位，或向站台一侧扩池。';
       else if(field)help='R 看下一处金点，E 绕开池岸走近，按 F 铺路。也可按住 F 边走边铺。';
     }
@@ -280,7 +281,7 @@ export class CoastHud {
     this.set('.co-number',field?(number==='成'?'完成':number+' / 04'):'45°');
     if(!field&&this.root.dataset.preview==='terrain')help='仅限验收样地 · 按 1 后点格试挖，按 7 放摆件。不会写入经营进度。';
     const overview=!field&&!v.source&&this.root.dataset.preview==='heights';
-    if(overview)help='指向草地查看高度，滚轮缩放，按 G 查看格线。按 M 回到站台，从金色区域开始探泉。';
+    if(overview)help='草坡连接低地、中地和高地，每层相差 0.8 米。指向地面看高度，G 看网格，M 回现场探泉。';
     this.set('.co-title',field?title:overview?'潮见岛台地':v.source?'布置庭院':'先回现场探泉');this.set('.co-instruction',help);
     this.get('.co-progress').style.setProperty('--steps',String(Number(number)||4));
     this.set('.co-money',String(v.money.cashMon));
@@ -388,8 +389,9 @@ export class CoastHud {
       detail=(hole?'已挖 '+(-hole.height).toFixed(2)+' 米 · ':'')+site.warning;
     if(hover&&v.elevations.length&&!walking&&garden!=='catalog'&&
       (!field||!state.reachError&&['dig','build','entry','road'].includes(tool))){
-      const height=baseY(v,hover);
-      const level=height?'台地 +'+height.toFixed(2)+' 米':'平地 0 米';
+      const height=baseY(v,hover),ramp=rampAt(v,hover);
+      const level=ramp?'坡道 '+ramp.bottom.toFixed(2)+' → '+(ramp.bottom+terraceStepM).toFixed(2)+' 米 · 可顺坡铺路':
+        height?(height>terraceStepM?'高地':'中地')+' +'+height.toFixed(2)+' 米':'低地 0 米';
       detail=overview?level+' · '+v.grid.cell(hover).area.toFixed(2)+' ㎡'+(hole?' · '+hole.hint:''):level+' · '+detail;
     }
     if(walking)detail='正在绕行走近 · E、WASD 或转头取消';
@@ -421,7 +423,7 @@ export class CoastHud {
         this.mark('co-source','泉眼',v.grid.center(v.source),1.53);
       }
       if(road){
-        if(road.clear)this.mark('co-stop',field?'待拆填':'路障',v.grid.center(road.clear),baseY(v,road.clear)+.45);
+        if(road.clear)this.mark('co-stop',road.blockedByPool?'池格挡路':field?'待拆填':'路障',v.grid.center(road.clear),baseY(v,road.clear)+.45);
         for(const t of road.remaining)this.mark('co-dot','',v.grid.center(t),baseY(v,t)+.09);
       }
       for(const t of route)this.mark('co-dot co-stroke','',v.grid.center(t),baseY(v,t)+.1);

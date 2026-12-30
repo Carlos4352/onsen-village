@@ -15,7 +15,7 @@
 | `/?view=map&dual=0&seed=1` | 关闭格线看坑沿、池岸与地面接缝。普通入口 `/?seed=1` 从第一人称开始，M 切换俯视。 |
 | `/?grid=legacy&seed=1` | 旧版潮见岛对照。固定演示 `preview=camera` 与 `preview=water` 仍用原有布局，`preview=first` 默认从台地开局。叠翠岛已暂停。 |
 
-高差图使用 `bor-onsen-coast-terraces`，指定种子时加 `-<seed>`。指令载荷带 `layout: 'terraces'`。保留原平面对偶图的 `bor-onsen-coast-dual-v1` 存档，不读、不改、不迁移。
+三层台地使用 `bor-onsen-coast-slopes`，指定种子时加 `-<seed>`。指令载荷带 `layout: 'slopes'`。旧高差图的 `bor-onsen-coast-terraces` 和平面对偶图的 `bor-onsen-coast-dual-v1` 各自保留，不读、不改、不迁移。
 
 ## 一块地怎么组成
 

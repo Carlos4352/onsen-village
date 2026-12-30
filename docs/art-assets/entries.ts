@@ -127,7 +127,9 @@ export const entries: Entry[] = [
 
   code(generated, 'duo_pose', '共用草岩角件变形', renderer+'duoCorner.ts', 'class DuoCorner', '按同一角件的九个绑定点拟合转角，共享竖直接缝与连续法线。'),
   code(generated, 'duo_surface', '对偶地块草皮与岩壁', renderer+'duoSurface.ts', 'class DuoSurface', '天然台地叠加逐铲挖深。按最终高差裁去遮挡面，同高交点共用边界和颜色。'),
-  code(generated, 'coast_relief', '潮见岛台地', 'src/domain/coastElevation.ts', 'function islandElevations', '按种子和共边距离确定每块地的高度。站台为零，每级 0.25 米。'),
+  code(generated, 'coast_relief', '潮见岛台地', 'src/domain/coastElevation.ts', 'function islandRelief', '以站台为零，按地图种子划分 0、0.8、1.6 米三层平地，为每片台地保留通行的草坡。'),
+  code(generated, 'duo_ramp', '草坡和两侧岩肩', renderer+'duoRamp.ts', 'class RampDeck', '对偶格两端接平地，草面沿三角扇升高。坡肩用 duo_corner 随落差收尖，铺石和挖掘沿用同一断面。'),
+  code(generated, 'coast_grove', '台地野生花木', renderer+'coastGrove.ts', 'function plantGrove', '复用 G01 海松、G02 绣球花和 G03 翠竹。避开上下坡口，施工处及相邻地块让出空间。'),
   code(generated, 'duo_shore', '海岸收口与潮线', renderer+'duoShore.ts', 'function shoreRails(', '海面裁切和草岩边缘共享同一条曲线，挖到潮线下时补齐断面。'),
   code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组母件，按 shoulders 调过渡色。'),
   code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '检查直边、斜切、较急转角的过渡和连坑土壁。'),
