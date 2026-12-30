@@ -1,6 +1,6 @@
 # 海雾汤庭 · 露天经营交接
 
-**策划交接先读[从第一铲到温泉街](README.md)。** 看[三项设计决定](README.md#已确定的三件事)和[可点选的科技树](onsen-tech-tree.html)。新版探泉、水务和经营扩展共用这一套提案。下面的实机步骤仍按已发布的玩法复验。
+[下一版玩法总案](README.md) · [已定规则](README.md#已确定的三件事) · [科技树前置](onsen-tech-tree.html)。本页区分现版实机和独立小样。
 
 **接手目标**　让玩家站在池边就能判断下一铲挖哪里、这口池为什么没人来、这位客人为什么多付了钱。先保住从站台走到第一笔浴资的完整体验，再逐段改进。
 
@@ -34,7 +34,7 @@
 
 | 想查的问题 | 去哪里看 |
 |---|---|
-| 选址怎么影响经营，什么情况下留住小池 | [主循环与三个小循环](outdoor-loop.md) |
+| 选址怎么影响经营，什么情况下留住小池 | [开店、选址与扩池](outdoor-loop.md) |
 | 下一版，如何探到第二眼、混泉、清池 | [探泉小样](spring-discovery/prototype.html) · [找泉](spring-discovery/README.md) · [水务](spring-discovery/systems.md) · [省力工具](onsen-works.md) |
 | 下一版，钱花在哪儿，客人还回来吗 | [解锁与价格](onsen-progression.md) · [药汤](onsen-herbs.md) · [商街](onsen-street.md) · [来信](onsen-letters.md) · [算账](onsen-ledger.md) |
 | 哪些事值得亲手做，种田怎样不累 | [科技树](onsen-tech-tree.svg) · [手作与参考游戏](onsen-craft.md) · [药圃](onsen-garden.md) · [独立试玩](onsen-workshop.html)（不接海岛存档） |

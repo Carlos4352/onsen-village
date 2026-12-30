@@ -1,48 +1,48 @@
-# 从找线索到刷净池底｜12 款游戏的动作借鉴
+# 探泉和清池参考｜12 款游戏
 
-[回到主案](README.md) · [在五张小地图上试解](puzzles.md)
+[探泉主案](README.md) · [五道例题和解法](puzzles.md) · [引水与清池规则](systems.md)
 
-找泉时，玩家每换一个位置都该知道自己排除了什么。刷池时，每挥一次刷子都该看清哪块石面干净了。下面按玩家动作整理，**资料事实**只描述链接里的机制。**设计迁移**与**舍弃理由**是《海雾汤庭》的取舍，尚待试玩检验。开发访谈和旧公告只代表当时的设计。
+表中第二列是来源记载的玩法。旧公告和访谈只说明当时的做法。第三列是温泉乡的设计取舍，效果还要试玩验证。
 
-## 看见异样，决定下一步去哪儿
+## 找泉前，先看哪一片地
 
-|案例与来源|资料事实|设计迁移|舍弃理由|
-|---|---|---|---|
-|Hydroneer · [开发者 2.2 更新，见 Prospecting Helmet](https://store.steampowered.com/news/posts/?appids=1106840&enddate=1702404825&feed=steam_community_announcements)|探矿头盔按朝向探测附近矿脉，探矿车还能向下查矿种。|抬头先看湿苔延伸的方向，走近再翻皮查土线。让两个动作分别回答「往哪走」「脚下有什么」。|不设购车或换装门槛。第一把铲子就该能完成两次判断。|
-|Vintage Story · [社区 Wiki，探矿镐的两种模式](https://wiki.vintagestory.at/Prospecting_pick)|密度模式估计区域成矿概率，矿点模式检查附近实际探测到的矿物。|薄雾只圈出值得走近的地段。擦掉露珠，看水从土里顶起还是只挂在叶尖。|不让玩家破坏多块地面取样。把区域概率画成单格准星，会让落空显得像判错。|
-|Turmoil · [开发者解释探油误差](https://steamcommunity.com/app/361280/discussions/0/1473095331497850778/)|探油人搜索时，绿色锥形表示误差。深处油藏可能偏得更远。|叩石以后留下所有符合回波的石头。换个侧面再叩，才分得开原来等距的两块。|不把一次读数缩成一个图钉，也不对错误试探收费。玩家需要看见还有哪些可能。|
+| 游戏和出处 | 原作怎么做 | 温泉乡怎么用 |
+|---|---|---|
+| Hydroneer · [开发者 2.2 更新，见 Prospecting Helmet](https://store.steampowered.com/news/posts/?appids=1106840&enddate=1702404825&feed=steam_community_announcements) | 头盔按朝向探测附近矿脉。探矿车能向下查矿种。 | 远看湿苔走向，走近翻草看土线。初始铲就够用。 |
+| Vintage Story · [社区 Wiki，探矿镐的两种模式](https://wiki.vintagestory.at/Prospecting_pick) | 探矿镐有两种模式。密度模式估计区域成矿概率，矿点模式查附近矿物。 | 薄雾只提示范围。擦掉露珠，看水从土里顶起还是挂在叶尖。试探不破坏地面。 |
+| Turmoil · [开发者解释探油误差](https://steamcommunity.com/app/361280/discussions/0/1473095331497850778/) | 探油人的绿色锥形表示误差。油藏越深，偏差可能越大。 | 叩石后圈出所有等距的石头。换位置再敲才能排除一部分。猜错不收费。 |
 
-**怎么判断线索够不够？** 让玩家指着第一处湿苔，说出还缺哪条证据。若站着不动就能下结论，检查远景是否提前暴露了盖心。
+**试玩检查**　让玩家指着湿苔说说还缺什么证据。站在远处就能确定泉眼，说明提示给得太多。
 
-## 做一次动作，揭开下一层
+## 每铲给下一铲什么线索
 
-|案例与来源|资料事实|设计迁移|舍弃理由|
-|---|---|---|---|
-|Sea of Thieves · [Rare Thief 谜题攻略](https://rarethief.com/sea-of-thieves-the-mercenary-voyage-of-the-wilds-and-the-ancient-isles-guide/)|谜面用地标或岩画指路，玩家须在岛上相应地点完成任务。|两处拱石都有水痕。玩家拨去遮住岩面的叶子，只有一处的矿纹能连续接到石缝。|不要求站在唯一坐标执行口令。靠近时就露出一截矿纹，避免反复猜站位。|
-|Minecraft · [Java 版考古更新，见 Archaeology](https://www.minecraft.net/en-us/article/trails-tales-update-out-today-java)|用刷子清理可疑沙子或可疑沙砾，能取出埋藏物。|先认出异常表面，再让每铲改变可见断面。薄泥下露出横缝，缝里松动的楔石决定下一铲。|误用工具只让铲刃滑开。毁掉稀有泉会让观察变成读档重试。|
+| 游戏和出处 | 原作怎么做 | 温泉乡怎么用 |
+|---|---|---|
+| Sea of Thieves · [Rare Thief 谜题攻略](https://rarethief.com/sea-of-thieves-the-mercenary-voyage-of-the-wilds-and-the-ancient-isles-guide/) | 谜面用地标或岩画指路，玩家到对应地点完成任务。 | 两块拱石都有水痕。拨叶后看哪条矿纹接到石缝。靠近就能看，不必找准某个站位。 |
+| Minecraft · [Java 版考古更新，见 Archaeology](https://www.minecraft.net/en-us/article/trails-tales-update-out-today-java) | 用刷子清理可疑沙子或沙砾，取出埋藏物。 | 挑开薄泥看横缝，再撬缝里的楔石。用错工具只会滑铲，泉眼仍能开。 |
 
-## 认出第二眼，决定把水送去哪座池
+## 为什么再找一眼泉
 
-|案例与来源|资料事实|设计迁移|舍弃理由|
-|---|---|---|---|
-|Outer Wilds · [Mobius Digital 信号镜设计访谈](https://www.mobiusdigitalgames.com/news/separating-the-signal-from-the-noise)|创意总监举例，辨认一个量子地点的信号后，可以追踪其他同类地点。|第一眼、桶面和池里都出现双环。返程时，路旁渗水也画出双环，外圈却多了一点游光。玩家能认出同类，也有理由停下来。|不加一长串频道。旧泉一直占据最强提示，会把玩家反复引回原地。|
-|Spirittea · [商店浴场经营说明](https://store.steampowered.com/app/1931010/Spirittea/)|经营者为锅炉劈柴、调配药剂，按灵客偏好准备洗浴用水。|泉口回涨快慢影响去哪儿提水，水温影响送给谁，魔法纹样让客人和玩家都认得出这桶水。|不把锅炉和配药同时塞进第一天。普通泉也能接客，找新泉应出于好奇或待客需要。|
+| 游戏和出处 | 原作怎么做 | 温泉乡怎么用 |
+|---|---|---|
+| Outer Wilds · [Mobius Digital 信号镜设计访谈](https://www.mobiusdigitalgames.com/news/separating-the-signal-from-the-noise) | 创意总监举例，认出一处量子地点的信号后，可以追踪同类地点。 | 泉口、桶和池沿用同一套纹样。新渗点的双环外多一点游光，旧泉不反复提示。 |
+| Spirittea · [商店浴场经营说明](https://store.steampowered.com/app/1931010/Spirittea/) | 经营者给锅炉劈柴、调药，按灵客偏好准备浴水。 | 按泉口补水快慢选取水点，按水温和泉纹给客人配水。首眼暖雾就能接客，不用先学烧锅炉或调药。 |
 
-**可试的差别。** 给两组人看同一处双环游光，只有一组听过灵客说想泡带萤光的汤。观察他们是否自愿离开已有的取水路，以及回来后是否改变送水目的地。
+**试玩检查**　两组玩家看同一处带游光的双环，只有一组听过客人想泡发光的汤。比较谁会绕路找泉，回来后把水送到哪口池。
 
-## 看水走过去，让施工痕迹退场
+## 开泉后，地面留下什么
 
-|案例与来源|资料事实|设计迁移|舍弃理由|
-|---|---|---|---|
-|Timberborn · [开发者水利与旱季前瞻，见 ground near water](https://store.steampowered.com/news/posts/?appids=1062090&enddate=1631545217&feed=steam_community_announcements)|水从源头流出，水边土地变绿，能供植被生长。|新溪到达一段，岸石先湿，随后出现薄流与苔色变化。沿着干湿交界能看出水头到了哪里。|不引入筑坝和旱灾。它们会把观察溪流变成另一项日常维护。|
-|Terra Nil · [商店环境修复与回收说明](https://store.steampowered.com/app/1593030/Terra_Nil/)|玩家恢复栖息地，回收建成的设施，把修复后的环境留给动物。|收铲时带走探具、泥布和临时记号。开泉时让盖石翻到侧面，留下可取水的平岸。|不增加逐处回填任务。只撤本次试探物，玩家手挖的池和造景必须保留。|
-|Fresh Start Cleaning Simulator · [商店植物浇灌说明](https://store.steampowered.com/app/1856030/Fresh_Start_Cleaning_Simulator/)|喷水能使干枯植物复苏，也能让幼芽开花。|同一株低蕨在来水前蜷着，来水后舒展。玩家回望就能认出哪段刚通水。|不凭空长满一排灌木，避免挡路、挡梯和遮住桶沿。|
+| 游戏和出处 | 原作怎么做 | 温泉乡怎么用 |
+|---|---|---|
+| Timberborn · [开发者水利与旱季前瞻，见 ground near water](https://store.steampowered.com/news/posts/?appids=1062090&enddate=1631545217&feed=steam_community_announcements) | 水从源头流出，附近土地变绿，植被能生长。 | 水到哪段，哪段岸石才变湿，随后出现薄流和苔色变化。省去筑坝和旱灾管理。 |
+| Terra Nil · [商店环境修复与回收说明](https://store.steampowered.com/app/1593030/Terra_Nil/) | 恢复栖息地后回收设施，把环境留给动物。 | 收铲自动撤掉探具、泥布和临时标记。真盖翻到一侧留出取水岸。手挖池和摆设保留。 |
+| Fresh Start Cleaning Simulator · [商店植物浇灌说明](https://store.steampowered.com/app/1856030/Fresh_Start_Cleaning_Simulator/) | 喷水可让干枯植物复苏、幼芽开花。 | 水到后让原地低蕨舒展。沿岸不新增遮路、挡梯或挡住桶沿的灌木。 |
 
-## 排空后下池，把最后一块刷干净
+## 刷池时，怎么找到最后一片污迹
 
-|案例与来源|资料事实|设计迁移|舍弃理由|
-|---|---|---|---|
-|Pool Cleaning Simulator · [商店刷洗说明](https://store.steampowered.com/app/2165620/Pool_Cleaning_Simulator/) · [Quackdzilla 更新，见 New Aim Mode](https://store.steampowered.com/news/posts/?enddate=1697475711&feed=steam_community_announcements)|每次刷洗都会显出一部分池面。更新允许角色站定时移动抹布和海绵。|站稳后横扫手臂够得着的石面。刷毛弯下、污边后退、石纹露出。远侧内壁要走过去才刷得到。|不能站在一处按住就刷遍全池。只有刷毛实际碰到的污面才会变干净。|
-|PowerWash Simulator · [开发者 FAQ，见 99% clean](https://steamcommunity.com/app/1290000/discussions/0/3191368254812352852/)|工作详情可定位没洗完的部件，污垢提示另行标出具体残污。|先告诉玩家「木梯右侧内壁」，转身靠近后才勾出残斑。看见边缘后，仍要亲手补这一刷。|不靠全池百分比跳过整块小斑，也不在不可达的梯背生成污点。全屏闪色不能代替可刷的轮廓。|
+| 游戏和出处 | 原作怎么做 | 温泉乡怎么用 |
+|---|---|---|
+| Pool Cleaning Simulator · [商店刷洗说明](https://store.steampowered.com/app/2165620/Pool_Cleaning_Simulator/) · [Quackdzilla 更新，见 New Aim Mode](https://store.steampowered.com/news/posts/?enddate=1697475711&feed=steam_community_announcements) | 每次刷洗能露出部分池面。更新后可站定移动抹布和海绵。 | 排空后下池。刷毛压弯，碰到的污迹退去，露出石纹。够不到就走近。 |
+| PowerWash Simulator · [开发者 FAQ，见 99% clean](https://steamcommunity.com/app/1290000/discussions/0/3191368254812352852/) | 工作详情能定位未洗完的部件，污垢提示能标出残污。 | 先报「木梯右侧内壁」，靠近再描出污边。最后一片也要刷完，不靠百分比自动跳过。 |
 
-**清池的边界。** 排水、亲自下池、逐片刷除是本案要求。判断最后一片为何难刷，先看人能否站到位，再看刷头能否碰到，最后才看残斑是否清楚。前两项失败时，加亮提示也解决不了问题。
+**试玩检查**　最后一片刷不到，依次查站位、刷头能否碰到、污边能否看清。梯背够不到就换位置生成污迹，加亮也无用。

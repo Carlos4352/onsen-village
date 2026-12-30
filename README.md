@@ -2,7 +2,7 @@
 
 **[开始游戏](https://carlos4352.github.io/onsen-village/开始游戏.html)**　进入海岛继续经营，或任选一个场景直接试玩。想看新版草地、木梯和石阶，可以先选「双池搬水」。
 
-**[下一版玩法总案 · 从第一铲到温泉街](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [探泉试玩](docs/gameplay/spring-discovery/prototype.html) · [手作试玩](docs/gameplay/onsen-workshop.html)。这些是策划提案与独立小样，尚未接入下面的双岛游戏。HTML 可下载后双击打开。
+**[下一版玩法总案与系统关系](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [探泉试玩](docs/gameplay/spring-discovery/prototype.html) · [手作试玩](docs/gameplay/onsen-workshop.html)。这些是策划提案与独立小样，尚未接入下面的双岛游戏。HTML 可下载后双击打开。
 
 **[叠翠岛 · 方格试验版](docs/gameplay/square-island.md)**　双击根目录的 [index.html](index.html) 选岛，或直接打开 [square/index.html](square/index.html)。网页入口为站点下的 `square/`，保留 `?mode=square`。按 **9** 进入地形工具，选图案或按 **Q** 转向，点空地或池外角修半格，沿斜线拖动可以连续修崖，按 **Z** 整笔撤回。与潮见岛分别存档。
 
