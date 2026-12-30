@@ -18,7 +18,7 @@ import coast from '../data/coast.json';
 import {readTile,groundSource,bankSource} from './coastTile';
 const folder='public/assets/coast/';
 const section=[[-.32,-.5],[0,-.5],[0,-.12],[.025,-.065],[.015,0],[-.30,0],[-.33,-.045],[-.32,-.12]];
-const required=['ground','bank_concave','bank_convex','bank_straight','bank_ladder','bank_steps','moss','pail','lamp','desk'];
+const required=['ground','duo_corner','bank_concave','bank_convex','bank_straight','bank_ladder','bank_steps','moss','pail','lamp','desk'];
 it('ships the complete set of original game assets',()=>{
  expect(readdirSync(folder)).toEqual(expect.arrayContaining(required.map(n=>n+'-lod1.glb')));
  expect([...modelIds].sort()).toEqual([...required].sort());

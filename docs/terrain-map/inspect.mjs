@@ -19,11 +19,12 @@ try {
   const { CoastSession } = await vite.ssrLoadModule('/src/application/coastSession.ts');
   const { coastConfig } = await vite.ssrLoadModule('/src/content/load.ts');
   for (const seed of seeds) {
-    const session = new CoastSession(coastConfig, seed);
+    const gridConfig = { ...coastConfig.coast.grid, quality: 'pole-aware-v1' };
+    const session = new CoastSession({ ...coastConfig, coast: { ...coastConfig.coast, grid: gridConfig } }, seed);
     const { grid, survey, dualTiles } = session.view;
     const start = grid.at(session.position);
     console.log(JSON.stringify({
-      地图: '潮见岛', 编号: seed, 主格: grid.cells.length, 对偶格: dualTiles.length,
+      地图: '潮见岛', 编号: seed, 主格: grid.primal.cells.length, 对偶格: dualTiles.length,
       站台: id(grid.station), 出生: id(start), 探泉区: survey.length,
     }));
   }

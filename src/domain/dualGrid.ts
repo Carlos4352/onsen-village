@@ -1,4 +1,4 @@
-import {mid,type QuadGrid} from './quadGrid';
+import {mid,type IslandGrid} from './quadGrid';
 import {key} from './tilemap';
 import type {Tile,Vec2} from './types';
 
@@ -9,6 +9,8 @@ export interface DualSector {
   readonly corner:number;
   /** Same positive winding as the primal face; midpoint objects are welded. */
   readonly points:readonly Vec2[];
+  /** Outer edge indices in an editable fan. -1 denotes an internal spoke. */
+  readonly rim?:readonly number[];
 }
 export interface DualCell {
   readonly vertex:number;
@@ -52,7 +54,46 @@ export class DualGrid {
   readonly cells:readonly DualCell[];
   private readonly byTile=new Map<string,readonly DualCell[]>();
 
-  constructor(grid:QuadGrid) {
+  constructor(grid:IslandGrid,layout:'parcels'|'junctions'='parcels') {
+    if(grid.primal){
+      if(layout==='junctions'){
+        // Turn each existing corner sector around. Four sectors now meet
+        // at a primal centre, so cuts, soil walls and road shoulders can
+        // read neighbouring parcels without inventing a third subdivision.
+        const groups=new Map<string,DualSector[]>();
+        for(const q of grid.cells){
+          const fan=q.fan!;
+          fan.sectors.forEach(({tile,corner,points:[p,m,c,n]},i)=>{
+            const first=2*i+Number(fan.boundary),last=i===fan.sectors.length-1;
+            const rim=[first+1,fan.boundary&&last?first+2:-1,fan.boundary&&!i?0:-1,first];
+            const id=key(tile),group=groups.get(id)??[];
+            group[corner]=Object.freeze({tile:q.id,corner,points:Object.freeze([c,n,p,m]),rim:Object.freeze(rim)});
+            groups.set(id,group);
+          });
+        }
+        const incidence=new Map<string,DualCell[]>();
+        this.cells=Object.freeze(grid.primal.cells.map((q,vertex)=>{
+          const sectors=Object.freeze(groups.get(key(q.id))!);
+          const cell=Object.freeze({vertex,center:q.center,points:q.points,boundary:false,sectors});
+          for(const s of sectors){
+            const id=key(s.tile),fans=incidence.get(id)??[];
+            fans.push(cell);incidence.set(id,fans);
+          }
+          return cell;
+        }));
+        for(const [id,fans] of incidence)this.byTile.set(id,Object.freeze(fans));
+      }else{
+        // A single journal entry owns the full fan, at any valence.
+        this.cells=Object.freeze(grid.cells.map(q=>{
+          const fan=q.fan!;
+          const sectors=Object.freeze(fan.sectors.map(s=>Object.freeze({...s,tile:q.id})));
+          const cell=Object.freeze({...fan,sectors});
+          this.byTile.set(key(q.id),Object.freeze([cell]));
+          return cell;
+        }));
+      }
+      return;
+    }
     const edges=new Map<string,Vec2>();
     const midpoint=(a:number,b:number)=>{
       const id=Math.min(a,b)+'/'+Math.max(a,b);

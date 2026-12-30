@@ -10,7 +10,7 @@
 
 [模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [旧版经营](#旧版经营) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-143 条登记，含 10 个海岛加载 ID、16 个 SVG 定义。已接入 96 · 未接入 6 · 占位 1 · 制作工具 17 · 待制作 6 · 暂缓 17。
+150 条登记，含 11 个海岛加载 ID、16 个 SVG 定义。已接入 102 · 未接入 6 · 占位 1 · 制作工具 18 · 待制作 6 · 暂缓 17。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
 
@@ -18,14 +18,15 @@
 
 | 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
 |---|---|---|---|---|---|
-| 草地母件 `ground` | 海岛、工坊 | 已接入 | 四角权重变形，保留两条中线。草纹、法线与粗糙度共用世界坐标，同高草地连成整片。 | [ground-lod1.glb](../../public/assets/coast/ground-lod1.glb) · [coastTerrain.ts L27](../../src/adapters/renderer/coastTerrain.ts#L27) · [gridLab.ts L19](../../src/app/gridLab.ts#L19) · [coastModelUrl.ts L4](../../src/adapters/renderer/coastModelUrl.ts#L4) | 项目声明原创 · 制作源在库 |
-| 直岸 `bank_straight` | 海岛 | 已接入 | 沿岸为 +X，向水为 +Z。分层砌面、湿线及磨圆压顶共用断面。 | [bank_straight-lod1.glb](../../public/assets/coast/bank_straight-lod1.glb) · [coastTerrain.ts L14](../../src/adapters/renderer/coastTerrain.ts#L14) · [quadFit.ts L118](../../src/domain/quadFit.ts#L118) | 项目声明原创 · 制作源在库 |
-| 凹角岸 `bank_concave` | 海岛 | 已接入 | 水域标称 90°，按实际夹角圆弧过渡，沿弧长铺色。 | [bank_concave-lod1.glb](../../public/assets/coast/bank_concave-lod1.glb) · [coastTerrain.ts L14](../../src/adapters/renderer/coastTerrain.ts#L14) · [quadFit.ts L121](../../src/domain/quadFit.ts#L121) | 项目声明原创 · 制作源在库 |
-| 凸角岸 `bank_convex` | 海岛 | 已接入 | 水域标称 270°，内侧避让草皮，与直岸共用接缝截面。 | [bank_convex-lod1.glb](../../public/assets/coast/bank_convex-lod1.glb) · [coastTerrain.ts L14](../../src/adapters/renderer/coastTerrain.ts#L14) · [quadFit.ts L121](../../src/domain/quadFit.ts#L121) | 项目声明原创 · 制作源在库 |
-| 木梯 `bank_ladder` | 海岛 | 已接入 | 一米刚性槽口，自带封端和背板。连续拱扶手、缠绳与四级杉木踏板。 | [bank_ladder-lod1.glb](../../public/assets/coast/bank_ladder-lod1.glb) · [coastTerrain.ts L134](../../src/adapters/renderer/coastTerrain.ts#L134) | 项目声明原创 · 制作源在库 |
-| 石阶 `bank_steps` | 海岛 | 已接入 | 重复点梯位切换，一体挤出倒角踏步，检查下水侧净空，禁止缩放。 | [bank_steps-lod1.glb](../../public/assets/coast/bank_steps-lod1.glb) · [coastTerrain.ts L134](../../src/adapters/renderer/coastTerrain.ts#L134) | 项目声明原创 · 制作源在库 |
-| 梨灯／石灯 `lamp` | 海岛 | 已接入 | 用 7 放置，等比 0.71。码头另有两盏，等比 0.68。 | [lamp-lod1.glb](../../public/assets/coast/lamp-lod1.glb) · [index.ts L10](../../src/adapters/renderer/garden/index.ts#L10) · [coastSea.ts L145](../../src/adapters/renderer/coastSea.ts#L145) | 项目声明原创 · 制作源另存 |
-| 露天接待檐 `desk` | 海岛 | 已接入 | 远岛布景，等比 0.66，无室内或前台操作。 | [desk-lod1.glb](../../public/assets/coast/desk-lod1.glb) · [coastSea.ts L149](../../src/adapters/renderer/coastSea.ts#L149) | 项目声明原创 · 制作源另存 |
+| 草地母件 `ground` | 海岛、工坊 | 已接入 | 四角权重变形，保留两条中线。草纹、法线与粗糙度共用世界坐标，同高草地连成整片。 | [ground-lod1.glb](../../public/assets/coast/ground-lod1.glb) · [coastTerrain.ts L34](../../src/adapters/renderer/coastTerrain.ts#L34) · [gridLab.ts L19](../../src/app/gridLab.ts#L19) · [coastModelUrl.ts L4](../../src/adapters/renderer/coastModelUrl.ts#L4) | 项目声明原创 · 制作源在库 |
+| 对偶地块共用草岩角件 `duo_corner` | 海岛 | 已接入 | 按高差复用同一母件。草皮外鼓、圆转内外角，直壁只留一个四边形。 | [duo_corner-lod1.glb](../../public/assets/coast/duo_corner-lod1.glb) · [coastTerrain.ts L41](../../src/adapters/renderer/coastTerrain.ts#L41) | BOR 原创 · BORTA 草岩剖面与对偶地形绑定 |
+| 直岸 `bank_straight` | 海岛 | 已接入 | 沿岸为 +X，向水为 +Z。分层砌面、湿线及磨圆压顶共用断面。 | [bank_straight-lod1.glb](../../public/assets/coast/bank_straight-lod1.glb) · [coastTerrain.ts L17](../../src/adapters/renderer/coastTerrain.ts#L17) · [quadFit.ts L118](../../src/domain/quadFit.ts#L118) | 项目声明原创 · 制作源在库 |
+| 凹角岸 `bank_concave` | 海岛 | 已接入 | 水域标称 90°，按实际夹角圆弧过渡，沿弧长铺色。 | [bank_concave-lod1.glb](../../public/assets/coast/bank_concave-lod1.glb) · [coastTerrain.ts L17](../../src/adapters/renderer/coastTerrain.ts#L17) · [quadFit.ts L121](../../src/domain/quadFit.ts#L121) | 项目声明原创 · 制作源在库 |
+| 凸角岸 `bank_convex` | 海岛 | 已接入 | 水域标称 270°，内侧避让草皮，与直岸共用接缝截面。 | [bank_convex-lod1.glb](../../public/assets/coast/bank_convex-lod1.glb) · [coastTerrain.ts L17](../../src/adapters/renderer/coastTerrain.ts#L17) · [quadFit.ts L121](../../src/domain/quadFit.ts#L121) | 项目声明原创 · 制作源在库 |
+| 木梯 `bank_ladder` | 海岛 | 已接入 | 一米刚性槽口，自带封端和背板。连续拱扶手、缠绳与四级杉木踏板。 | [bank_ladder-lod1.glb](../../public/assets/coast/bank_ladder-lod1.glb) · [coastTerrain.ts L164](../../src/adapters/renderer/coastTerrain.ts#L164) | 项目声明原创 · 制作源在库 |
+| 石阶 `bank_steps` | 海岛 | 已接入 | 重复点梯位切换，一体挤出倒角踏步，检查下水侧净空，禁止缩放。 | [bank_steps-lod1.glb](../../public/assets/coast/bank_steps-lod1.glb) · [coastTerrain.ts L164](../../src/adapters/renderer/coastTerrain.ts#L164) | 项目声明原创 · 制作源在库 |
+| 梨灯／石灯 `lamp` | 海岛 | 已接入 | 用 7 放置，等比 0.71。码头另有两盏，等比 0.68。 | [lamp-lod1.glb](../../public/assets/coast/lamp-lod1.glb) · [index.ts L10](../../src/adapters/renderer/garden/index.ts#L10) · [coastSea.ts L146](../../src/adapters/renderer/coastSea.ts#L146) | 项目声明原创 · 制作源另存 |
+| 露天接待檐 `desk` | 海岛 | 已接入 | 远岛布景，等比 0.66，无室内或前台操作。 | [desk-lod1.glb](../../public/assets/coast/desk-lod1.glb) · [coastSea.ts L150](../../src/adapters/renderer/coastSea.ts#L150) | 项目声明原创 · 制作源另存 |
 | 芽冠苔灵 `moss` | 海岛 | 已接入 | 当前来客使用 B01，按真实行程候车、行走、入浴与回站。 | [moss-lod1.glb](../../public/assets/coast/moss-lod1.glb) · [coastMotion.ts L17](../../src/adapters/renderer/coastMotion.ts#L17) | 项目声明原创 · 制作源另存 |
 | 木桶 `pail` | 海岛 | 已接入 | 按 3 持桶，桶内水面跟随水量，换工具保留桶水。 | [pail-lod1.glb](../../public/assets/coast/pail-lod1.glb) · [coastAttendant.ts L169](../../src/adapters/renderer/coastAttendant.ts#L169) | 项目声明原创 · 制作源另存 |
 
@@ -36,16 +37,16 @@
 | 苔灵光环 `halo` | 海岛 | 已接入 | B12 在苔灵头顶独立绘制，取色由地图与来客编号确定。 | [coastMotion.ts L18](../../src/adapters/renderer/coastMotion.ts#L18) | 项目源码 |
 | 实例材质与颜色缓存 `batch` | 海岛 | 已接入 | Batch.draw 使用平面着色，material(color) 缓存标准材质。 | [coastAssets.ts L57](../../src/adapters/renderer/coastAssets.ts#L57) | 项目源码 |
 | 备用基础材质 `light` | 海岛 | 未接入 | 仅找到创建和释放，未见绘制调用。 | [coastAssets.ts L59](../../src/adapters/renderer/coastAssets.ts#L59) | 项目源码 |
-| 草地底色与地表材质 `grass` | 海岛 | 已接入 | 继承 ground 的底色、切线法线、遮蔽和粗糙度，地块叠加顶点色。 | [coastTerrain.ts L31](../../src/adapters/renderer/coastTerrain.ts#L31) | 项目源码 |
-| 池水与污损 `pool_water` | 海岛 | 已接入 | 砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。 | [coastTerrain.ts L42](../../src/adapters/renderer/coastTerrain.ts#L42) | 项目源码 |
-| 海面渐变和碎光 `sea_water` | 海岛 | 已接入 | 按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。 | [coastSea.ts L30](../../src/adapters/renderer/coastSea.ts#L30) | 项目源码 |
+| 草地底色与地表材质 `grass` | 海岛 | 已接入 | 继承 ground 的底色、切线法线、遮蔽和粗糙度，地块叠加顶点色。 | [coastTerrain.ts L38](../../src/adapters/renderer/coastTerrain.ts#L38) | 项目源码 |
+| 池水与污损 `pool_water` | 海岛 | 已接入 | 砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。 | [coastTerrain.ts L56](../../src/adapters/renderer/coastTerrain.ts#L56) | 项目源码 |
+| 海面渐变和碎光 `sea_water` | 海岛 | 已接入 | 按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。 | [coastSea.ts L31](../../src/adapters/renderer/coastSea.ts#L31) | 项目源码 |
 | 喷柱与水滴 `jet` | 海岛 | 已接入 | 挖出泉后出现，喷流由曲线管和水滴组成。 | [coastMotion.ts L92](../../src/adapters/renderer/coastMotion.ts#L92) | 项目源码 |
 | 蒸汽贴图 `mist` | 海岛 | 已接入 | 64×64 径向渐变生成精灵贴图，调 vapor 控制透明度。 | [coastMotion.ts L105](../../src/adapters/renderer/coastMotion.ts#L105) | 项目源码 |
 | 水面波圈 `foam` | 海岛 | 已接入 | 泉上砌池且有水后显示，跟随液面。 | [coastMotion.ts L90](../../src/adapters/renderer/coastMotion.ts#L90) | 项目源码 |
 | 动作光圈与工具摆动 `impact` | 海岛 | 已接入 | 操作后观察淡出的金环、挥铲和倾桶。 | [coastMotion.ts L135](../../src/adapters/renderer/coastMotion.ts#L135) | 项目源码 |
 | 灵客行动 `travel` | 海岛 | 已接入 | 按实际路径、候客、入池与付款回程阶段驱动。 | [coastMotion.ts L46](../../src/adapters/renderer/coastMotion.ts#L46) | 项目源码 |
 | 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L57](../../src/adapters/renderer/coastRenderer.ts#L57) | 项目源码 |
-| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L154](../../src/adapters/renderer/coastRenderer.ts#L154) | 项目源码 |
+| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L155](../../src/adapters/renderer/coastRenderer.ts#L155) | 项目源码 |
 | 第一人称与越肩镜头 `field_camera` | 海岛 | 已接入 | 共享地面交点，切换 V 校验角色眼高、工具和准星。 | [coastCamera.ts L65](../../src/adapters/renderer/coastCamera.ts#L65) | 项目源码 |
 | 俯视镜头构图 `camera` | 海岛 | 已接入 | 调整正交取景和缩放，检查全岛边界。 | [coastCamera.ts L5](../../src/adapters/renderer/coastCamera.ts#L5) | 项目源码 |
 
@@ -65,15 +66,18 @@
 | 竹篱 `garden.fence` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L32](../../src/adapters/renderer/garden/furniture.ts#L32) | 项目源码 |
 | 汤旗 `garden.banner` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L87](../../src/adapters/renderer/garden/furniture.ts#L87) | 项目源码 |
 | 纸灯 `garden.lantern` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L62](../../src/adapters/renderer/garden/furniture.ts#L62) | 项目源码 |
+| 共用草岩角件变形 `duo_pose` | 海岛 | 已接入 | 按同一角件的九个绑定点拟合转角，共享竖直接缝与连续法线。 | [duoCorner.ts L46](../../src/adapters/renderer/duoCorner.ts#L46) | 项目源码 |
+| 对偶地块草皮与岩壁 `duo_surface` | 海岛 | 已接入 | 按高差裁去遮挡面，检查内外角、对角坑和不同坑深的接缝。 | [duoSurface.ts L35](../../src/adapters/renderer/duoSurface.ts#L35) | 项目源码 |
+| 海岸收口与潮线 `duo_shore` | 海岛 | 已接入 | 海面裁切和草岩边缘共享同一条曲线，挖到潮线下时补齐断面。 | [duoShore.ts L10](../../src/adapters/renderer/duoShore.ts#L10) | 项目源码 |
 | 地表分区与路肩 `surface` | 海岛 | 已接入 | 按对偶扇区重组母件，按 shoulders 调过渡色。 | [coastDual.ts L25](../../src/adapters/renderer/coastDual.ts#L25) | 项目源码 |
 | 挖坑轮廓与土层 `soil_cut` | 海岛 | 已接入 | 检查直边、斜切、较急转角的过渡和连坑土壁。 | [coastExcavation.ts L15](../../src/adapters/renderer/coastExcavation.ts#L15) | 项目源码 |
 | 对角坑之间的草皮 `soil_bridge` | 海岛 | 已接入 | 只共一个交点的坑分别收口，顶面沿用邻接草地材质。 | [coastDual.ts L191](../../src/adapters/renderer/coastDual.ts#L191) | 项目源码 |
 | 岸件扫掠与贴图 `bank_fit` | 海岛 | 已接入 | 按实际岸线变形，逐层测弧长。梯槽由独立刚性件接管。 | [coastMasonry.ts L59](../../src/adapters/renderer/coastMasonry.ts#L59) | 项目源码 |
 | 石板路与路口 `path` | 海岛 | 已接入 | 按 4 从站台拖动。六类路口共用圆角中心板和分缝接板，接板避让池岸。 | [coastMasonry.ts L146](../../src/adapters/renderer/coastMasonry.ts#L146) | 项目源码 |
-| 草簇与小花 `grass_tuft` | 海岛 | 已接入 | 在远离池沿、未开挖、无铺装的普通草地观察。 | [coastTerrain.ts L106](../../src/adapters/renderer/coastTerrain.ts#L106) | 项目源码 |
-| 远岛、灌木与松树 `islets` | 海岛 | 已接入 | 缩远俯视，低档减少远景松树。 | [coastSea.ts L77](../../src/adapters/renderer/coastSea.ts#L77) | 项目源码 |
-| 站台、引桥与双轨 `station` | 海岛 | 已接入 | 沿海侧查看 pier 木栈桥和 rail 轨枕，站位跟随地图。 | [coastSea.ts L130](../../src/adapters/renderer/coastSea.ts#L130) | 项目源码 |
-| 海上列车 `train_box` | 海岛 | 占位 | 按时刻表移动的单盒体，供到站和路线验证。 | [coastSea.ts L152](../../src/adapters/renderer/coastSea.ts#L152) | 项目源码 |
+| 草簇与小花 `grass_tuft` | 海岛 | 已接入 | 在远离池沿、未开挖、无铺装的普通草地观察。 | [coastTerrain.ts L136](../../src/adapters/renderer/coastTerrain.ts#L136) | 项目源码 |
+| 远岛、灌木与松树 `islets` | 海岛 | 已接入 | 缩远俯视，低档减少远景松树。 | [coastSea.ts L78](../../src/adapters/renderer/coastSea.ts#L78) | 项目源码 |
+| 站台、引桥与双轨 `station` | 海岛 | 已接入 | 沿海侧查看 pier 木栈桥和 rail 轨枕，站位跟随地图。 | [coastSea.ts L131](../../src/adapters/renderer/coastSea.ts#L131) | 项目源码 |
+| 海上列车 `train_box` | 海岛 | 占位 | 按时刻表移动的单盒体，供到站和路线验证。 | [coastSea.ts L153](../../src/adapters/renderer/coastSea.ts#L153) | 项目源码 |
 | 斗笠苦工 `avatar` | 海岛 | 已接入 | 俯视和越肩显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。 | [coastAttendant.ts L105](../../src/adapters/renderer/coastAttendant.ts#L105) | 项目源码 |
 | 长柄铲 `spade` | 海岛 | 已接入 | 按 1 挖掘，第一人称与越肩共用八种手持工具。 | [coastAttendant.ts L8](../../src/adapters/renderer/coastAttendant.ts#L8) | 项目源码 |
 
@@ -82,6 +86,8 @@
 | 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
 |---|---|---|---|---|---|
 | 营业动态 `activity` | 海岛 | 已接入 | 到站、离岛、候客原因和逐笔付款。 | [coastActivity.ts L15](../../src/ui/coastActivity.ts#L15) | 项目源码 |
+| 共用角件验收 `terrain_review` | 海岛 | 已接入 | 在 ?preview=terrain 切换三、四、五角和海岸、连挖样地。 | [terrainReview.ts L8](../../src/ui/terrainReview.ts#L8) | 项目源码 |
+| 地形验收面板样式 `terrain_style` | 海岛 | 已接入 | 仅用于验收入口。检查窄屏下的切换和还原按钮。 | [terrainReview.css L2](../../src/ui/terrainReview.css#L2) | 项目源码 |
 | 现场镜头调节 `lens` | 海岛 | 已接入 | 按 C 实时调节视野、眼高、视距、越肩后距与灵敏度。用 ?preview=camera 看池畔试镜。 | [coastCameraPanel.ts L15](../../src/ui/coastCameraPanel.ts#L15) | 项目源码 |
 | 心愿气泡与逐客账单 `wishes` | 海岛 | 已接入 | 跟随位置显示心愿、满意度和实际付款。 | [coastVisitors.ts L17](../../src/ui/coastVisitors.ts#L17) | 项目源码 |
 | 头顶气泡和池号避让 `labels` | 海岛 | 已接入 | 先排付款和心愿，再排池号。避开准星与界面面板。 | [coastLabels.ts L23](../../src/ui/coastLabels.ts#L23) | 项目源码 |
@@ -139,6 +145,7 @@
 |---|---|---|---|---|---|
 | 草地原型 `GrassRest` | 离线 | 制作工具 | Blender 中编辑四个 CAGE 顶点组，保持水平面、UV 和中线。 | [ground-template.blend](../../art-source/ground-template.blend) | 项目声明原创 |
 | 母件导出脚本 `quad_template` | 离线 | 制作工具 | 用 --export-only 导出已编辑母件，再运行 bake-tiles.mjs。 | [quad_template.py](../../art-source/quad_template.py) | 项目源码 |
+| 草岩角件制作与法线烘焙 `duo_corner_source` | 离线 | 制作工具 | 用 Node 22 校验共用母件，传 --write 可重导 9 点绑定和内嵌法线图。 | [duo-corner.mjs](../../art-source/duo-corner.mjs) | 项目源码 |
 | 地块制作与烘焙入口 `bake_tiles` | 离线 | 制作工具 | 生成三种池岸、两种入口和草地的运行时 GLB。 | [bake-tiles.mjs](../../art-source/bake-tiles.mjs) | 项目源码 |
 | 地块材质烘焙 `tile_materials` | 离线 | 制作工具 | 生成可平铺颜色、磨损切线法线及遮蔽粗糙度贴图。 | [tile-materials.mjs](../../art-source/tile-materials.mjs) | 项目源码 |
 | 地块模型打包 `tile_glb` | 离线 | 制作工具 | 封装双 UV、权重、扫掠参数、切线、锚点和内嵌贴图。 | [tile-glb.mjs](../../art-source/tile-glb.mjs) | 项目源码 |
@@ -219,6 +226,7 @@
 | ID | 三角面 | 材质 | 图像 | 贴图槽 | 动画片段 | KiB | 版本 |
 |---|---:|---:|---:|---|---:|---:|---|
 | [ground](../../public/assets/coast/ground-lod1.glb) | 288 | 1 | 3 | 底色、金属粗糙度、法线、遮蔽 | 0 | 179.6 | 284d4aa65b89 |
+| [duo_corner](../../public/assets/coast/duo_corner-lod1.glb) | 59 | 1 | 1 | 法线 | 0 | 225.1 | 98950b224442 |
 | [bank_straight](../../public/assets/coast/bank_straight-lod1.glb) | 192 | 1 | 3 | 底色、金属粗糙度、法线、遮蔽 | 0 | 754.6 | f8cbde683b51 |
 | [bank_concave](../../public/assets/coast/bank_concave-lod1.glb) | 512 | 1 | 3 | 底色、金属粗糙度、法线、遮蔽 | 0 | 776.4 | 2dced619939a |
 | [bank_convex](../../public/assets/coast/bank_convex-lod1.glb) | 512 | 1 | 3 | 底色、金属粗糙度、法线、遮蔽 | 0 | 776.4 | fd1657a6ecee |

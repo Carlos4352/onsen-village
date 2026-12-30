@@ -94,6 +94,7 @@ function pausedSquare(id: string, name: string, use: string, path: string): Entr
 
 export const entries: Entry[] = [
   model('ground', '草地母件', terrain, '四角权重变形，保留两条中线。草纹、法线与粗糙度共用世界坐标，同高草地连成整片。'),
+  { ...model('duo_corner', '对偶地块共用草岩角件', terrain, '按高差复用同一母件。草皮外鼓、圆转内外角，直壁只留一个四边形。'), origin: 'BOR 原创 · BORTA 草岩剖面与对偶地形绑定' },
   model('bank_straight', '直岸', terrain, '沿岸为 +X，向水为 +Z。分层砌面、湿线及磨圆压顶共用断面。'),
   model('bank_concave', '凹角岸', terrain, '水域标称 90°，按实际夹角圆弧过渡，沿弧长铺色。'),
   model('bank_convex', '凸角岸', terrain, '水域标称 270°，内侧避让草皮，与直岸共用接缝截面。'),
@@ -106,6 +107,8 @@ export const entries: Entry[] = [
   code(generated,'gardenPainter','庭院局部坐标与旋转',renderer+'garden/painter.ts','class GardenPainter','把整件庭院装饰的局部坐标转换为实例批次。'),
   code(generated,'visitor','短角灵客草案',renderer+'garden/visitor.ts','function createVisitor','人形方案待单独讨论，当前沿用苔灵。',coast,'未接入'),
   code(ui,'activity','营业动态','src/ui/coastActivity.ts','class CoastActivity','到站、离岛、候客原因和逐笔付款。'),
+  code(ui,'terrain_review','共用角件验收','src/ui/terrainReview.ts','function terrainReview(', '在 ?preview=terrain 切换三、四、五角和海岸、连挖样地。'),
+  code(ui,'terrain_style','地形验收面板样式','src/ui/terrainReview.css','.co-review','仅用于验收入口。检查窄屏下的切换和还原按钮。'),
   code(ui,'lens','现场镜头调节','src/ui/coastCameraPanel.ts','class CoastCameraPanel','按 C 实时调节视野、眼高、视距、越肩后距与灵敏度。用 ?preview=camera 看池畔试镜。'),
   code(ui,'wishes','心愿气泡与逐客账单','src/ui/coastVisitors.ts','class CoastVisitors','跟随位置显示心愿、满意度和实际付款。'),
   code(ui,'labels','头顶气泡和池号避让','src/ui/coastLabels.ts','function layoutLabels','先排付款和心愿，再排池号。避开准星与界面面板。'),
@@ -115,6 +118,9 @@ export const entries: Entry[] = [
     code(generated,'garden.'+id,name,renderer+'garden/'+(i<5?'nature':'furniture')+'.ts','function '+id,'按 7 选择，空地预览或放置，Q 旋转。')),
   model('pail', '木桶', attendant, '按 3 持桶，桶内水面跟随水量，换工具保留桶水。'),
 
+  code(generated, 'duo_pose', '共用草岩角件变形', renderer+'duoCorner.ts', 'class DuoCorner', '按同一角件的九个绑定点拟合转角，共享竖直接缝与连续法线。'),
+  code(generated, 'duo_surface', '对偶地块草皮与岩壁', renderer+'duoSurface.ts', 'class DuoSurface', '按高差裁去遮挡面，检查内外角、对角坑和不同坑深的接缝。'),
+  code(generated, 'duo_shore', '海岸收口与潮线', renderer+'duoShore.ts', 'function shoreRails(', '海面裁切和草岩边缘共享同一条曲线，挖到潮线下时补齐断面。'),
   code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组母件，按 shoulders 调过渡色。'),
   code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '检查直边、斜切、较急转角的过渡和连坑土壁。'),
   code(generated, 'soil_bridge', '对角坑之间的草皮', renderer+'coastDual.ts', 'class TurfBridges', '只共一个交点的坑分别收口，顶面沿用邻接草地材质。'),
@@ -177,6 +183,8 @@ export const entries: Entry[] = [
     file: 'art-source/ground-template.blend', use: 'Blender 中编辑四个 CAGE 顶点组，保持水平面、UV 和中线。', origin: '项目声明原创' },
   { group: source, id: 'quad_template', name: '母件导出脚本', mode: '离线', status: '制作工具',
     file: 'art-source/quad_template.py', use: '用 --export-only 导出已编辑母件，再运行 bake-tiles.mjs。', origin: project },
+  { group: source, id: 'duo_corner_source', name: '草岩角件制作与法线烘焙', mode: '离线', status: '制作工具',
+    file: 'art-source/duo-corner.mjs', use: '用 Node 22 校验共用母件，传 --write 可重导 9 点绑定和内嵌法线图。', origin: project },
   { group: source, id: 'bake_tiles', name: '地块制作与烘焙入口', mode: '离线', status: '制作工具',
     file: 'art-source/bake-tiles.mjs', use: '生成三种池岸、两种入口和草地的运行时 GLB。', origin: project },
   { group: source, id: 'tile_materials', name: '地块材质烘焙', mode: '离线', status: '制作工具',

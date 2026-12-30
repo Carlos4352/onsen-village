@@ -4,7 +4,7 @@ import {key,same} from './tilemap';
 import type { Tile, Vec2, BalanceConfig } from './types';
 
 export type {Receipt,Wish} from './coastHospitality';
-export type CoastRules = typeof import('../../data/coast.json');
+export type CoastRules = Omit<typeof import('../../data/coast.json'),'grid'> & {grid:import('./quadGrid').QuadRules};
 export interface CoastConfig { coast: CoastRules; balance: BalanceConfig }
 export type VisitState = 'waiting'|'walking'|'bathing'|'returning'|'boarding';
 export type CoastEvent =

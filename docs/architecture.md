@@ -4,13 +4,13 @@
 
 [池畔手作](gameplay/workshop-3d/systems.md)用 `?preview=workshop` 进入。`app/main.ts` 只在这个入口加载 `workshopRuntime.ts`。玩家在潮见岛上走动，进工位换相机，场景和物件不换。试玩自己开一局，既不读写经营存档，也不改镜头偏好。独立美术图册复用相同的模型和规则，概念图只随图册交付。
 
-双击根目录的 `index.html` 打开潮见岛开始页。网页主入口仍进入海雾汤庭的潮见岛，默认露天地图以 [不规则四边网格](quad-tilemap.md) 为准。[操作与复验](coast.md) 和 [模型接口](3d-asset-list.md) 分别定义新版的玩法、资源约定。后文第 1 至 4 节里固定泉位、1 米方格、首日前台开门、16 桶、雇工和管网均属于 `?mode=classic`。第 5 节质量目标继续适用。
+双击根目录的 `index.html` 打开潮见岛开始页。网页主入口仍进入海雾汤庭的潮见岛，默认露天地图从[不规则四边网格](quad-tilemap.md)生成[可编辑对偶地块](terrain-map/dual-grid.md)。[操作与复验](coast.md) 和 [模型接口](3d-asset-list.md) 分别定义新版的玩法、资源约定。后文第 1 至 4 节里固定泉位、1 米方格、首日前台开门、16 桶、雇工和管网均属于 `?mode=classic`。第 5 节质量目标继续适用。
 
 |模块|公开接口及边界|
 |---|---|
 |`data/coast.json`，`content/load.ts`|注入岛形采样尺度 `radius`、三角边长、松弛轮数、探泉范围和列车周期。席位、赏钱、桶容量取整和营业记录由此配置。水质、基础浴资、操作距离等仍取 `balance.json`。|
-|`domain/quadGrid.ts`，`tilemap.ts`|用种子构造 `QuadGrid`，`at` 拾取地格，`adjacent` 确认共边，`stroke` 补拖动路径，`trace` 生成岸环。潮见岛 Tile 是父面与角的组合编号，通过网格查询邻格。|
-|`domain/dualGrid.ts`|每个主顶点构造一个对偶格。按共边遍历有序扇区，开放边界在岛边截断。`resolve` 全量选件，`around` 查一格的四个交点，`update` 针对变更重算选件。详见[调用示例](quad-tilemap.md#dual-grid)。|
+|`domain/quadGrid.ts`、`dualIsland.ts`、`tilemap.ts`|`coastGrid(seed,rules)` 依据规则选择布局。普通游戏用 `pole-aware-v1`，原格顶点 P 的编号对应一个可编辑地块 `{i:P,j:0}`。`at` 拾取，`adjacent` 查共边，`stroke` 补路径，`trace` 生成岸环。|
+|`domain/dualGrid.ts`|每个主顶点构造一个对偶格。按共边遍历有序扇区，开放边界在岛边截断。`resolve` 全量选件，`around` 查相邻扇区集合，`update` 针对变更重算选件。详见[调用示例](quad-tilemap.md#dual-grid)。|
 |`domain/quadFit.ts`，`quadCage.ts`|计算净空、切向与水侧、生成入口与石岸分段。`mapSquare` 读取四角权重，`mapSweep(piece,t,depth)` 以共享截面和二次曲线拟合岸件。木梯、石阶独占 1 米刚性槽。|
 |`domain/coast.ts`，`coastGuests.ts`|纯模拟 `act`、`step`、`snapshot`。复用 Terrain 的高度与指定格发现、Bath 的污损和清理、Economy 的结算。站点唯一，每趟车最多送来两位新灵客。分配锁座，付款让座，回站解除路线保护。|
 |`domain/coastHospitality.ts`、`coastWater.ts`|纯函数生成心愿、比较候选池、计算席位、寻找空位和结账。`bucketCapacity` 管容量，`bucketPreview(view, tile)` 与 `CoastWater.transfer` 共用实收、可取量计算。只需方向时仍可用 `bucketIntent`。|
@@ -27,18 +27,19 @@
 |`adapters/renderer/coastAttendant.ts`、`coastMotion.ts`|店主、八种工具、手持和越肩避让由 `CoastAttendant` 持有。`CoastMotion` 装配店主、灵客、列车及泉水表现。`sprayVisibility` 只影响越肩镜头与店主之间的喷流和蒸汽。|
 |`app/coastRuntime.ts`，`ui/coastHud.ts`|装配输入、状态提示、固定步进时钟、本地存档、三种镜头。命令通过 Session 执行。|
 |`adapters/renderer/coast*.ts`|渲染来源为模拟快照，地表和岸石在拓扑变化时重建，水位和灵客每帧采样，模型和材质由资源库缓存。|
-|`adapters/renderer/coastDual.ts`|读取 GLB 四角权重和中线，按照 `dualTiles` 的扇区顺序重组地表批次。`build(tiles, paint, previous?, seed=0)` 按不可变快照更新位置、UV1 和颜色。游戏传入地图编号，旧调用仍可用。池格增减时由调用方释放被替换的几何。`edge(mesh,tile,side)` 返回该格按边序排列的实际采样点。|
+|`adapters/renderer/duoCorner.ts`、`duoSurface.ts`、`duoShore.ts`|同一 `duo_corner` 按 `groundTiles` 拟合转角、直段和海岸。`DuoSurface.build()` 输出地表与角件几何、选中轮廓和面数。`setCornerPreview` 仅切换验收分色。[验收入口](terrain-map/duo-corner.md)通过 `terrainScene(config)` 重放普通挖掘命令。|
+|`adapters/renderer/coastDual.ts`|旧布局和原件试拼读取 GLB 四角权重和中线，按照 `groundTiles` 的扇区顺序重组地表批次。`build(tiles, paint, previous?, seed=0)` 按不可变快照更新位置、UV1 和颜色。游戏传入地图编号，旧调用仍可用。池格增减时由调用方释放被替换的几何。`edge(mesh,tile,side)` 返回该格按边序排列的实际采样点。|
 |`adapters/renderer/coastModelUrl.ts`、`vite.config.ts`|Vite 按每件 GLB 计算 SHA-256 前 12 位。游戏和工坊调用 `coastModelUrl('ground')`，开发图鉴原件与实拼传第二个参数 `'../../'`。文件名和模型 ID 不变，内容变化时请求参数 `v` 随之更新。|
 |`adapters/renderer/coastAssets.ts`，`docs/art-assets/assembly.js`|游戏用 `await kit.load()`。开发库用 `load(ids, read)` 注入已缓存的模型场景，仅加载六件地块资源。试拼调用独立的 `Coast` 和原有 `CoastTerrain`，不操作玩家会话或存档。|
 |`adapters/renderer/coastMasonry.ts`|由 `Surface.bank(geometry,piece)` 消费岸件 `_SWEEP`。局部 UV0 读法线和遮蔽粗糙度，米制 UV1 读底色。变形后重算法线、切线。土壁、铺装只依照快照处理可视高差及避让。|
-|`adapters/renderer/coastExcavation.ts`|`digProfile(tile,paint,seed)` 只在高差处确定轮廓，`cutPoint` 用同一轮廓调整两侧顶点。`ExcavationWalls.add(points,lo,hi,turf)` 接收坑底边线，`geometry()` 按连接顺序铺土壁。对角相接的坑由 `TurfBridges` 补齐顶面。|
+|`adapters/renderer/coastExcavation.ts`|旧布局的 `digProfile(tile,paint,seed)` 只在高差处确定轮廓，`cutPoint` 用同一轮廓调整两侧顶点。`ExcavationWalls.add(points,lo,hi,turf)` 接收坑底边线，`geometry()` 按连接顺序铺土壁。对角相接的坑由 `TurfBridges` 补齐顶面。|
 |`adapters/renderer/coastSea.ts`|按全岛 `trace` 外环裁空海面，按到岸距离着色。地块库仅分土地、挖土、温泉池和道路，开放边界的专用外观单独制作。|
 |`art-source/bake-tiles.mjs`|读取母件导出的草地 GLB 及领域扫掠函数，生成六个含内嵌 PBR 图集的 GLB。更换岸件时同步提供 `_SWEEP`，重新烘焙并按[接口规范](3d-asset-list.md)复验。|
 |`app/gridLab.ts`，`app/dualLab.ts`|通过 `?mode=grid&seed=1` 读取网格生成回调及地块 GLB。第五步用同一份领域规则做临时试铺，无存档写入。|
 
-**地表显示**　`CoastRenderer.setGridOverlay(mode)` 取代 `setDualOverlay(enabled)`。原来的 true 对应 `dual`，false 对应 `main`，新增默认 `off`。菜单和 G 键只改变俯视辅助线。更新地形后，`CoastTerrain.outline(tile)` 为已开挖主格提供高亮轮廓。土壁偏移限于渲染层，不改变拾取坐标、实际深度、蓄水面积或存档。
+**地表显示**　俯视模式用 `CoastRenderer.setGridOverlay(mode)` 切换 `dual`、`main` 和 `off`。新布局默认显示对偶线，`dual=0` 可直接关线。`CoastTerrain.outline(tile)` 为已开挖地块提供高亮轮廓。草边偏移限于渲染层，拾取坐标、坑深、面积和指令仍由领域层决定。
 
-**视图兼容**　`Coast.snapshot().dualTiles` 为只读派生结果，按主顶点编号索引。渲染按地形版次更新，游戏时钟、付费和水量变化不会触发对偶网格重建。试铺和游戏均不将扇区、掩码、颜色或调试线写入存档。选中、道路、入浴、入口判定与池面积沿用主格。
+**视图兼容**　`Coast.snapshot().dualTiles` 按地块提供只读状态，`groundTiles` 在原格中心重组四个扇区。格号始终指向完整对偶地块，挖掘、道路、装饰、入浴、入口和容量都使用它。地形版次变化才重建批次，时钟和水位变化无需重建。`grid=legacy` 和旧布局固定试玩沿用原格操作。
 
 ## 平行版本 · 叠翠岛
 
@@ -64,7 +65,7 @@
 - `waypoint(view, tool, position, focus?, road?, {hover, delivery, leavingSpring}?)` 最后一个参数可省略。`hover` 是当前准星地格，`delivery` 是上次成功送水的池 ID，`leavingSpring` 表示刚取完水还没移开视线。引导可返回 `poolId`，R 和 E 同步重取目标。现场 E 只移动，F 或左键重新拾取并通过会话做距离检查。抵达前拒绝提前落铲。推荐和助行不入档。
 - `CoastView.pools[].number` 随 `id` 生成，扩建沿用原号，合池沿用参与合并的第一口池。`constructionPreview(view, tile)` 提供建成总席位 `seats`、涉及各池的原席位合计 `previous` 与关联 `pool`，多池优先返回仍受保护的一口。原 `proposedSeats` 在保护中仍返回 `undefined`。`bucketPreview` 的 `liters` 为本次可取或可倒的升数，倒水另有桶余 `left` 和离入浴线还差的 `short`，无操作时返回 `undefined`。均为只读查询，不改变 v3 指令语义。
 - `CoastView` 新增池位、片区、接待计数、`events` 和 `receipts`。池的 `surfaceY` 统一驱动水面、泉口与角色入水高度。已挖地格的 `hot` 只公开玩家实际挖出的热土，`roadWork(view, focus)` 为手记、金点与准星返回同一施工池和待清理障碍。[程序拆分](gameplay/outdoor-code.md)给出最小调用示例、状态时序和扩展方式。[交接入口](gameplay/handoff.md)列出职责与回归场景。
-- 海岛存档键为 `bor-onsen-coast-v3`，显式地图编号追加 `-<seed>`。存档外壳沿用 schemaVersion 1，载荷 version 3 包含 seed、bucketCapacity、tick、已接受命令和位置。新岛形改变地格编号，旧网格的操作不能直接回放。原海岛 v1、v2 和 classic 的 `bor-onsen-save-v1` 原样保留，新版另开进度，不跨版本解释旧命令。v3 容量不匹配或读档失败会提示并停写原档。以后若改变格编号、容量或回放语义，需升级版本或保留旧解释器。
+- 普通潮见岛存档键为 `bor-onsen-coast-dual-v1`，指定种子时追加 `-<seed>`。载荷记为 `layout: dual-v1`，不跨布局重放。`grid=legacy` 保留 `bor-onsen-coast-v3` 键。地形验收不读写经营进度，不做旧档迁移。
 
 ## 1. 旧版经营的策划基线
 

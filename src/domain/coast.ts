@@ -1,6 +1,5 @@
 import { Terrain } from './terrain';
 import {CoastWater,bucketCapacity,discardReason} from './coastWater';
-export {bucketIntent,bucketPreview} from './coastWater';
 import {poolProfile,seatCount,seatPath,tileCenter} from './coastHospitality';
 import {decorations,isDecoration,type DecorationId} from './decorations';
 import { Economy } from './economy';
@@ -10,11 +9,13 @@ import { CoastGuests, needsCleaning, timetable, type CoastConfig, type Stop } fr
 import type { Result } from '../ports/types';
 import { err, ok, type Tile } from './types';
 import {key,same,roadRoute,jointKind,variation,type Footprint} from './tilemap';
-import {QuadGrid} from './quadGrid';
+import {sideStarts,type IslandGrid} from './quadGrid';
+import {coastGrid} from './dualIsland';
 import {DualGrid,type DualState,type DualTile} from './dualGrid';
 import {entrances,fitBanks,type Landing} from './quadFit';
 
 export const tools = ['dig','build','bucket','road','erase','entry','lamp','brush'] as const;
+export {bucketIntent,bucketPreview} from './coastWater';
 export type CoastTool = typeof tools[number];
 export type CoastAction =
   | { tool:CoastTool; tile:Tile; side?:number; decoration?:DecorationId; turn?:number; discard?:boolean }
@@ -46,18 +47,20 @@ function checkConfig({coast:c,balance:b}:CoastConfig) {
     throw Error('海岸网格、车次或温泉配置无效');
 }
 
-function adjoining<P extends {shape:Footprint}>(grid:QuadGrid,pools:readonly P[],tile:Tile) {
+function adjoining<P extends {shape:Footprint}>(grid:IslandGrid,pools:readonly P[],tile:Tile) {
   const neighbors=new Set(grid.adjacent(tile).map(key));
   return pools.filter(p=>p.shape.cells.some(t=>neighbors.has(key(t))));
 }
 
 /** Pure simulation. All changes, including entry relocation and billing, happen here. */
 export class Coast {
-  readonly grid:QuadGrid;
+  readonly grid:IslandGrid;
   private readonly dual:DualGrid;
+  private readonly junctions?:DualGrid;
   // Guest route revisions also redraw shores, but never change dual occupancy.
   private readonly edits=new Map<string,Tile>();
   private dualTiles:readonly DualTile[]=[];
+  private groundTiles:readonly DualTile[]=[];
   private readonly land:Terrain;
   private readonly source:Tile;
   private readonly roads = new Map<string,Tile>();
@@ -77,16 +80,18 @@ export class Coast {
     checkConfig(config);
     if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('地图编号无效');
     const {coast:c,balance:b}=config;
-    this.grid=new QuadGrid(seed,c.grid);
+    this.grid=coastGrid(seed,c.grid);
     this.water=new CoastWater(bucketCapacity(this.grid,b.water.poolTargetDepthM,c.bucketStepL),b.spring.quality);
     this.dual=new DualGrid(this.grid);
+    if(this.grid.primal)this.junctions=new DualGrid(this.grid,'junctions');
     const area=this.grid.survey.filter(t=>{
       const one=this.grid.trace([t]);
       return one.ok&&entrances(this.grid,one.value).length>0;
     });
     if(!area.length)throw Error('探泉区没有可容纳入口的地格');
     this.source=area[variation(seed,'spring')%area.length];
-    this.land=new Terrain({...b.terrain,width:this.grid.stats.parents,depth:4,springTile:this.source,
+    const storage=this.grid.primal?{width:this.grid.cells.length,depth:1}:{width:this.grid.stats.parents,depth:4};
+    this.land=new Terrain({...b.terrain,...storage,springTile:this.source,
       springDepthM:b.spring.discoveryDepthM,detectRadiusTiles:0});
     this.guests=new CoastGuests(config,this.grid.station,seed,id=>this.pools.find(p=>p.bath.id===id)!.bath);
     this.economy=new Economy(b.simulation.openingCash,[],b.progression.stages);
@@ -155,7 +160,7 @@ export class Coast {
     const b=this.config.balance, h=this.land.heightAt(t)!;
     const remaining=Math.ceil((h-b.spring.discoveryDepthM)/b.terrain.digRateM3PerMinute);
     const hint=same(t,this.source)?'脚下轰鸣，再挖 '+remaining+' 铲':
-      this.hotSoil(t)?'土层烫手，试试四邻':'土层凉，换一格试试';
+      this.hotSoil(t)?'土层烫手，试试邻格':'土层凉，换一格试试';
     return '已挖 '+(-h).toFixed(2)+' 米 · '+(this.discovered===undefined?hint:
       h<=-b.water.poolTargetDepthM?'可砌池':'继续挖至 '+b.water.poolTargetDepthM+' 米');
   }
@@ -332,6 +337,8 @@ export class Coast {
       const read=(t:Tile):DualState=>pools.has(key(t))?'pool':
         this.land.heightAt(t)!<0?'dug':this.roads.has(key(t))?'road':'land';
       this.dualTiles=this.dualTiles.length?this.dual.update(this.dualTiles,this.edits.values(),read):this.dual.resolve(read);
+      this.groundTiles=!this.junctions?this.dualTiles:this.groundTiles.length?
+        this.junctions.update(this.groundTiles,this.edits.values(),read):this.junctions.resolve(read);
       this.edits.clear();
     }
     const source=this.discovered===undefined?undefined:this.source;
@@ -341,8 +348,11 @@ export class Coast {
       for(const p of this.pools)if(p.door&&same(p.door.dry,t))linked.add(key(p.door.water));
       const q=this.grid.cell(t);
       const mask=q.sides.reduce((m,s,n)=>m|((s?linked.has(key(s)):
-        same(t,this.grid.station)&&q.points[n].z===0&&q.points[(n+1)%4].z===0)?1<<n:0),0);
-      return {...t,mask,kind:jointKind(mask)};
+        same(t,this.grid.station)&&q.points[n].z===0&&q.points[(n+1)%q.points.length].z===0)?1<<n:0),0);
+      const ports=sideStarts(q),active=ports.filter(i=>mask&1<<i);
+      const kind=ports.length===4?jointKind(ports.reduce((m,i,n)=>m|(mask&1<<i?1<<n:0),0)):
+        (['single','end','bend','tee','cross'] as const)[Math.min(active.length,4)];
+      return {...t,mask,kind};
     });
     const holes=this.grid.cells.flatMap(({id:t})=>{
       const height=this.land.heightAt(t)!;
@@ -361,7 +371,7 @@ export class Coast {
       parts:fitBanks(p.shape,p.door,p.type),candidates:entrances(this.grid,p.shape),
     }));
     return {tick:this.clock,seed:this.seed,grid:this.grid,station:this.grid.station,
-      revision:this.revision,dualTiles:this.dualTiles,source,discovered:this.discovered,survey:this.grid.survey,holes,
+      revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.grid.survey,holes,
       center,seatAreaM2:c.guests.seatAreaM2,centerRadiusM:c.guests.centerRadiusM,
       pools,roads,lamps:Array.from(this.lamps.values(),t=>({...t})),...this.water.snapshot(),
       arrived:this.guests.arrived,departed:this.guests.departed,events:this.guests.events(),

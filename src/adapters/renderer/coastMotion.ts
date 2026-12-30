@@ -4,7 +4,7 @@ import {CoastAttendant} from './coastAttendant';
 export {buildAttendant} from './coastAttendant';
 import type {CoastTool,CoastView} from '../../domain/coast';
 import type {Visit} from '../../domain/coastGuests';
-import {gap,mid,offset,sub,type Quad} from '../../domain/quadGrid';
+import {crossing,gap,offset,standingPoint,sub,type Quad} from '../../domain/quadGrid';
 import {same,variation} from '../../domain/tilemap';
 import type {Vec2} from '../../domain/types';
 import {railZ} from './coastSea';
@@ -37,14 +37,14 @@ function leg(view:CoastView,guest:Visit,index:number,step:number,alpha:number){
   const from=grid.cell(guest.steps[index]),to=grid.cell(guest.steps[index+step]);
   const n=from.sides.findIndex(t=>t&&same(t,to.id));
   const slot=Math.max(index,index+step)===guest.entryIndex?guest.landing:undefined;
-  const between=slot??mid(from.points[n],from.points[(n+1)%4]);
-  const position=alpha<.5?offset(from.center,sub(between,from.center),alpha*2):
-    offset(between,sub(to.center,between),alpha*2-1);
-  const d=sub(to.center,from.center);
+  const between=slot??crossing(from,n);
+  const a=standingPoint(from),b=standingPoint(to),position=alpha<.5?offset(a,sub(between,a),alpha*2):
+    offset(between,sub(b,between),alpha*2-1);
+  const d=sub(b,a);
   return {position,yaw:Math.atan2(d.x,d.z),onSteps:!!slot};
 }
 function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:number) {
-  const at=view.grid.center(g.steps[g.index]),phase=variation(7,g.id)*.01;
+  const at=standingPoint(view.grid.cell(g.steps[g.index])),phase=variation(7,g.id)*.01;
   const float=Math.sin(time*3+phase)*.046;
   const bathHeight=(surfaceY:number)=>surfaceY-.16+float*.36;
   let yaw=.18*Math.sin(time+phase),y=.13+float,position=at;

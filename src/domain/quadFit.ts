@@ -1,6 +1,6 @@
 import {mapSweep,turnSegments,type Section,type Sweep} from './quadCage';
 export type {Section} from './quadCage';
-import {cross,dot,gap,length,mid,normal,offset,sub,times,unit,type QuadGrid} from './quadGrid';
+import {cross,dot,gap,length,mid,normal,offset,sub,times,unit,type IslandGrid} from './quadGrid';
 import {tangent,same,type BankEdge,type Footprint} from './tilemap';
 import type {Vec2} from './types';
 
@@ -12,14 +12,14 @@ export interface Landing extends BankEdge { slot:Vec2 }
 
 // Intersect permissible center intervals against ALL half-planes of each convex host face.
 // Keep both rigid meshes interchangeable. Slot, rail feet, bottom stone and approach need room.
-function fitLanding(grid:QuadGrid,e:BankEdge,head:number,tail:number):Landing|undefined {
+function fitLanding(grid:IslandGrid,e:BankEdge,head:number,tail:number):Landing|undefined {
   if(!grid.contains(e.dry)||same(e.dry,grid.station))return;
   const t=tangent(e),n=normal(t),span=gap(e.start,e.end);
   let lo=.5+head,hi=span-.5-tail;
   for(const [depth,halfWidth] of [[-.345,.32],[-.26,.395],[.05,.4],[.533,.4],[.621,.352]]) {
     const q=grid.cell(depth<0?e.dry:e.water);
-    for(let i=0;i<4;i++){
-      const a=q.points[i],edge=unit(sub(q.points[(i+1)%4],a));
+    for(let i=0;i<q.points.length;i++){
+      const a=q.points[i],edge=unit(sub(q.points[(i+1)%q.points.length],a));
       const slope=cross(edge,t);
       const margin=cross(edge,sub(offset(e.start,n,depth),a))-Math.abs(slope)*halfWidth;
       if(slope>1e-8)lo=Math.max(lo,-margin/slope);
@@ -32,9 +32,9 @@ function fitLanding(grid:QuadGrid,e:BankEdge,head:number,tail:number):Landing|un
 }
 /** An isolated straight opening. For a whole loop use entrances to also
  * account for both adjacent returns. */
-export function landing(grid:QuadGrid,e:BankEdge){return fitLanding(grid,e,.045,.045);}
-export function entrances(grid:QuadGrid,shape:Footprint) {
-  const edges=shape.outer.edges;
+export function landing(grid:IslandGrid,e:BankEdge){return fitLanding(grid,e,.045,.045);}
+export function entrances(grid:IslandGrid,shape:Footprint) {
+  const edges=bankRuns(shape.outer.edges);
   // At a return into dry land the jamb must also clear the next wall. The
   // setback of a 34 cm profile is its depth times tan(turn / 2).
   const reserve=edges.map((e,i)=>{
@@ -77,7 +77,7 @@ function clearBend(s:Sweep,door:Landing){
 export function fitBanks(shape:Footprint,door?:Landing,entry:'ladder'|'steps'='ladder') {
   const pieces:Piece[]=[];
   for(const loop of [shape.outer,...shape.islands]){
-    const edges=loop.edges;
+    const edges=bankRuns(loop.edges);
     const bounds=edges.map(e=>{
       const span=gap(e.start,e.end),slot=e.id===door?.id?gap(e.start,door.slot):undefined;
       // Avoid compressing an entire straight GLB into a hairline between turns.
@@ -138,4 +138,24 @@ export function fitPoint(piece:Piece,x:number,z:number):Vec2 {
   if(x+turn*z<=0)return mapSweep(piece,.5*(x+.5)/(.5-turn*z),z);
   const depth=-turn*x;
   return mapSweep(piece,.5+.5*turn*(z-depth)/(.5-turn*depth),depth);
+}
+
+/** A logical dual side is C–M–C. Fit one rigid socket across both halves
+ * only if the same land and water touch them and the chord misses M by
+ * less than half a millimetre. Picking, pool volume and island rings keep M. */
+function bankRuns(ring:readonly BankEdge[]){
+  const join=(a:BankEdge,b:BankEdge)=>a.dry.i>=0&&same(a.water,b.water)&&same(a.dry,b.dry)&&
+    Math.abs(cross(sub(a.end,a.start),unit(sub(b.end,a.start))))<.0005;
+  if(!ring.some((a,i)=>join(a,ring[(i+1)%ring.length])))return ring;
+  const start=join(ring.at(-1)!,ring[0])?1:0;
+  const out:BankEdge[]=[];
+  for(let i=start;i<start+ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length];
+    if(join(a,b)){out.push({...a,end:b.end});i++;}
+    else out.push(a);
+  }
+  return out.map((edge,i)=>{
+    const prev=out[(i+out.length-1)%out.length],turn=cross(tangent(prev),tangent(edge));
+    return {...edge,corner:Math.abs(turn)<1e-9?'straight':turn>0?'concave':'convex'} as BankEdge;
+  });
 }
