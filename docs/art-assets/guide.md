@@ -4,7 +4,7 @@
 
 庭院装饰按[制作单](../gameplay/outdoor-art.md)与[程序拆分](../gameplay/outdoor-code.md)更新稳定标识及绘制注册表。
 
-种植、烤团子、煮茶和调汤先看[四个工位的近景](../gameplay/workshop-3d/README.md)。按[美术清单](../gameplay/workshop-3d/art.md)拆活动件，和[程序](../gameplay/workshop-3d/systems.md)一起试固定镜头。概念图和试拍模型都还没放进正式海岛。
+种植、烤团子、煮茶和调汤先看[四个工位的近景](../gameplay/workshop-3d/README.md)。按[美术清单](../gameplay/workshop-3d/art.md)拆活动件，和[程序](../gameplay/workshop-3d/systems.md)一起试固定镜头。用 `/?preview=workshop` 在岛上走近模型，按 F 试动作。概念图只在图册里，常规经营暂不摆这四个工位。
 
 ## 怎么找
 

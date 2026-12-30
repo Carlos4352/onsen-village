@@ -2,21 +2,24 @@
 
 **[开始游戏](https://carlos4352.github.io/onsen-village/开始游戏.html)**　进入海岛继续经营，或任选一个场景直接试玩。想看新版草地、木梯和石阶，可以先选「双池搬水」。
 
-**[下一版玩法总案与系统关系](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [探泉试玩](docs/gameplay/spring-discovery/prototype.html) · [手作试玩](docs/gameplay/onsen-workshop.html)。这些是策划提案与独立小样，尚未接入下方的潮见岛游戏。HTML 可下载后双击打开。
+**想试种植和手作**　双击 `本地交付/池畔手作.html`，或者在开始页选「池畔手作」。先按 E 走到药圃，停下按 F，点竹篮收菜。然后照着备货单做两杯茶、一串团子和一包药。[试玩步骤和后续接口](docs/gameplay/workshop-3d/systems.md)
+
+**[下一版玩法总案与系统关系](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [探泉试玩](docs/gameplay/spring-discovery/prototype.html) · [旧版手作小样](docs/gameplay/onsen-workshop.html)。这些是策划提案和早期小样。HTML 可下载后双击打开。
 
 **当前只开发潮见岛。** 玩法、地形、测试和新交付都以潮见岛为准。[叠翠岛](docs/gameplay/square-island.md)暂停开发，保留源码和原来的独立存档。工作分工看[仓库规则](AGENTS.md#当前只开发潮见岛)。
 
-**本机试玩**　双击根目录的 [开始游戏.html](开始游戏.html)，选「本地版」。第一次使用源码时，用 Node.js 22 执行 `npm ci` 和 `npm run build:offline`，生成 `本地交付/海雾汤庭.html`。也可以直接双击这个文件。选「在线版」打开上次发布的网站。不同站点和本地文件的进度分开保存。
+**本机试玩**　双击根目录的 [开始游戏.html](开始游戏.html)，选「本地版」。第一次使用源码时，用 Node.js 22 执行 `npm ci` 和 `npm run build:offline`，生成 `本地交付/海雾汤庭.html` 和 `本地交付/池畔手作.html`。两个文件都能直接双击。选「在线版」打开上次发布的网站。不同站点和本地文件的进度分开保存。
 
 **[发布指南](发布指南.md)**　发布后在网页入口底部核对版本号，或查看[线上版本和模型清单](https://carlos4352.github.io/onsen-village/version.json)。
 
-**先试玩，不动原岛**　在开始页选择场景，或在游戏地址后加下表的参数。三个场景都只保存镜头偏好。刷新从场景起点重来，右上角「返回海岛」回到原岛进度。
+**先试玩，不动原岛**　在开始页选择场景，或在游戏地址后加下表的参数。四个场景都不改原岛进度，刷新从起点重来。前三个会保留镜头偏好。
 
 |想试什么|参数|第一步|
 |---|---|---|
 |从第一铲到第一笔浴资|`?preview=first`|点画面一次，按 E 走近金色探泉区，按 F 挖。|
 |两口池先给谁送水|`?preview=water`|已提满 500 升。瞄准右边的 2 号小池，按 E 走近，停下后按 F。|
 |调镜头、看两位苔灵共浴|`?preview=camera`|开局暂停。拖动视野滑杆，按 V 对照越肩，按 C 收起面板。也可从自己岛的 C 面板进入。|
+|收菜，做茶点和药包|`?preview=workshop`|E 去推荐工位，或按 1–4 自选。停下按 F，点实物或右边的按钮。Esc 退回现场。|
 
 **[美术制作与验收规范](docs/art-assets/standard.md)** · **[美术资产索引](docs/art-assets/README.md)** · [使用与新增指南](docs/art-assets/guide.md) · [四角地块制作表](docs/art-assets/corner-table.md)
 
@@ -65,7 +68,7 @@
 
 Chrome 生产构建实测，关闭助行、只按屏幕方向用 WASD 和 F 往返 16 次。开门后首笔收入 18 mon，第四单后现金 312 mon。清扫灵把水质从 91 恢复到 92，接管后水量从 319 升增至 354 升，刷新后升至 366 升。实玩水量、工资和时刻随操作耗时变化。[回归用例](tests/browser/first-order.spec.ts)
 
-本地需 Node 22。运行 `npm ci`、`npm run dev` 即可启动。用 `npm run typecheck`、`npm test`、`npm run build` 复验类型、单测和生产构建。安装 Playwright Chromium 或将进程变量 `BROWSER_CHANNEL` 设为 `chrome`，运行 `npm run test:e2e` 验证实际游戏。
+本地需 Node 22。运行 `npm ci`、`npm run dev` 即可启动。用 `npm run typecheck`、`npm test`、`npm run build` 复验类型、单测和生产构建。Windows 上运行 `python -X utf8 scripts/test-background.py`，用独立后台桌面的无头 Chrome 验证实际游戏。[验证命令](AI_WORKFLOW.md#验证命令)
 
 ## 文档入口
 

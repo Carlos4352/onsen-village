@@ -1,7 +1,8 @@
 // 工位专用的展示道具。米制，台面为局部 y=0，玩家从 +Z 侧看。
 import * as T from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { herbInfo, type State } from './model.ts'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { herbInfo, type State } from '../../../domain/workshop.ts'
 
 type Vec = [number, number, number]
 type Shape = [number, number][]
@@ -78,6 +79,18 @@ export function counter(kind:string) {
     box(table,[0,.0085,0],[1.540,.017,.91],0x9b4f27,.008)
     box(table,[0,.018,0],[1.526,.012,.893],0xe8b472,.006)
   }
+  // 柜身和木纹不会动，摆放时一次合批。杯、壶、酱碟等独立挂在台面上。
+  const pieces=table.children.map(node=>{
+    const m=node as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    m.updateMatrix()
+    const g=m.geometry.applyMatrix4(m.matrix)
+    const rgb=new Float32Array(g.attributes.position.count*3)
+    for(let i=0;i<rgb.length;i+=3)m.material.color.toArray(rgb,i)
+    g.setAttribute('color',new T.BufferAttribute(rgb,3))
+    return g.index ? g.toNonIndexed() : g
+  })
+  const body=piece(table.clear(),mergeGeometries(pieces),[0,0,0],0xffffff)
+  body.material.vertexColors=true
   return table
 }
 function citron(parent:T.Group) {
@@ -146,8 +159,7 @@ function dish(parent:T.Group,i:number,x:number,z:number,cmd:string,grade:number,
 }
 export function teaFlavors(s:State) {
   const root=new T.Group()
-  root.position.y=.024
-  // 台面左侧横排三碟，抬高到木托盘上。
+  // 三碟与茶具挂在同一个托盘上。
   for(let i=0;i<3;i++)dish(root,i,-.674+i*.191,-.257,'tea',1,s.flavor===i,.59)
   return root
 }
@@ -228,14 +240,16 @@ export function herbs(s:State) {
       p.visible=a>.06
       p.scale.setScalar(.43*Math.min(1,a*2))
     })
-    if(cmd==='makeHerb'&&s.bags>old.bags){
+    // 岛上完成后留在桌上。图册演示还会把药包收走。
+    const keep=cmd==='seal'
+    if(keep || (cmd==='makeHerb'&&s.bags>old.bags)){
       const tie=T.MathUtils.smoothstep(t,.02,.30)
-      const store=T.MathUtils.smoothstep(t,.69,.92)
-      pouch.visible=t<.23||t>.9
+      const store=keep?0:T.MathUtils.smoothstep(t,.69,.92)
+      pouch.visible=t<.23||(!keep&&t>.9)
       pouch.scale.setScalar(t<.23?1-.12*tie:T.MathUtils.smoothstep(t,.9,1))
-      bundle.visible=t>=.23&&t<.91
+      bundle.visible=t>=.23&&(keep||t<.91)
       bundle.scale.setScalar((.86+.14*tie)*(1-store))
-      bundle.position.y=.08*tie+.07*Math.sin(t*Math.PI)
+      bundle.position.y=(keep?0:.08*tie)+.07*Math.sin(t*Math.PI)
       bundle.position.z=.202+.26*store
     }
   }

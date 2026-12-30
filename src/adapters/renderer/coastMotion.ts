@@ -130,7 +130,7 @@ export class CoastMotion {
     this.actionTime=time;
     this.impact.position.set(point.x,.06,point.z);
   }
-  update(view:CoastView,tool:CoastTool,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera) {
+  update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera) {
     const since=time-this.actionTime;
     this.impact.visible=since<.6;
     this.impact.scale.setScalar(.26+since*1.5);

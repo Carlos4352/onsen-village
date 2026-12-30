@@ -31,7 +31,7 @@ it('生产入口先选打开方式，再加载网页资源，双击使用同目�
   const launcher=packagedLauncher(process.cwd());
   expect(launcher).toContain('<html lang="zh-CN" data-packaged>');
   expect(launcher).not.toMatch(/叠翠岛|双岛试玩|\.\/square[./]|data-folders/);
-  for (const href of ['./','./?preview=first','./?preview=water','./?preview=camera','./onsen.html']) {
+  for (const href of ['./','./?preview=first','./?preview=water','./?preview=camera','./?preview=workshop','./onsen.html']) {
     expect(launcher).toContain('href="'+href+'"');
   }
 });
@@ -65,6 +65,7 @@ it('离线包只内嵌潮见岛主工程、样式和全部原始 GLB，模型版
   }
   expect(html.includes('name="onsen-commit" content="'+commit+'"')).toBe(true);
   expect(html.includes('name="onsen-edition" content="coast"')).toBe(true);
+  expect(html.includes('<meta name="onsen-preview"')).toBe(false);
   expect(html.includes('bor-onsen-coast-v3')).toBe(true);
   expect(/bor-onsen-square-v1|叠翠岛|name="onsen-edition" content="square"/.test(html)).toBe(false);
   expect(/id="(?:file-launcher|game-files)"/.test(html)).toBe(false);

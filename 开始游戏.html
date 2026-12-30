@@ -81,16 +81,16 @@
     .heading { gap: 6px 16px; margin-bottom: 15px }
     h2 { font: 700 23px/1.45 var(--serif); letter-spacing: .06em }
     .heading p, footer { font-size: 14px; color: var(--muted) }
-    nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px }
+    nav { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px }
     nav a {
       display: grid; grid-template-columns: auto 1fr auto; gap: 7px 10px;
       align-items: center; align-content: start; text-decoration: none;
-      border: 1px solid var(--rule); border-radius: 13px; padding: 18px; background: #fcf5e6;
+      border: 1px solid var(--rule); border-radius: 13px; padding: 16px 15px; background: #fcf5e6;
     }
     nav a:hover { border-color: var(--cedar); background: #f0f0df }
     nav .icon { color: var(--rust) }
     nav strong { font-size: 18px; letter-spacing: .035em }
-    nav small { grid-column: 1 / -1; font-size: 15px; color: #42594e; text-wrap: pretty }
+    nav small { grid-column: 1 / -1; font-size: 14px; color: #42594e; text-wrap: balance }
     .arrow { font-size: 21px; line-height: 1 }
     footer { align-items: baseline; margin: 20px 3px 0; gap: 8px 16px }
     footer a, summary { color: var(--cedar); font-weight: 650 }
@@ -100,12 +100,14 @@
     summary { width: fit-content }
     details p { margin-top: 8px }
     code { color: var(--ink); font-size: .96em; overflow-wrap: anywhere }
+    @media (max-width: 1000px) {
+      nav { grid-template-columns: repeat(2, minmax(0,1fr)) }
+    }
     @media (max-width: 900px) {
       .landscape { width: 55% }
       .intro { max-width: 18em }
       nav { gap: 9px }
       nav a { padding: 14px }
-      nav small { font-size: 14px }
     }
     @media (min-width: 721px) and (max-height: 830px) {
       main { padding: 14px 0 }
@@ -115,7 +117,7 @@
       h1 { font-size: 60px }
       .start { margin-top: 15px }
       .trials { padding-block: 16px 20px }
-      nav a { padding: 12px 16px }
+      nav a { padding-block: 12px }
       footer { margin-top: 12px }
     }
     @media (max-width: 720px) {
@@ -128,11 +130,13 @@
       .trials { padding: 18px }
       .heading { margin-bottom: 10px }
       .heading p { font-size: 13px }
-      nav { grid-template-columns: 1fr }
       nav a { padding: 12px 14px; row-gap: 3px }
-      nav small { grid-column: 2 / -1 }
       nav strong { font-size: 17px }
       footer { margin-top: 14px }
+    }
+    @media (max-width: 540px) {
+      nav { grid-template-columns: 1fr }
+      nav small { grid-column: 2 / -1 }
     }
     @media (max-width: 420px) {
       .switch button { padding: 6px 12px }
@@ -270,6 +274,13 @@
             </svg>
             <strong id="camera-title">池畔试镜</strong><span class="arrow" aria-hidden="true">→</span>
             <small id="camera-text">切换第一人称、越肩和俯视，看看同池两位灵客各有什么心愿。</small>
+          </a>
+          <a data-game href="./?preview=workshop" aria-labelledby="workshop-title" aria-describedby="workshop-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 7c2-2-2-3 0-5m5 5c2-2-2-3 0-5M3 10h14v2a7 7 0 0 1-14 0ZM17 11h2a2.5 2.5 0 0 1 0 5h-3M3 21h15"/>
+            </svg>
+            <strong id="workshop-title">池畔手作</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="workshop-text">用两畦收成做两杯茶、一串团子和一包药汤。</small>
           </a>
         </nav>
       </section>
