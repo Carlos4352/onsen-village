@@ -6,12 +6,12 @@ import { chromium, expect } from '@playwright/test'
 const file = new URL('../../../本地交付/潮见岛手作图册.html', import.meta.url)
 if (!existsSync(file)) throw Error('找不到图册，请先运行 node docs/gameplay/workshop-3d/build.mjs')
 const channel = process.env.BROWSER_CHANNEL || (existsSync(chromium.executablePath()) ? 'chromium' : 'chrome')
-const browser = await chromium.launch({ channel, args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ channel, headless: true, args: ['--enable-unsafe-swiftshader'] })
 
 async function check(backend, query) {
   console.log('检查', channel, backend)
   const viewport = { width: 1366, height: 768 }
-  const p = await browser.newPage({ offline: true, viewport, reducedMotion: 'reduce' })
+  const p = await browser.newPage({ offline: true, screen: viewport, viewport, reducedMotion: 'reduce' })
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })

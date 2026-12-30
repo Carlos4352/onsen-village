@@ -40,6 +40,11 @@ git status --short --branch
 
 ## 验证命令
 
+本机 Windows 上，截图和浏览器测试一律在独立的后台桌面里运行。不要动用户鼠标、窗口、系统缩放和分辨率。只开 Chrome 的无头模式还不够，锁定指针的用例也要隔离。把这条规则带给参与测试的子代理。
+
+下面的 `scripts/test-background.py` 只用 Python 3 标准库。它创建一次性的后台桌面，检查运行位置，再在里面启动无头浏览器。没有切换到该桌面的操作。测试结束后释放桌面。隔离失败时停止画面测试。
+
+
 ```powershell
 $runtimeDir = (Get-ChildItem ..\tools -Directory -Filter 'node-v22*' | Select-Object -First 1).FullName
 if ($runtimeDir) { $env:Path = $runtimeDir + ';' + $env:Path }
@@ -48,9 +53,11 @@ npm.cmd ci
 npm.cmd run typecheck
 npm.cmd test
 npm.cmd run build
-npm.cmd run test:e2e
+python -X utf8 scripts/test-background.py
 npm.cmd run dev
 ```
+
+只测池畔手作可以用 `python -X utf8 scripts/test-background.py tests/browser/workshop.spec.ts`。图册生成后用 `python -X utf8 scripts/test-background.py --album` 断网复验。不同页面大小在浏览器内部模拟，虚拟屏幕固定为 1366×768。
 
 手动工作流 `lockfile.yml` 生成名为 `npm-lock` 的制品并运行安装、测试和构建。用 `gh run download <运行编号> --name npm-lock --dir <空目录>` 取回，核对 package.json 后运行 npm ci。手动发布工作流 `pages.yml` 仅用于通过验收的版本。提交时按路径列出变动、测试结果及未覆盖的场景。
 
@@ -61,7 +68,7 @@ npm.cmd run dev
 ```powershell
 $env:BROWSER_CHANNEL = 'chrome'
 $env:ONSEN_TEST_URL = 'https://carlos4352.github.io/onsen-village/'
-node.exe node_modules/@playwright/test/cli.js test --reporter=line
+python -X utf8 scripts/test-background.py
 Remove-Item Env:ONSEN_TEST_URL
 ```
 

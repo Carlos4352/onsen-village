@@ -150,5 +150,6 @@ npm test -- tests/art-catalog.test.ts tests/corner-tiles.test.ts tests/coast-ass
 npm run typecheck
 npm test
 npm run build
-npm run test:e2e
+# Windows 在独立后台桌面里验证，详见 AI_WORKFLOW.md
+python -X utf8 scripts/test-background.py
 ```

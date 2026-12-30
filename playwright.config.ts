@@ -8,6 +8,9 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: site ?? 'http://127.0.0.1:4197/',
+    headless: true,
+    // 固定虚拟屏幕。响应式用例只改页面视口。
+    contextOptions: { screen: { width: 1366, height: 768 } },
     viewport: { width: 1366, height: 768 },
     actionTimeout: 12000,
     navigationTimeout: 45000,
