@@ -2,7 +2,7 @@ import * as T from 'three/webgpu';
 import {coastModelUrl} from './coastModelUrl';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-export const modelIds=['ground','bank_straight','bank_concave','bank_convex','bank_steps','bank_ladder','lamp','moss','desk','pail'] as const;
+export const modelIds=['ground','duo_corner','bank_straight','bank_concave','bank_convex','bank_steps','bank_ladder','lamp','moss','desk','pail'] as const;
 export type ModelId=typeof modelIds[number];
 type Asset = {geometry:T.BufferGeometry; material:T.Material|T.Material[]; relative:T.Matrix4};
 

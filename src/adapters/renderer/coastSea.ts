@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import {Batch,CoastAssets,clearInstances} from './coastAssets';
 import {mid,sub,dot,type IslandGrid} from '../../domain/quadGrid';
+import {coastRing,tideY} from './duoShore';
 import {variation} from '../../domain/tilemap';
 
 export const railZ=-2.05;
@@ -10,7 +11,7 @@ export const railZ=-2.05;
 function shoreline(grid:IslandGrid){
   const traced=grid.trace(grid.cells.map(q=>q.id));
   if(!traced.ok)throw Error('海岛外环不连续');
-  const ring=traced.value.outer.vertices;
+  const ring=coastRing(grid,traced.value.outer.vertices);
   const sides=ring.map((a,i)=>{
     const v=sub(ring[(i+1)%ring.length],a);
     return {a,v,invLength2:1/dot(v,v)};
@@ -31,7 +32,7 @@ function ocean(grid:IslandGrid,coast:ReturnType<typeof shoreline>) {
   const outer=new T.Shape([[-120,-120],[grid.width+120,-120],[grid.width+120,grid.depth+120],[-120,grid.depth+120]]
     .map(([x,z])=>new T.Vector2(x,-z)));
   outer.holes.push(new T.Path(coast.ring.map(p=>new T.Vector2(p.x,-p.z))));
-  const geometry=new T.ShapeGeometry(outer).rotateX(-Math.PI/2).translate(0,-.37,0);
+  const geometry=new T.ShapeGeometry(outer).rotateX(-Math.PI/2).translate(0,tideY,0);
   // Bake the distance ramp once per island. No per-frame coastline queries.
   const size=192,pad=12,w=grid.width+2*pad,d=grid.depth+2*pad;
   const bands=[0,.45,1.4,3.1,6.4,pad];

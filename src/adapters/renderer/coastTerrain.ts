@@ -6,6 +6,9 @@ import {key,same,variation} from '../../domain/tilemap';
 import {drawDecoration} from './garden';
 import {Batch,CoastAssets,clearInstances} from './coastAssets';
 import {DualGroundTemplate,TurfBridges,type GroundPaint} from './coastDual';
+import {DuoCorner} from './duoCorner';
+import {shoreBacking} from './duoShore';
+import {DuoSurface} from './duoSurface';
 import {ExcavationWalls} from './coastExcavation';
 import {Surface,pavedPath,roundedCorner} from './coastMasonry';
 import type {Tile,Vec2} from '../../domain/types';
@@ -22,6 +25,9 @@ export class CoastTerrain {
   private grass:T.MeshStandardMaterial;
   private turf?:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
   private readonly template:DualGroundTemplate;
+  private readonly corner?:DuoCorner;
+  private readonly cliff?:T.MeshStandardMaterial;
+  private duo?:DuoSurface;
   private revision=-1;
   constructor(private kit:CoastAssets){
     const paint=kit.parts('ground')[0].material as T.MeshStandardMaterial;
@@ -31,6 +37,13 @@ export class CoastTerrain {
     this.grass=paint.clone();this.grass.color.setHex(0xffffff);this.grass.vertexColors=true;
     this.ground=(kit.parts('bank_straight')[0].material as T.MeshStandardMaterial).clone();
     this.ground.vertexColors=true;this.ground.side=T.DoubleSide;
+    const part=kit.parts('duo_corner')?.[0];
+    if(part){
+      this.corner=new DuoCorner(part.geometry);
+      this.cliff=(part.material as T.MeshStandardMaterial).clone();
+      this.cliff.vertexColors=true;
+      this.cliff.map=paint.map;
+    }
     this.root.add(this.fixed,this.surfaces);
   }
   update(view:CoastView){
@@ -44,6 +57,7 @@ export class CoastTerrain {
   }
   /** The highlighted lip follows the visible cut. Picking stays on the grid. */
   outline(tile:Tile,count=4){
+    if(this.duo)return this.duo.outline(tile)??[];
     return Array.from({length:count},(_,side)=>this.template.edge(this.turf!.geometry,tile,side).slice(0,-1)).flat();
   }
   private rebuild(view:CoastView){
@@ -71,16 +85,26 @@ export class CoastTerrain {
       if(!filled.has(k))paint.set(k,{height:height(k),color,tint:1});
     }
     const bridges=new TurfBridges(),walls=new ExcavationWalls(),wet=new Set(view.groundTiles.filter(p=>p.poolMask).flatMap(p=>p.sectors.map(s=>key(s.tile))));
-    const mesh=this.template.build(view.groundTiles,paint,this.turf?.geometry,view.seed);
+    const modern=!!view.grid.primal;
+    if(modern&&!this.corner)throw Error('缺少潮见岛共用角件 duo_corner');
+    this.duo=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed):undefined;
+    const fitted=this.duo?.build();
+    if(fitted){
+      const cliff=new T.Mesh(fitted.edge,this.cliff!);
+      cliff.name='duo_corner';cliff.userData=fitted.stats;
+      this.surfaces.add(cliff);
+    }
+    const mesh=fitted?.deck??this.template.build(view.groundTiles,paint,this.turf?.geometry,view.seed);
     for(const q of view.grid.cells) {
       const k=key(q.id),y=height(k),salt=variation(view.seed,k);
       const digging=holes.has(k),pool=filled.has(k),road=paths.get(k);
+      if(q.fan?.boundary)shoreBacking(terrain,q,y);
       const color=paint.get(k)?.color??0x35575a;
       for(let i=0;i<q.points.length;i++){
         const a=q.points[i],b=q.points[(i+1)%q.points.length],s=q.sides[i];
         const below=s?height(key(s)):-3.25;
         // The fitted bank already spans this wall. Keep the doorway clear of a second soil face.
-        if(y>below+.001&&(!s||!filled.has(key(s)))){
+        if((!modern||pool)&&y>below+.001&&(!s||!filled.has(key(s)))){
           if(s&&!pool){
             const side=view.grid.cell(s).points.indexOf(b);
             const edge=this.template.edge(mesh,s,side).reverse();
@@ -141,7 +165,7 @@ export class CoastTerrain {
     if(bridge)this.surfaces.add(new T.Mesh(bridge,this.grass));
     if(paving.pos.length)this.surfaces.add(new T.Mesh(paving.geom(),this.ground));
     if(banks.pos.length)this.surfaces.add(new T.Mesh(banks.geom(),this.ground));
-    this.surfaces.add(new T.Mesh(terrain.geom(),this.ground));
+    if(terrain.pos.length)this.surfaces.add(new T.Mesh(terrain.geom(),this.ground));
     if(!this.turf){
       this.turf=new T.Mesh(mesh,this.grass);this.turf.receiveShadow=true;this.root.add(this.turf);
     }else if(this.turf.geometry!==mesh){
@@ -156,5 +180,5 @@ export class CoastTerrain {
     this.surfaces.clear();
     this.waters.forEach(w=>w.material.dispose());this.waters.clear();
   }
-  dispose(){this.clear();this.turf?.geometry.dispose();this.ground.dispose();this.grass.dispose();}
+  dispose(){this.clear();this.turf?.geometry.dispose();this.ground.dispose();this.grass.dispose();this.cliff?.dispose();}
 }

@@ -22,14 +22,18 @@ export async function startCoast(root:HTMLElement) {
   validateContent();
   const opts=new URLSearchParams(location.search);
   const scene=opts.get('preview');
-  const preview=scene==='camera'||scene==='water'||scene==='first'?scene:undefined;
-  const poleAware=opts.get('grid')!=='legacy'&&!preview;
+  const preview=scene==='camera'||scene==='water'||scene==='first'||scene==='terrain'?scene:undefined;
+  const terrain=preview==='terrain';
+  const poleAware=terrain||(opts.get('grid')!=='legacy'&&!preview);
   const coastConfig=poleAware?{...originalConfig,coast:{...originalConfig.coast,grid:{...originalConfig.coast.grid,quality:'pole-aware-v1' as const}}}:originalConfig;
   const slot=poleAware?dualCoastKey:coastKey;
   const raw=opts.get('seed'),seed=raw!==null&&/^\d{1,10}$/.test(raw)&&Number(raw)<=0xffffffff?Number(raw):undefined;
   const store=new LocalSaveStore(seed===undefined?slot:slot+'-'+seed);
   let app:CoastSession,failed=false,legacy=false;
-  if(preview==='first'){
+  if(terrain){
+    const {terrainScene}=await import('./coastTerrainScene');
+    app=terrainScene(coastConfig);
+  }else if(preview==='first'){
     app=new CoastSession(coastConfig,1);
   }else if(preview==='water'){
     const {waterScene}=await import('./coastWaterScene');
@@ -50,18 +54,18 @@ export async function startCoast(root:HTMLElement) {
   canvas.className='co-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label','潮见岛露天温泉');
   const renderer=new CoastRenderer(canvas,grid,coastConfig.coast);
   const backend=await renderer.init(opts.get('backend')==='webgl2',opts.get('quality')==='low');
-  let overlay:GridOverlay=opts.get('dual')==='1'?'dual':opts.get('grid')==='1'?'main':poleAware&&opts.get('dual')!=='0'?'dual':'off';
+  let overlay:GridOverlay=opts.get('dual')==='1'?'dual':opts.get('grid')==='1'?'main':poleAware&&!terrain&&opts.get('dual')!=='0'?'dual':'off';
   renderer.setGridOverlay(overlay);
   const ui=document.createElement('div');ui.className='co-game';ui.dataset.backend=backend;ui.dataset.grid=poleAware?'pole-aware':'legacy';
   const classic=new URLSearchParams(opts);
   classic.set('mode','classic');classic.delete('seed');classic.delete('preview');
   const hud=new CoastHud(ui,backend,'?'+classic.toString(),app.view.seed,preview);
   const abort=new AbortController(),{signal}=abort;
-  let mode=preview==='first'?'first':startMode(opts);
-  if(preview&&mode==='map')mode='first';
+  let mode:CoastMode=terrain?'map':preview==='first'?'first':startMode(opts);
+  if(preview&&!terrain&&mode==='map')mode='first';
   let lastField:CoastMode=mode==='shoulder'?'shoulder':'first';
   let guide:Waypoint|undefined;
-  let paused=preview==='camera',speed=1,zoom=1,pan={x:0,z:0};
+  let paused=terrain||preview==='camera',speed=1,zoom=1,pan={x:0,z:0};
   let lens=loadLens();
   const pond=preview==='water'?mid(grid.center(app.view.pools[0].door!.water),grid.center(app.view.pools[1].door!.water)):
     preview==='camera'?waypoint(app.view,'bucket',app.position)?.point:undefined;
@@ -264,7 +268,10 @@ export async function startCoast(root:HTMLElement) {
       case 'map':toggleMap();break;
       case 'preview':{
         const next=new URL(location.href);
-        if(preview)next.searchParams.delete('preview');else next.searchParams.set('preview','camera');
+        if(preview){
+          next.searchParams.delete('preview');
+          if(terrain)next.searchParams.delete('site');
+        }else next.searchParams.set('preview','camera');
         if(preview||save())location.assign(next);
         else window.open(next,'_blank','noopener');
         break;
@@ -354,7 +361,7 @@ export async function startCoast(root:HTMLElement) {
   canvas.addEventListener('wheel',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||cameraPanel.open||hud.dialog.open)return;
     e.preventDefault();
-    if(mode==='map')zoom=clamp(zoom*Math.exp(-e.deltaY*.0014),.78,4.5);
+    if(mode==='map')zoom=clamp(zoom*Math.exp(-e.deltaY*.0014),.78,terrain?9:4.5);
     else if(e.deltaY){
       if(pending)cancel();
       pitch=clamp(pitch-e.deltaY*.002,-1.47,.81);
@@ -481,6 +488,13 @@ export async function startCoast(root:HTMLElement) {
       return renderer.project(p,y);
     },id=>renderer.projectGuest(id),cameraPanel.bounds());
     anim=requestAnimationFrame(draw);
+  }
+  if(terrain){
+    const {terrainReview}=await import('../ui/terrainReview');
+    terrainReview(ui,app.view,opts.get('site'),p=>{
+      cancel();hover=undefined;mouse=undefined;focus=undefined;
+      pan={x:p.x-grid.width*.5,z:p.z-grid.depth*.512+.14};zoom=6.4;
+    });
   }
   root.replaceChildren(canvas,ui);
   renderer.resize();
