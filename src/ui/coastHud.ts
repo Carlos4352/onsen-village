@@ -126,7 +126,6 @@ export class CoastHud {
       <div class="co-bucket">${icon('bucket')}<span></span></div>
       <dialog class="co-dialog"><div class="co-head"><b>潮见岛 · 手记</b><button data-act="close" aria-label="关闭">${icon('close')}</button></div>
         <p>地图编号 ${seed}　·　${backend.toUpperCase()}　·　${preview?'仅保存镜头设置':'自动存档'}</p>
-        <a class="tr-switch"><span>进入叠翠岛 · 方格试验版</span><small>两座岛分别保存进度 ↗</small></a>
         <h3 class="co-ledger-title">逐客账单</h3><div class="co-ledger"></div>
         <h3 class="co-events-title">营业动态</h3><div class="co-events"></div>
         <h3>造园与迎客</h3>
@@ -151,10 +150,6 @@ export class CoastHud {
       this.get('.co-funds').hidden=preview==='camera';
       for(const item of ['[data-act=save]','[data-act=new]'])this.get(item).hidden=true;
     }
-    const other=new URLSearchParams(location.search);
-    for(const name of ['preview','seed','grid','dual','view','step'])other.delete(name);
-    other.set('mode','square');
-    this.get('.tr-switch').setAttribute('href','?'+other);
     this.get('.co-classic').setAttribute('href',classic);
     this.get('.co-lab').setAttribute('href','?mode=grid&step=dual&seed='+seed);
     this.dialog=root.querySelector('dialog')!;

@@ -2,13 +2,11 @@
 
 **[开始游戏](https://carlos4352.github.io/onsen-village/开始游戏.html)**　进入海岛继续经营，或任选一个场景直接试玩。想看新版草地、木梯和石阶，可以先选「双池搬水」。
 
-**[下一版玩法总案与系统关系](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [探泉试玩](docs/gameplay/spring-discovery/prototype.html) · [手作试玩](docs/gameplay/onsen-workshop.html)。这些是策划提案与独立小样，尚未接入下面的双岛游戏。HTML 可下载后双击打开。
+**[下一版玩法总案与系统关系](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [探泉试玩](docs/gameplay/spring-discovery/prototype.html) · [手作试玩](docs/gameplay/onsen-workshop.html)。这些是策划提案与独立小样，尚未接入下方的潮见岛游戏。HTML 可下载后双击打开。
 
-**[叠翠岛 · 方格试验版](docs/gameplay/square-island.md)**　双击根目录的 [index.html](index.html) 选岛，或直接打开 [square/index.html](square/index.html)。网页入口为站点下的 `square/`，保留 `?mode=square`。按 **9** 进入地形工具，选图案或按 **Q** 转向，点空地或池外角修半格，沿斜线拖动可以连续修崖，按 **Z** 整笔撤回。与潮见岛分别存档。
+**当前只开发潮见岛。** 玩法、地形、测试和新交付都以潮见岛为准。[叠翠岛](docs/gameplay/square-island.md)暂停开发，保留源码和原来的独立存档。工作分工看[仓库规则](AGENTS.md#当前只开发潮见岛)。
 
-**[双岛开发交接与 Git 分工](square/README.md)**　方格版源码、数据和测试在 `square/`。潮见岛继续用根目录的 `src/`、`data/` 和 `tests/`。入口与公共模型的改动由集成组统一合并。
-
-**本机试玩**　双击仓库根目录的 `开始游戏.html`。已打包的副本可选「本地版」。刚拉取源码可选「在线版」，或用 Node.js 22 执行 `npm ci` 和 `npm run build:offline`，生成 `本地交付/海雾汤庭.html` 和 `本地交付/叠翠岛-方格版.html`。也会生成 `本地交付/双岛试玩/index.html`，内含潮见岛与叠翠岛两个并列文件夹。每个岛都含游戏和模型，可以单独带走。网页入口也提供「下载离线版」。不同站点和本地文件的进度分开保存。
+**本机试玩**　双击根目录的 [开始游戏.html](开始游戏.html)，选「本地版」。第一次使用源码时，用 Node.js 22 执行 `npm ci` 和 `npm run build:offline`，生成 `本地交付/海雾汤庭.html`。也可以直接双击这个文件。选「在线版」打开上次发布的网站。不同站点和本地文件的进度分开保存。
 
 **[发布指南](发布指南.md)**　发布后在网页入口底部核对版本号，或查看[线上版本和模型清单](https://carlos4352.github.io/onsen-village/version.json)。
 
@@ -89,7 +87,7 @@ Chrome 生产构建实测，关闭助行、只按屏幕方向用 WASD 和 F 往�
 
 ## 分工
 
-下列路径以原版为例。开发叠翠岛时使用 [独立目录与配置](square/README.md#改动落在哪里)，例如 `square/src/domain/` 和 `square/data/balance.json`。二者数值与存档独立维护。
+下面是潮见岛的分工。多人同时改入口、公共模型或打包流程时，先在[协作分工](docs/gameplay/outdoor-team.md)里确认谁负责合并。
 
 - 模拟层：`src/domain/**`、`src/application/**`，纯 TypeScript 确定性规则；不依赖 Three、DOM 或 UI。
 - 3D 美术：`src/adapters/renderer/**`、`public/assets/**`，从只读快照构建/释放视图；不得修改游戏状态。

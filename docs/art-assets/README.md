@@ -8,69 +8,11 @@
 
 启动 `npm run dev` 后打开 `/docs/art-assets/index.html` 可筛选、旋转模型和预览图标。查 Shader 请看[材质与特效](#材质与特效)及[实现说明](guide.md#shader)。
 
-[程序造型](#程序造型) · [界面与样式](#界面与样式) · [模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [SVG 图标](#svg-图标) · [旧版经营](#旧版经营) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [GLB 规格](#glb-规格)
+[模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [旧版经营](#旧版经营) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-127 条登记，含 10 个海岛加载 ID、16 个 SVG 定义。已接入 98 · 未接入 2 · 占位 1 · 制作工具 16 · 待制作 6 · 暂缓 4。
+138 条登记，含 10 个海岛加载 ID、16 个 SVG 定义。已接入 86 · 未接入 12 · 占位 1 · 制作工具 16 · 待制作 6 · 暂缓 17。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
-
-## 程序造型
-
-| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
-|---|---|---|---|---|---|
-| 台地场景与共享模型 `terrace_scene` | 叠翠岛 | 已接入 | 从站点公共目录加载模型，独立相机、海面、场景装配和批次。 | [coastAssets.ts L46](../../square/src/adapters/renderer/coastAssets.ts#L46) · [coastModelUrl.ts L4](../../square/src/adapters/renderer/coastModelUrl.ts#L4) · [coastRenderer.ts L24](../../square/src/adapters/renderer/coastRenderer.ts#L24) · [coastCamera.ts L71](../../square/src/adapters/renderer/coastCamera.ts#L71) · [coastSea.ts L6](../../square/src/adapters/renderer/coastSea.ts#L6) | 项目源码 |
-| 方格坑口与池岸 `terrace_shore` | 叠翠岛 | 已接入 | 按实际挖深、半格形状和台地高度定位草皮、石岸与梯槽。 | [coastTerrain.ts L17](../../square/src/adapters/renderer/coastTerrain.ts#L17) · [coastDual.ts L40](../../square/src/adapters/renderer/coastDual.ts#L40) · [coastExcavation.ts L16](../../square/src/adapters/renderer/coastExcavation.ts#L16) · [coastMasonry.ts L11](../../square/src/adapters/renderer/coastMasonry.ts#L11) | 项目源码 |
-| 店主、灵客与庭院 `terrace_cast` | 叠翠岛 | 已接入 | 沿用店主、苔灵与庭院设计，角色站位和景物根部跟随方格地表。 | [coastAttendant.ts L61](../../square/src/adapters/renderer/coastAttendant.ts#L61) · [coastMotion.ts L17](../../square/src/adapters/renderer/coastMotion.ts#L17) · [index.ts L23](../../square/src/adapters/renderer/garden/index.ts#L23) · [painter.ts L7](../../square/src/adapters/renderer/garden/painter.ts#L7) · [nature.ts L12](../../square/src/adapters/renderer/garden/nature.ts#L12) · [furniture.ts L6](../../square/src/adapters/renderer/garden/furniture.ts#L6) | 项目源码 |
-| 庭院局部坐标与旋转 `gardenPainter` | 海岛 | 已接入 | 把整件庭院装饰的局部坐标转换为实例批次。 | [painter.ts L7](../../src/adapters/renderer/garden/painter.ts#L7) | 项目源码 |
-| 短角灵客草案 `visitor` | 海岛 | 未接入 | 人形方案待单独讨论，当前沿用苔灵。 | [visitor.ts L30](../../src/adapters/renderer/garden/visitor.ts#L30) | 项目源码 |
-| 翠竹 `garden.bamboo` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L12](../../src/adapters/renderer/garden/nature.ts#L12) | 项目源码 |
-| 海松 `garden.pine` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L47](../../src/adapters/renderer/garden/nature.ts#L47) | 项目源码 |
-| 绣球花 `garden.hydrangea` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L77](../../src/adapters/renderer/garden/nature.ts#L77) | 项目源码 |
-| 苔石组 `garden.rockery` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L102](../../src/adapters/renderer/garden/nature.ts#L102) | 项目源码 |
-| 手水钵 `garden.basin` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L129](../../src/adapters/renderer/garden/nature.ts#L129) | 项目源码 |
-| 木长凳 `garden.bench` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L6](../../src/adapters/renderer/garden/furniture.ts#L6) | 项目源码 |
-| 朱伞 `garden.parasol` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L153](../../src/adapters/renderer/garden/furniture.ts#L153) | 项目源码 |
-| 竹篱 `garden.fence` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L32](../../src/adapters/renderer/garden/furniture.ts#L32) | 项目源码 |
-| 汤旗 `garden.banner` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L87](../../src/adapters/renderer/garden/furniture.ts#L87) | 项目源码 |
-| 纸灯 `garden.lantern` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L62](../../src/adapters/renderer/garden/furniture.ts#L62) | 项目源码 |
-| 斜切草皮与干池角 `terrace_turf` | 叠翠岛 | 已接入 | 复用 A01 顶点权重。沿对角线拆成两个等面积面，池角保留干侧草皮。 | [squareTerrain.ts L69](../../square/src/adapters/renderer/squareTerrain.ts#L69) | 项目源码 |
-| 台地断面与坡道 `terrace_walls` | 叠翠岛 | 已接入 | 相邻两岸按真实高差补墙。坡面石板顺坡抬升，保留连接口。 | [squareTerrain.ts L187](../../square/src/adapters/renderer/squareTerrain.ts#L187) | 项目源码 |
-| 临崖池岸托脚 `terrace_support` | 叠翠岛 | 已接入 | 沿悬空的岸段底部增加窄阶托脚，避开水面与刚性梯槽。 | [squareTerrain.ts L33](../../square/src/adapters/renderer/squareTerrain.ts#L33) | 项目源码 |
-| 台地松竹与花丛 `terrace_garden` | 叠翠岛 | 已接入 | 按种子沿高台疏植，避开坡道、斜崖、池边、站台和探泉区。 | [squareTerrain.ts L212](../../square/src/adapters/renderer/squareTerrain.ts#L212) | 项目源码 |
-| 地表分区与路肩 `surface` | 海岛 | 已接入 | 按对偶扇区重组母件，按 shoulders 调过渡色。 | [coastDual.ts L25](../../src/adapters/renderer/coastDual.ts#L25) | 项目源码 |
-| 挖坑轮廓与土层 `soil_cut` | 海岛 | 已接入 | 检查直边、斜切、较急转角的过渡和连坑土壁。 | [coastExcavation.ts L15](../../src/adapters/renderer/coastExcavation.ts#L15) | 项目源码 |
-| 对角坑之间的草皮 `soil_bridge` | 海岛 | 已接入 | 只共一个交点的坑分别收口，顶面沿用邻接草地材质。 | [coastDual.ts L191](../../src/adapters/renderer/coastDual.ts#L191) | 项目源码 |
-| 岸件扫掠与贴图 `bank_fit` | 海岛 | 已接入 | 按实际岸线变形，逐层测弧长。梯槽由独立刚性件接管。 | [coastMasonry.ts L59](../../src/adapters/renderer/coastMasonry.ts#L59) | 项目源码 |
-| 石板路与路口 `path` | 海岛 | 已接入 | 按 4 从站台拖动。六类路口共用圆角中心板和分缝接板，接板避让池岸。 | [coastMasonry.ts L146](../../src/adapters/renderer/coastMasonry.ts#L146) | 项目源码 |
-| 草簇与小花 `grass_tuft` | 海岛 | 已接入 | 在远离池沿、未开挖、无铺装的普通草地观察。 | [coastTerrain.ts L106](../../src/adapters/renderer/coastTerrain.ts#L106) | 项目源码 |
-| 远岛、灌木与松树 `islets` | 海岛 | 已接入 | 缩远俯视，低档减少远景松树。 | [coastSea.ts L77](../../src/adapters/renderer/coastSea.ts#L77) | 项目源码 |
-| 站台、引桥与双轨 `station` | 海岛 | 已接入 | 沿海侧查看 pier 木栈桥和 rail 轨枕，站位跟随地图。 | [coastSea.ts L130](../../src/adapters/renderer/coastSea.ts#L130) | 项目源码 |
-| 海上列车 `train_box` | 海岛 | 占位 | 按时刻表移动的单盒体，供到站和路线验证。 | [coastSea.ts L152](../../src/adapters/renderer/coastSea.ts#L152) | 项目源码 |
-| 斗笠苦工 `avatar` | 海岛 | 已接入 | 俯视和越肩显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。 | [coastAttendant.ts L105](../../src/adapters/renderer/coastAttendant.ts#L105) | 项目源码 |
-| 长柄铲 `spade` | 海岛 | 已接入 | 按 1 挖掘，第一人称与越肩共用八种手持工具。 | [coastAttendant.ts L8](../../src/adapters/renderer/coastAttendant.ts#L8) | 项目源码 |
-
-## 界面与样式
-
-| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
-|---|---|---|---|---|---|
-| 方格版手记、镜头与标注 `terrace_hud` | 叠翠岛 | 已接入 | 独立手记和工具栏，引导、客人标签与账单读取方格版快照。 | [coastHud.ts L78](../../square/src/ui/coastHud.ts#L78) · [coastIcons.ts L17](../../square/src/ui/coastIcons.ts#L17) · [coast.css L1](../../square/src/ui/coast.css#L1) · [coastActivity.ts L4](../../square/src/ui/coastActivity.ts#L4) · [coastCameraPanel.ts L15](../../square/src/ui/coastCameraPanel.ts#L15) · [coastGarden.ts L6](../../square/src/ui/coastGarden.ts#L6) · [coastLabels.ts L12](../../square/src/ui/coastLabels.ts#L12) · [coastVisitors.ts L17](../../square/src/ui/coastVisitors.ts#L17) | 项目源码 |
-| 营业动态 `activity` | 海岛 | 已接入 | 到站、离岛、候客原因和逐笔付款。 | [coastActivity.ts L15](../../src/ui/coastActivity.ts#L15) | 项目源码 |
-| 现场镜头调节 `lens` | 海岛 | 已接入 | 按 C 实时调节视野、眼高、视距、越肩后距与灵敏度。用 ?preview=camera 看池畔试镜。 | [coastCameraPanel.ts L15](../../src/ui/coastCameraPanel.ts#L15) | 项目源码 |
-| 心愿气泡与逐客账单 `wishes` | 海岛 | 已接入 | 跟随位置显示心愿、满意度和实际付款。 | [coastVisitors.ts L17](../../src/ui/coastVisitors.ts#L17) | 项目源码 |
-| 头顶气泡和池号避让 `labels` | 海岛 | 已接入 | 先排付款和心愿，再排池号。避开准星与界面面板。 | [coastLabels.ts L23](../../src/ui/coastLabels.ts#L23) | 项目源码 |
-| 庭院装饰目录 `gardenMenu` | 海岛 | 已接入 | 7 选择装饰，Q 旋转。 | [coastGarden.ts L6](../../src/ui/coastGarden.ts#L6) | 项目源码 |
-| 公共字体与加载页 `base` | 共用 | 已接入 | 使用系统中文字体回退，不分发字体文件。 | [style.css L1](../../src/app/style.css#L1) | 项目源码 |
-| 叠翠岛入口小景 `ui.square-launch` | 启动页 | 已接入 | 启动页的方格台地入口与原创 SVG 小景。 | [开始游戏.html L277](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L277) | 项目源码 |
-| 斜切、坡道与方向图 `terrace_tools` | 叠翠岛 | 已接入 | 地形工具与四方向选择，图案朝向随镜头旋转。 | [terraceTools.ts L21](../../square/src/ui/terraceTools.ts#L21) | 项目源码 |
-| 叠翠岛工具与版本标识 `terrace_style` | 叠翠岛 | 已接入 | 半格双色预览图、独立进度标记、选岛与缩放控件。 | [terrace.css L43](../../square/src/ui/terrace.css#L43) | 项目源码 |
-| 海岛操作面板与手记 `hud` | 海岛 | 已接入 | 工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。 | [coastHud.ts L74](../../src/ui/coastHud.ts#L74) | 项目源码 |
-| 海岛界面样式 `coast_style` | 海岛 | 已接入 | 改 .co- 系列选择器，检查俯视和第一人称。 | [coast.css L1](../../src/ui/coast.css#L1) | 项目源码 |
-| 主格工坊示意图 `grid` | 工坊 | 已接入 | 第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。 | [gridLab.ts L74](../../src/app/gridLab.ts#L74) | 项目源码 |
-| 对偶试铺与扇区图 `dual` | 工坊 | 已接入 | 第 5 步切材料、点交点检查扇区。 | [dualLab.ts L33](../../src/app/dualLab.ts#L33) | 项目源码 |
-| 工坊界面样式 `grid_style` | 工坊 | 已接入 | 调整图例、试铺面板和图形样式。 | [gridLab.css L1](../../src/app/gridLab.css#L1) | 项目源码 |
-| 旧版面板、账本与字符图标 `classic_hud` | 旧版经营 | 已接入 | Tab 查账，图标用文字和系统字形。 | [hud.ts L20](../../src/ui/hud.ts#L20) | 项目源码 |
-| 旧版面板样式 `classic_style` | 旧版经营 | 已接入 | 主入口也导入此表，旧版 HUD 使用其组件。 | [hud.css L1](../../src/ui/hud.css#L1) | 项目源码 |
-| 旧版方向标与动作条 `waypoint` | 旧版经营 | 已接入 | 方向、助行、建造按钮和距离提示，样式在 style.css。 | [runtime.ts L29](../../src/app/runtime.ts#L29) | 项目源码 |
 
 ## 模型与内嵌贴图
 
@@ -105,9 +47,55 @@
 | 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L55](../../src/adapters/renderer/coastRenderer.ts#L55) | 项目源码 |
 | 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L152](../../src/adapters/renderer/coastRenderer.ts#L152) | 项目源码 |
 | 第一人称与越肩镜头 `field_camera` | 海岛 | 已接入 | 共享地面交点，切换 V 校验角色眼高、工具和准星。 | [coastCamera.ts L65](../../src/adapters/renderer/coastCamera.ts#L65) | 项目源码 |
-| 方格俯视镜头与拾取 `terrace_camera` | 叠翠岛 | 已接入 | 八向正交镜头。射线可选高低半格与斜切断面。 | [terraceView.ts L30](../../square/src/adapters/renderer/terraceView.ts#L30) | 项目源码 |
-| 半格与池角预览 `terrace_preview` | 叠翠岛 | 已接入 | 标明高低侧或水陆侧，按 Q 轮换方向。方格与对偶格线均跟随台地。 | [terraceView.ts L134](../../square/src/adapters/renderer/terraceView.ts#L134) | 项目源码 |
 | 俯视镜头构图 `camera` | 海岛 | 已接入 | 调整正交取景和缩放，检查全岛边界。 | [coastCamera.ts L5](../../src/adapters/renderer/coastCamera.ts#L5) | 项目源码 |
+
+## 程序造型
+
+| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
+|---|---|---|---|---|---|
+| 庭院局部坐标与旋转 `gardenPainter` | 海岛 | 已接入 | 把整件庭院装饰的局部坐标转换为实例批次。 | [painter.ts L7](../../src/adapters/renderer/garden/painter.ts#L7) | 项目源码 |
+| 短角灵客草案 `visitor` | 海岛 | 未接入 | 人形方案待单独讨论，当前沿用苔灵。 | [visitor.ts L30](../../src/adapters/renderer/garden/visitor.ts#L30) | 项目源码 |
+| 翠竹 `garden.bamboo` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L12](../../src/adapters/renderer/garden/nature.ts#L12) | 项目源码 |
+| 海松 `garden.pine` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L47](../../src/adapters/renderer/garden/nature.ts#L47) | 项目源码 |
+| 绣球花 `garden.hydrangea` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L77](../../src/adapters/renderer/garden/nature.ts#L77) | 项目源码 |
+| 苔石组 `garden.rockery` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L102](../../src/adapters/renderer/garden/nature.ts#L102) | 项目源码 |
+| 手水钵 `garden.basin` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [nature.ts L129](../../src/adapters/renderer/garden/nature.ts#L129) | 项目源码 |
+| 木长凳 `garden.bench` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L6](../../src/adapters/renderer/garden/furniture.ts#L6) | 项目源码 |
+| 朱伞 `garden.parasol` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L153](../../src/adapters/renderer/garden/furniture.ts#L153) | 项目源码 |
+| 竹篱 `garden.fence` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L32](../../src/adapters/renderer/garden/furniture.ts#L32) | 项目源码 |
+| 汤旗 `garden.banner` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L87](../../src/adapters/renderer/garden/furniture.ts#L87) | 项目源码 |
+| 纸灯 `garden.lantern` | 海岛 | 已接入 | 按 7 选择，空地预览或放置，Q 旋转。 | [furniture.ts L62](../../src/adapters/renderer/garden/furniture.ts#L62) | 项目源码 |
+| 地表分区与路肩 `surface` | 海岛 | 已接入 | 按对偶扇区重组母件，按 shoulders 调过渡色。 | [coastDual.ts L25](../../src/adapters/renderer/coastDual.ts#L25) | 项目源码 |
+| 挖坑轮廓与土层 `soil_cut` | 海岛 | 已接入 | 检查直边、斜切、较急转角的过渡和连坑土壁。 | [coastExcavation.ts L15](../../src/adapters/renderer/coastExcavation.ts#L15) | 项目源码 |
+| 对角坑之间的草皮 `soil_bridge` | 海岛 | 已接入 | 只共一个交点的坑分别收口，顶面沿用邻接草地材质。 | [coastDual.ts L191](../../src/adapters/renderer/coastDual.ts#L191) | 项目源码 |
+| 岸件扫掠与贴图 `bank_fit` | 海岛 | 已接入 | 按实际岸线变形，逐层测弧长。梯槽由独立刚性件接管。 | [coastMasonry.ts L59](../../src/adapters/renderer/coastMasonry.ts#L59) | 项目源码 |
+| 石板路与路口 `path` | 海岛 | 已接入 | 按 4 从站台拖动。六类路口共用圆角中心板和分缝接板，接板避让池岸。 | [coastMasonry.ts L146](../../src/adapters/renderer/coastMasonry.ts#L146) | 项目源码 |
+| 草簇与小花 `grass_tuft` | 海岛 | 已接入 | 在远离池沿、未开挖、无铺装的普通草地观察。 | [coastTerrain.ts L106](../../src/adapters/renderer/coastTerrain.ts#L106) | 项目源码 |
+| 远岛、灌木与松树 `islets` | 海岛 | 已接入 | 缩远俯视，低档减少远景松树。 | [coastSea.ts L77](../../src/adapters/renderer/coastSea.ts#L77) | 项目源码 |
+| 站台、引桥与双轨 `station` | 海岛 | 已接入 | 沿海侧查看 pier 木栈桥和 rail 轨枕，站位跟随地图。 | [coastSea.ts L130](../../src/adapters/renderer/coastSea.ts#L130) | 项目源码 |
+| 海上列车 `train_box` | 海岛 | 占位 | 按时刻表移动的单盒体，供到站和路线验证。 | [coastSea.ts L152](../../src/adapters/renderer/coastSea.ts#L152) | 项目源码 |
+| 斗笠苦工 `avatar` | 海岛 | 已接入 | 俯视和越肩显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。 | [coastAttendant.ts L105](../../src/adapters/renderer/coastAttendant.ts#L105) | 项目源码 |
+| 长柄铲 `spade` | 海岛 | 已接入 | 按 1 挖掘，第一人称与越肩共用八种手持工具。 | [coastAttendant.ts L8](../../src/adapters/renderer/coastAttendant.ts#L8) | 项目源码 |
+
+## 界面与样式
+
+| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
+|---|---|---|---|---|---|
+| 营业动态 `activity` | 海岛 | 已接入 | 到站、离岛、候客原因和逐笔付款。 | [coastActivity.ts L15](../../src/ui/coastActivity.ts#L15) | 项目源码 |
+| 现场镜头调节 `lens` | 海岛 | 已接入 | 按 C 实时调节视野、眼高、视距、越肩后距与灵敏度。用 ?preview=camera 看池畔试镜。 | [coastCameraPanel.ts L15](../../src/ui/coastCameraPanel.ts#L15) | 项目源码 |
+| 心愿气泡与逐客账单 `wishes` | 海岛 | 已接入 | 跟随位置显示心愿、满意度和实际付款。 | [coastVisitors.ts L17](../../src/ui/coastVisitors.ts#L17) | 项目源码 |
+| 头顶气泡和池号避让 `labels` | 海岛 | 已接入 | 先排付款和心愿，再排池号。避开准星与界面面板。 | [coastLabels.ts L23](../../src/ui/coastLabels.ts#L23) | 项目源码 |
+| 庭院装饰目录 `gardenMenu` | 海岛 | 已接入 | 7 选择装饰，Q 旋转。 | [coastGarden.ts L6](../../src/ui/coastGarden.ts#L6) | 项目源码 |
+| 公共字体与加载页 `base` | 共用 | 已接入 | 使用系统中文字体回退，不分发字体文件。 | [style.css L1](../../src/app/style.css#L1) | 项目源码 |
+| 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L177](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L177) | 项目源码 |
+| 海岛操作面板与手记 `hud` | 海岛 | 已接入 | 工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。 | [coastHud.ts L74](../../src/ui/coastHud.ts#L74) | 项目源码 |
+| 海岛界面样式 `coast_style` | 海岛 | 已接入 | 改 .co- 系列选择器，检查俯视和第一人称。 | [coast.css L1](../../src/ui/coast.css#L1) | 项目源码 |
+| 主格工坊示意图 `grid` | 工坊 | 已接入 | 第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。 | [gridLab.ts L74](../../src/app/gridLab.ts#L74) | 项目源码 |
+| 对偶试铺与扇区图 `dual` | 工坊 | 已接入 | 第 5 步切材料、点交点检查扇区。 | [dualLab.ts L33](../../src/app/dualLab.ts#L33) | 项目源码 |
+| 工坊界面样式 `grid_style` | 工坊 | 已接入 | 调整图例、试铺面板和图形样式。 | [gridLab.css L1](../../src/app/gridLab.css#L1) | 项目源码 |
+| 旧版面板、账本与字符图标 `classic_hud` | 旧版经营 | 已接入 | Tab 查账，图标用文字和系统字形。 | [hud.ts L20](../../src/ui/hud.ts#L20) | 项目源码 |
+| 旧版面板样式 `classic_style` | 旧版经营 | 已接入 | 主入口也导入此表，旧版 HUD 使用其组件。 | [hud.css L1](../../src/ui/hud.css#L1) | 项目源码 |
+| 旧版方向标与动作条 `waypoint` | 旧版经营 | 已接入 | 方向、助行、建造按钮和距离提示，样式在 style.css。 | [runtime.ts L29](../../src/app/runtime.ts#L29) | 项目源码 |
 
 ## SVG 图标
 
@@ -127,8 +115,8 @@
 | 视角 `icon.eye` | 海岛 | 已接入 | V 切换按钮 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L125](../../src/ui/coastHud.ts#L125) | 项目源码 |
 | 菜单 `icon.menu` | 海岛 | 已接入 | 打开手记 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L105](../../src/ui/coastHud.ts#L105) | 项目源码 |
 | 关闭 `icon.close` | 海岛 | 已接入 | 手记右上角 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L127](../../src/ui/coastHud.ts#L127) | 项目源码 |
-| 暂停 `icon.pause` | 海岛 | 已接入 | 运行中显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L257](../../src/ui/coastHud.ts#L257) | 项目源码 |
-| 继续 `icon.play` | 海岛 | 已接入 | 暂停后显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L257](../../src/ui/coastHud.ts#L257) | 项目源码 |
+| 暂停 `icon.pause` | 海岛 | 已接入 | 运行中显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L252](../../src/ui/coastHud.ts#L252) | 项目源码 |
+| 继续 `icon.play` | 海岛 | 已接入 | 暂停后显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L252](../../src/ui/coastHud.ts#L252) | 项目源码 |
 
 ## 旧版经营
 
@@ -185,6 +173,39 @@
 | 溢口 `bank_dry_spillway` | 海岛 | 暂缓 | 水路规则待定。 | [3d-asset-list.md L34](../../docs/3d-asset-list.md#L34) | 制作计划 |
 | 水渠 `channel` | 海岛 | 暂缓 | 暂无海岛地表水路。 | [3d-asset-list.md L34](../../docs/3d-asset-list.md#L34) | 制作计划 |
 | 瀑布 `fall` | 海岛 | 暂缓 | 不随泉柱或池岸交付。 | [3d-asset-list.md L34](../../docs/3d-asset-list.md#L34) | 制作计划 |
+
+## 手作工位交接
+
+| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
+|---|---|---|---|---|---|
+| 两畦药圃 `workshop.concept.garden` | 概念图 | 未接入 | 看成熟作物剪影、前侧木牌和收获篮位置。 | [garden.png](../../docs/gameplay/workshop-3d/concepts/garden.png) · [prompts.md L14](../../docs/gameplay/workshop-3d/concepts/prompts.md#L14) | BOR 原创 · 内置 ImageGen |
+| 炉架与团子串 `workshop.concept.dango` | 概念图 | 未接入 | 看竹签伸出、三碟酱和刷毛分件。 | [dango.png](../../docs/gameplay/workshop-3d/concepts/dango.png) · [prompts.md L20](../../docs/gameplay/workshop-3d/concepts/prompts.md#L20) | BOR 原创 · 内置 ImageGen |
+| 煮茶分杯 `workshop.concept.tea` | 概念图 | 未接入 | 看壶嘴落点、双杯水位和握柄。 | [tea.png](../../docs/gameplay/workshop-3d/concepts/tea.png) · [prompts.md L26](../../docs/gameplay/workshop-3d/concepts/prompts.md#L26) | BOR 原创 · 内置 ImageGen |
+| 调香案与药包 `workshop.concept.herbs` | 概念图 | 未接入 | 看三味、研磨、试香与扎包的关系。 | [herbs.png](../../docs/gameplay/workshop-3d/concepts/herbs.png) · [prompts.md L32](../../docs/gameplay/workshop-3d/concepts/prompts.md#L32) | BOR 原创 · 内置 ImageGen |
+| 药圃与试拍庭院 `workshop.garden` | 独立样板 | 未接入 | 两畦、三种作物、木牌、篮及环境程序几何。 | [garden.ts L362](../../docs/gameplay/workshop-3d/preview/garden.ts#L362) | 项目源码 |
+| 团子摊试拍 `workshop.dango` | 独立样板 | 未接入 | 串、炉架、酱碟和翻串动作。 | [dango.ts L198](../../docs/gameplay/workshop-3d/preview/dango.ts#L198) | 项目源码 |
+| 茶摊试拍 `workshop.tea` | 独立样板 | 未接入 | 提梁壶、杯、茶水和倾壶动作。 | [tea.ts L297](../../docs/gameplay/workshop-3d/preview/tea.ts#L297) | 项目源码 |
+| 调香案与台面试拍 `workshop.herbs` | 独立样板 | 未接入 | 共用木案和料碟、研钵、试杯、袋口和束绳。 | [props.ts L188](../../docs/gameplay/workshop-3d/preview/props.ts#L188) | 项目源码 |
+| 工位取景与拾取 `workshop.camera` | 独立样板 | 未接入 | 固定视角、切镜和实物点选。 | [stage.ts L9](../../docs/gameplay/workshop-3d/preview/stage.ts#L9) | 项目源码 |
+| 手作交接图册 `workshop.album` | 独立样板 | 未接入 | 参考图、标注和工位试操作，与海岛存档分开。 | [index.html L7](../../docs/gameplay/workshop-3d/index.html#L7) | 项目源码 |
+
+## 叠翠岛归档
+
+| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
+|---|---|---|---|---|---|
+| 台地场景与共享模型 `terrace_scene` | 叠翠岛 | 暂缓 | 从站点公共目录加载模型，独立相机、海面、场景装配和批次。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/coastRenderer.ts |
+| 方格坑口与池岸 `terrace_shore` | 叠翠岛 | 暂缓 | 按实际挖深、半格形状和台地高度定位草皮、石岸与梯槽。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/coastTerrain.ts |
+| 店主、灵客与庭院 `terrace_cast` | 叠翠岛 | 暂缓 | 沿用店主、苔灵与庭院设计，角色站位和景物根部跟随方格地表。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/coastMotion.ts |
+| 方格版手记、镜头与标注 `terrace_hud` | 叠翠岛 | 暂缓 | 独立手记和工具栏，引导、客人标签与账单读取方格版快照。 |  | 项目源码 · f0392cb:square/src/ui/coastHud.ts |
+| 斜切草皮与干池角 `terrace_turf` | 叠翠岛 | 暂缓 | 复用 A01 顶点权重。沿对角线拆成两个等面积面，池角保留干侧草皮。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/squareTerrain.ts |
+| 台地断面与坡道 `terrace_walls` | 叠翠岛 | 暂缓 | 相邻两岸按真实高差补墙。坡面石板顺坡抬升，保留连接口。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/squareTerrain.ts |
+| 临崖池岸托脚 `terrace_support` | 叠翠岛 | 暂缓 | 沿悬空的岸段底部增加窄阶托脚，避开水面与刚性梯槽。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/squareTerrain.ts |
+| 台地松竹与花丛 `terrace_garden` | 叠翠岛 | 暂缓 | 按种子沿高台疏植，避开坡道、斜崖、池边、站台和探泉区。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/squareTerrain.ts |
+| 方格俯视镜头与拾取 `terrace_camera` | 叠翠岛 | 暂缓 | 八向正交镜头。射线可选高低半格与斜切断面。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/terraceView.ts |
+| 半格与池角预览 `terrace_preview` | 叠翠岛 | 暂缓 | 标明高低侧或水陆侧，按 Q 轮换方向。方格与对偶格线均跟随台地。 |  | 项目源码 · f0392cb:square/src/adapters/renderer/terraceView.ts |
+| 叠翠岛入口小景 `ui.square-launch` | 叠翠岛 | 暂缓 | 启动页的方格台地入口与原创 SVG 小景。 |  | 项目源码 · f0392cb:开始游戏.html |
+| 斜切、坡道与方向图 `terrace_tools` | 叠翠岛 | 暂缓 | 地形工具与四方向选择，图案朝向随镜头旋转。 |  | 项目源码 · f0392cb:square/src/ui/terraceTools.ts |
+| 叠翠岛工具与版本标识 `terrace_style` | 叠翠岛 | 暂缓 | 半格双色预览图、独立进度标记、选岛与缩放控件。 |  | 项目源码 · f0392cb:square/src/ui/terrace.css |
 
 ## GLB 规格
 

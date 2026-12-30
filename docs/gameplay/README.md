@@ -2,7 +2,7 @@
 
 **下一版的基本玩法是找泉、挖池、送水、接客、清池。** 只经营一口普通池也能持续赚钱，清池、补水和重新开门都免费。首单后开放建造升级、药汤、种植和商街，顺序自己选。
 
-[科技树和价格](onsen-progression.md) · [点选前置](onsen-tech-tree.html) · [试玩探泉](spring-discovery/prototype.html) · [试玩手作](onsen-workshop.html)
+[科技树和价格](onsen-progression.md) · [点选前置](onsen-tech-tree.html) · [试玩探泉](spring-discovery/prototype.html) · [试玩手作](onsen-workshop.html) · [四个工位的 3D 图册、美术清单和程序拆分](workshop-3d/README.md)
 
 ## 开店和持续营业
 
@@ -51,5 +51,5 @@
 ## 查规则和版本
 
 - **下一版设计**　[科技树原图](onsen-tech-tree.svg) · [手作操作](onsen-craft.md) · [收支和客流算例](onsen-ledger.md) · [开店支出和后期目标](onsen-example.md)。设备价格、操作次数、来信班次均为试算。上面三份 HTML 可下载后双击，各自独立，不读写海岛存档。
-- **现版游戏**　[潮见岛开店](outdoor-loop.md) · [叠翠岛地形](square-island.md) · [客人和浴资](outdoor-guests.md) · [实机检查](handoff.md)。现版可在泉眼上砌池，地图 1 的桶分别装 500 升和 570 升。详见[现版实现](outdoor-code.md)。旧汤屋的[首日](../flows.md)和[系统](../systems.md)另行计算。
+- **现版游戏**　[潮见岛开店](outdoor-loop.md) · [客人和浴资](outdoor-guests.md) · [实机检查](handoff.md)。现版可在泉眼上砌池，地图 1 的桶装 500 升。详见[现版实现](outdoor-code.md)。旧汤屋的[首日](../flows.md)和[系统](../systems.md)另行计算。
 - **设计依据**　[挖掘反馈](digging-feedback.md) · [探泉参考](spring-discovery/references.md) · [手作参考](onsen-craft.md#参考游戏) · [现场操作](field-review.md) · [镜头](camera-research.md) · [庭院摆设](outdoor-art.md) · [灵客和资产](garden-delivery.md)。

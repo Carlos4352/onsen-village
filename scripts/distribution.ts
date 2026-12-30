@@ -4,20 +4,10 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { build } from 'vite';
 
-const editionTag = (edition:'coast'|'square') => `<meta name="onsen-edition" content="${edition}" />`;
-
-// Both files ship the same embedded game. Only the default island differs.
-export function squarePage(page:string) {
-  if (!page.includes(editionTag('coast'))) throw Error('缺少潮见岛离线版本标记');
-  return page.replace(editionTag('coast'),editionTag('square'))
-    .replace('<title>BOR 温泉乡</title>', '<title>叠翠岛 · 方格试验版</title>');
-}
-
-export function packagedLauncher(root:string,layout:'web'|'folders'='web') {
+export function packagedLauncher(root:string) {
   const page=readFileSync(join(root,'开始游戏.html'),'utf8');
   if (!page.includes('<html lang="zh-CN">')) throw Error('缺少开始游戏页的入口标记');
-  const marker=layout==='folders'?'data-folders':'data-packaged';
-  return page.replace('<html lang="zh-CN">','<html lang="zh-CN" '+marker+'>');
+  return page.replace('<html lang="zh-CN">','<html lang="zh-CN" data-packaged>');
 }
 
 // Vite moves the web entry's module and styles out of the template into
@@ -85,7 +75,7 @@ export async function offlinePage(root:string, commit:string|null, models=coastM
       path==='./'+js.fileName?'<script type="module">'+source.replace(/<\/script/gi,'<\\/script')+'</script>':tag)
     .replace(/<link\b[^>]*\bhref="([^"]+\.css)"[^>]*>/, (tag,path)=>
       path==='./'+css.fileName?'<style>'+css.source.toString().replace(/<\/style/gi,'<\\/style')+'</style>':tag)
-    .replace('</head>',editionTag('coast')+'\n    <meta name="onsen-commit" content="'+(commit??'')+'" />\n  </head>');
+    .replace('</head>','<meta name="onsen-edition" content="coast" />\n    <meta name="onsen-commit" content="'+(commit??'')+'" />\n  </head>');
   if(document.includes('id="file-launcher"')||!document.includes('<script type="module">const __embeddedGLBs=')||!document.includes('<style>'))
     throw Error('未能内嵌游戏脚本和样式，请检查入口模板');
   return document;

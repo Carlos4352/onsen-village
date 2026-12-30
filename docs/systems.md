@@ -1,6 +1,6 @@
 # 汤屋系统与验收
 
-本页记录 `?mode=classic` 的汤屋。双岛现版看[露天经营](gameplay/outdoor-loop.md)，新一轮的探泉、药圃与商街看[玩法总案](gameplay/README.md)。
+本页记录 `?mode=classic` 的汤屋。现版潮见岛看[露天经营](gameplay/outdoor-loop.md)，新一轮的探泉、药圃与商街看[玩法总案](gameplay/README.md)。
 
 [试玩网页版](https://carlos4352.github.io/onsen-village/) · [按步骤游玩](flows.md)
 

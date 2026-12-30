@@ -1,6 +1,6 @@
 # 手作操作与用料
 
-[玩法总案](README.md) · [独立试玩](onsen-workshop.html) · [药圃供货](onsen-garden.md) · [药汤上池](onsen-herbs.md) · [摊位销售](onsen-street.md)
+[玩法总案](README.md) · [独立试玩](onsen-workshop.html) · [药圃供货](onsen-garden.md) · [药汤上池](onsen-herbs.md) · [摊位销售](onsen-street.md) · [3D 工位图册和拆件](workshop-3d/README.md)
 
 三种手作共用原料，成品各有用途。药包只挂池。茶和团子可以卖，也能送客人。普通售卖不用每单都做一次小游戏。
 

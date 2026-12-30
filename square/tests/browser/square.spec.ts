@@ -8,7 +8,7 @@ import coast from '../../data/coast.json' with {type:'json'};
 
 const grid=new QuadGrid(1,coast.grid);
 const cut={i:8,j:4},spring={i:10,j:8},gate={i:10,j:7};
-const coastKey='bor-onsen-coast-dual-v1-1',squareKey='bor-onsen-square-v1-1';
+const coastKey='bor-onsen-coast-v3-1',squareKey='bor-onsen-square-v1-1';
 
 function project(page:Page){
   const {width,height}=page.viewportSize()!;

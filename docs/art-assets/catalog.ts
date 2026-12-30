@@ -54,7 +54,7 @@ function glbInfo(buf: Buffer) {
 
 function candidates(root: string, read: (path: string) => string, shaderFiles: Set<string>) {
   const paths: string[] = []
-  for (const folder of ['public', 'art-source', 'src', 'square/src']) {
+  for (const folder of ['public', 'art-source', 'src']) {
     const code = folder.endsWith('src')
     for (const name of readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })) {
       const path = folder + '/' + name.replaceAll('\\', '/')
@@ -63,7 +63,7 @@ function candidates(root: string, read: (path: string) => string, shaderFiles: S
           /['"]three\/tsl['"]|\b(?:\w*NodeMaterial|RawShaderMaterial|ShaderMaterial|wgslFn|glslFn)\b/.test(read(path))) {
         shaderFiles.add(path)
       }
-      if (code && !/^(?:square\/)?src\/(ui|adapters\/renderer)\//.test(path)
+      if (code && !/^src\/(ui|adapters\/renderer)\//.test(path)
           && !/\.(glb|gltf|fbx|obj|hdr|exr|png|jpe?g|svg|webp|gif|avif|ktx2|dds|tga|woff2?|ttf|otf|css|scss|glsl|wgsl|frag|vert|tsl)$/i.test(path)
           && !/(shader|material|icons?|Lab|\/assets\/|\/art\/).*\.[jt]sx?$/i.test(path)) continue
       if (statSync(join(root, path)).isFile()) paths.push(path)
@@ -102,14 +102,6 @@ export function catalog(root: string, records: Entry[] = entries) {
   }
   reconcile('modelIds', models, records.flatMap(e => e.model ? [e.model] : []))
   reconcile('icons', svg, records.flatMap(e => e.icon ? [e.icon] : []))
-  // The square edition uses the shared model and icon IDs. A new ID in its
-  // independent loader also needs a catalog entry before delivery.
-  for (const [path, name, known] of [[library, 'modelIds', models], [icons, 'icons', svg]] as const) {
-    const file='square/' + path
-    for (const key of keysOf(file, read(file), name)) {
-      if (!known.includes(key)) pending.push('叠翠岛 ' + name + ' ' + key)
-    }
-  }
   for (const id of models) {
     const file = 'public/assets/coast/' + id + '-lod1.glb'
     if (!existsSync(join(root, file))) errors.push('加载器缺少 ' + file)

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#194538">
+  <title>潮见岛 · 手作工位图册</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="seal" aria-hidden="true">湯</span>
+      <div><strong>潮见岛</strong><small>海雾汤庭　 /　 手作工位</small></div>
+    </div>
+    <nav aria-label="交接资料">
+      <button data-page="plates" aria-pressed="true">工位图册</button>
+      <button data-page="tasks">美术清单</button>
+      <button data-page="tech">程序拆分</button>
+    </nav>
+    <button class="flat" id="sources">参考与出处 <span aria-hidden="true">↗</span></button>
+  </header>
+  <main>
+    <section id="plates">
+      <div class="stations" aria-label="切换工位" id="stations"></div>
+      <div class="spread" id="spread">
+        <div class="left">
+          <div class="plate" id="plate">
+            <img id="visual" alt="工位概念图">
+            <div id="pins"></div>
+            <canvas id="stage" hidden aria-label="3D 工位。也能用右侧按钮操作"></canvas>
+            <div id="tip" hidden></div>
+            <div id="loading" hidden role="status"></div>
+          </div>
+          <div class="caption">
+            <span id="modeText"></span>
+            <div id="imageTools"><button class="flat" id="togglePins">隐藏标注</button><button class="flat" id="large">放大图片</button></div>
+            <div id="gameTools" hidden><button class="flat" id="reset">重置样板</button><button class="flat" id="exit">退出操作　Esc</button></div>
+          </div>
+          <div id="pocket" hidden></div>
+        </div>
+        <div class="right">
+          <div class="kicker"><span id="indexNo"></span><span id="angle"></span></div>
+          <h1 id="name"></h1>
+          <div id="notes"></div>
+          <div id="controls" hidden></div>
+        </div>
+      </div>
+      <div id="hint" role="status"></div>
+    </section>
+    <section id="tasks" hidden>
+      <div class="sectionTitle">
+        <div><small>制作排期</small><h1>美术清单</h1></div>
+        <button class="primary" id="download">导出当前清单 ↓</button>
+      </div>
+      <p class="lead" id="listInfo"></p>
+      <div class="filters">
+        <label>工位<select id="filterPlace" aria-label="按工位筛选"></select></label>
+        <label>批次<select id="filterStep" aria-label="按批次筛选"><option value="">全部批次</option><option>首轮</option><option>后续</option></select></label>
+        <label>类型<select id="filterType" aria-label="按类型筛选"></select></label>
+        <label class="search">查找<input type="search" id="find" placeholder="搜编号、物件、挂点…" aria-label="搜索清单"></label>
+        <button class="flat" id="clear">清空筛选</button>
+        <b id="count" aria-live="polite"></b>
+      </div>
+      <div class="sheet">
+        <table>
+          <thead><tr><th>编号</th><th>交给美术做什么</th><th>数量和做法</th><th>拆件和挂点</th><th>操作时怎么变</th><th>批次</th><th>类型</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" hidden>没有符合条件的任务。换个词或清空筛选。</p>
+      </div>
+      <article id="delivery"></article>
+    </section>
+    <section id="tech" hidden><article id="spec"></article></section>
+  </main>
+  <footer><span>BOR　·　温泉乡</span><span>独立交接样板　/　不读取或修改海岛存档</span></footer>
+  <dialog id="poster"><button class="close" aria-label="关闭大图">关闭　×</button><img id="full" alt="工位大图"></dialog>
+  <dialog id="references">
+    <button class="close" aria-label="关闭参考">关闭　×</button>
+    <h2>美术参考与使用范围</h2>
+    <p>看《星布谷地》的两处细节。场景里，屋顶、路边和树冠的形状能分开读。拉到近处，果实够大，叶片成组，能先看到要拿的东西。</p>
+    <p><a target="_blank" rel="noreferrer" href="https://store.epicgames.com/p/petit-planet-5f821d?lang=zh-CN">官方商城图集 ↗</a>　<a target="_blank" rel="noreferrer" href="https://cdn1.epicgames.com/spt-assets/ae150f8b84cc44e392fa96dcbf498a3d/petit-planet-5jc3h.png">庭院与道路 ↗</a>　<a target="_blank" rel="noreferrer" href="https://cdn1.epicgames.com/spt-assets/ae150f8b84cc44e392fa96dcbf498a3d/petit-planet-m6x3l.png">作物与叶片 ↗</a></p>
+    <p>潮见岛沿用杉木、釉陶、湿石和红绳。四张图是这次为项目生成的原创概念图，用来看造型和层次。角度按 3D 样板试，孔位、分件和动作按清单交。外部游戏图只作风格对照。</p>
+    <h3>这份样板能试到哪一步</h3>
+    <p>点工位上的物件可以试手感，切工位保留这次的用料。原料各三份，两畦熟作物。来车用按钮代演。没有正式营业、移动角色、交易、挂池或存档。刷新即可重来。</p>
+    <p>概念图由内置 ImageGen 生成。3D 模型为本项目程序造型。技术预演使用 Three.js。</p>
+    <details><summary>第三方程序许可</summary><pre id="license"></pre></details>
+  </dialog>
+  <script id="local-guide">
+    if(location.protocol==='file:') location.replace('../../../本地交付/潮见岛手作图册.html'+location.search+location.hash)
+  </script>
+  <script type="module" src="./preview/app.ts"></script>
+</body>
+</html>
