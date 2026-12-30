@@ -3,6 +3,7 @@ import type {CoastAssets} from './coastAssets';
 import {CoastAttendant} from './coastAttendant';
 export {buildAttendant} from './coastAttendant';
 import type {CoastTool,CoastView} from '../../domain/coast';
+import {baseY,surfaceY} from '../../domain/coastElevation';
 import type {Visit} from '../../domain/coastGuests';
 import {crossing,gap,offset,standingPoint,sub,type Quad} from '../../domain/quadGrid';
 import {same,variation} from '../../domain/tilemap';
@@ -43,11 +44,12 @@ function leg(view:CoastView,guest:Visit,index:number,step:number,alpha:number){
   const d=sub(b,a);
   return {position,yaw:Math.atan2(d.x,d.z),onSteps:!!slot};
 }
-function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:number) {
+export function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:number) {
   const at=standingPoint(view.grid.cell(g.steps[g.index])),phase=variation(7,g.id)*.01;
   const float=Math.sin(time*3+phase)*.046;
   const bathHeight=(surfaceY:number)=>surfaceY-.16+float*.36;
-  let yaw=.18*Math.sin(time+phase),y=.13+float,position=at;
+  const startY=baseY(view,g.steps[g.index]);
+  let yaw=.18*Math.sin(time+phase),y=startY+.13+float,position=at;
   if(g.age===1) {
     const boat={x:pier,z:railZ+.38};
     position=offset(boat,sub(at,boat),alpha);
@@ -64,6 +66,11 @@ function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:number) {
       const level=bathHeight(p.surfaceY);
       const f=move.onSteps?(step>0?alpha:1-alpha):1;
       y=y+(level-y)*f;
+    }else{
+      // The stair occupies the lower half of this shared road. Clear its
+      // last tread before crossing the rim, in both directions of travel.
+      const rise=baseY(view,g.steps[g.index+step])-startY;
+      y+=rise*(rise>0?T.MathUtils.smoothstep(alpha,.12,.5):T.MathUtils.smoothstep(alpha,.5,.88));
     }
   }else if(g.stage==='bathing'){
     const pool=view.pools.find(p=>p.id===g.poolId)!;
@@ -126,16 +133,16 @@ export class CoastMotion {
     const p=this.spirits.get(id)?.position;
     if(p)return {x:p.x,y:p.y+haloHeight*mossScale+.068,z:p.z};
   }
-  action(point:Vec2,time:number){
+  action(point:Vec2,time:number,groundY=0){
     this.actionTime=time;
-    this.impact.position.set(point.x,.06,point.z);
+    this.impact.position.set(point.x,groundY+.06,point.z);
   }
-  update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera) {
+  update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera,groundY=surfaceY(view,view.grid.at(p))) {
     const since=time-this.actionTime;
     this.impact.visible=since<.6;
     this.impact.scale.setScalar(.26+since*1.5);
     this.flash.opacity=Math.max(0,1-since*1.7);
-    this.attendant.update(view,tool,{position:p,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera});
+    this.attendant.update(view,tool,{position:p,groundY,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera});
     this.column.visible=!!view.source;
     if(view.source){
       const cell=view.grid.cell(view.source);
@@ -148,7 +155,7 @@ export class CoastMotion {
       this.jetMat.depthWrite=visible===1;
       this.vapor.opacity=.47*visible;
       this.plume.visible=visible>0;
-      this.column.position.set(outlet.x,local?.surfaceY??0,outlet.z);
+      this.column.position.set(outlet.x,local?.surfaceY??baseY(view,view.source),outlet.z);
       this.plume.scale.x=this.plume.scale.z=local?.38:1;
       this.ripples.forEach((ring,n)=>{
         ring.visible=!!local?.volume;

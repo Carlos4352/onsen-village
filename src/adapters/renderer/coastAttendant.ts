@@ -131,6 +131,7 @@ function shoulderOpacity(ray:T.Ray,tool:CoastTool|null){
 
 export interface AttendantPose {
   position:Vec2;
+  groundY?:number;
   yaw:number;
   first:boolean;
   time:number;
@@ -203,7 +204,7 @@ export class CoastAttendant {
     const {position:p,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera}=pose;
     const close=T.MathUtils.smoothstep(-(shoulderPitch??0),1.06,1.31);
     this.firstHand.visible=first&&tool!==null;
-    this.avatar.position.set(p.x,0,p.z);this.avatar.rotation.y=yaw;
+    this.avatar.position.set(p.x,pose.groundY??0,p.z);this.avatar.rotation.y=yaw;
     this.body.rotation.z=.021*Math.sin(time*2);
     let coat=1,held=1;
     if(shoulderCamera){

@@ -4,7 +4,9 @@
 
 **露天-10 · 庭园美术已更新**　2026-12-28 起使用 [28 个游戏 GLB 与圆角地形](../art-assets/garden-handoff.md)。交接前核对 A01 草地、B03 梨灯和 C05 阔叶树的内容版本。11 个装饰存档标识、镜头避让与四向旋转保留，UI 和预览可以沿用现有接口。
 
-**现版整合**　默认对偶图用 `bor-onsen-coast-dual-v1`，`?grid=legacy` 继续读写 v3，保留 `move` 和 `positionOnly` 回放。两图按 M 切换，9 搬移装饰。俯视可建池、移动梯位、铺路和布置，挖掘、提倒水、刷洗及拆填需回第一人称，E 只走近。独立[地形验收](../terrain-map/duo-corner.md)可俯视试挖。加上草岩角件，游戏实际加载 29 个 GLB。叠翠岛原包与独立存档保留。
+**现版整合**　默认[高差图](../terrain-map/README.md#台地如何影响玩法)用 `bor-onsen-coast-terraces`，`?grid=legacy` 继续读写 v3。按 M 切换视角，9 搬移装饰。俯视可建池、移动梯位、铺路和布置，挖掘、提倒水、刷洗及拆填需回第一人称，E 只走近。独立[地形验收](../terrain-map/duo-corner.md)可俯视试挖。加上草岩角件，游戏实际加载 29 个 GLB。叠翠岛原包与独立存档保留。
+
+**围岩探泉**　从[开始页](../../开始游戏.html)选择同名练习，规则与打开方式见[完整揭土后再定眼](spring-discovery/excavation.md)。首眼已经拆为独立模拟与界面。经营局目前仍按土温、轰鸣和挖深探泉。
 
 **接手目标**　让玩家站在池边就能判断下一铲挖哪里、这口池为什么没人来、这位客人为什么多付了钱。先保住从站台走到第一笔浴资的完整体验，再逐段改进。
 
@@ -20,11 +22,12 @@
 | `?preview=water` 双池搬水 | 瞄右侧 2 号小池，E 走近，F 倒入 500 升。回泉提第二桶再送同池，余 286 升可送给 1 号大池。 |
 | `?preview=camera` 池畔试镜 | M 切俯视，C 调现场镜头。选 5，看双客回站前的改岸提示。菜单暂停迎客，空格恢复时间，检查 18 和 24 文两笔付款。 |
 
-## 三个策划小样怎么复查
+## 独立试玩怎么复查
 
 断网后双击打开。刷新只重置当前小样。独立小样不读写潮见岛存档。
 
-- [探泉](spring-discovery/prototype.html)选松岬 A。先查 B2、C2，点「凿开主眼」，在 C3 试错。切回勘查，查 A2、A1，再点「凿开主眼」选 A1。分三次各提倒 250 升，第三次达到 750 升、41 ℃。这份小样跳过刷池和店铺经营。
+- [围岩探泉](spring-discovery/excavation.md#打开围岩探泉)点热石，按坑边白岩的方向逐格揭土。三块盖都已出现但还有覆土时不能插签。清完后试一次改签和误判，再用三铲开泉，检查入海口、取水岸和拓印。
+- [旧版探泉三案](spring-discovery/prototype.html)选松岬 A。先查 B2、C2，点「凿开主眼」，在 C3 试错。切回勘查，查 A2、A1，再点「凿开主眼」选 A1。分三次各提倒 250 升，第三次达到 750 升、41 ℃。这份小样跳过刷池和店铺经营。
 - [手作](onsen-workshop.html)从三种材料各三份起步。轻捣风铃叶、保留整片月柚，挂一包。连续点三次左杯，给两杯分出一浓一淡，团子两面烤到金黄，两处都选月柚。应余月柚零份、风铃叶两份、赤穗姜三份。进药圃让车再来一班，先检查邻畦选育，再收成熟果。
 - [科技树](onsen-tech-tree.html)点「双面刷」「接待草药客」「自动配送」和「柚香风铃汤」。检查前置分别包含亲手复业、首封信与调香案、分货架与任选两处、风铃纹与手作晚风汤。按 Esc 返回全图，可与[静态图](onsen-tech-tree.svg)对照。
 
@@ -39,7 +42,7 @@
 | 想查的问题 | 去哪里看 |
 |---|---|
 | 选址怎么影响经营，什么情况下留住小池 | [开店、选址与扩池](outdoor-loop.md) |
-| 下一版，如何探到第二眼、混泉、清池 | [探泉小样](spring-discovery/prototype.html) · [找泉](spring-discovery/README.md) · [水务](spring-discovery/systems.md) · [省力工具](onsen-works.md) |
+| 下一版，如何探到第二眼、混泉、清池 | [围岩探泉](spring-discovery/excavation.md) · [原型三案](spring-discovery/prototype.html) · [找泉](spring-discovery/README.md) · [水务](spring-discovery/systems.md) · [省力工具](onsen-works.md) |
 | 下一版，钱花在哪儿，客人还回来吗 | [解锁与价格](onsen-progression.md) · [药汤](onsen-herbs.md) · [商街](onsen-street.md) · [来信](onsen-letters.md) · [算账](onsen-ledger.md) |
 | 哪些事值得亲手做，种田怎样不累 | [科技树](onsen-tech-tree.svg) · [手作与参考游戏](onsen-craft.md) · [药圃](onsen-garden.md) · [独立试玩](onsen-workshop.html)（不接海岛存档） |
 | 谁会进哪一口池，多付几文，什么时候能刷洗或改岸 | [接待策划](outdoor-guests.md) · [程序时序与示例](outdoor-code.md) |

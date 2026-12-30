@@ -2,7 +2,7 @@ import './style.css';
 import '../ui/hud.css';
 const query = new URLSearchParams(location.search);
 const mode = query.get('mode');
-const preview = query.get('preview') ?? (!mode && document.querySelector<HTMLMetaElement>('meta[name="onsen-preview"]')?.content);
+const preview = query.get('preview') ?? (mode ? undefined : document.querySelector<HTMLMetaElement>('meta[name="onsen-preview"]')?.content);
 const root = document.querySelector<HTMLElement>('#app')!;
 
 async function launch() {
@@ -10,7 +10,7 @@ async function launch() {
   if (mode === 'classic') return (await import('./runtime')).start(root);
   if (preview === 'workshop') return (await import('./workshopRuntime')).startWorkshop(root);
   // Old island links fall through to the coast with their seed and preview intact.
-  return (await import('./coastRuntime')).startCoast(root);
+  return (await import('./coastRuntime')).startCoast(root,preview);
 }
 launch().catch((error: unknown) => {
   console.error(error);

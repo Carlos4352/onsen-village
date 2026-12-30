@@ -27,6 +27,8 @@ const motion = renderer + 'coastMotion.ts'
 const attendant = renderer + 'coastAttendant.ts'
 const scene = renderer + 'coastRenderer.ts'
 const lab = 'src/app/gridLab.ts'
+const springLab = 'src/app/springLab/'
+const spring = '围岩探泉试玩'
 const coast = '海岛'
 const project = '项目源码'
 const models = '模型与内嵌贴图'
@@ -124,13 +126,14 @@ export const entries: Entry[] = [
   code(fx, 'bucket_fill', '桶内水面', attendant, 'this.fill=new T.Mesh', 'B07。显示实际水量，空桶隐藏，满桶液面高 0.28 米。'),
 
   code(generated, 'duo_pose', '共用草岩角件变形', renderer+'duoCorner.ts', 'class DuoCorner', '按同一角件的九个绑定点拟合转角，共享竖直接缝与连续法线。'),
-  code(generated, 'duo_surface', '对偶地块草皮与岩壁', renderer+'duoSurface.ts', 'class DuoSurface', '按高差裁去遮挡面，检查内外角、对角坑和不同坑深的接缝。'),
+  code(generated, 'duo_surface', '对偶地块草皮与岩壁', renderer+'duoSurface.ts', 'class DuoSurface', '天然台地叠加逐铲挖深。按最终高差裁去遮挡面，同高交点共用边界和颜色。'),
+  code(generated, 'coast_relief', '潮见岛台地', 'src/domain/coastElevation.ts', 'function islandElevations', '按种子和共边距离确定每块地的高度。站台为零，每级 0.25 米。'),
   code(generated, 'duo_shore', '海岸收口与潮线', renderer+'duoShore.ts', 'function shoreRails(', '海面裁切和草岩边缘共享同一条曲线，挖到潮线下时补齐断面。'),
   code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组母件，按 shoulders 调过渡色。'),
   code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '检查直边、斜切、较急转角的过渡和连坑土壁。'),
   code(generated, 'soil_bridge', '对角坑之间的草皮', renderer+'coastDual.ts', 'class TurfBridges', '只共一个交点的坑分别收口，顶面沿用邻接草地材质。'),
   code(generated, 'bank_fit', '岸件扫掠与贴图', masonry, 'bank(g:T.BufferGeometry', '按实际岸线变形，逐层测弧长。梯槽由独立刚性件接管。'),
-  code(generated, 'path', '石板路与路口', masonry, 'function pavedPath', '按 4 从站台拖动。六类路口共用圆角中心板和分缝接板，接板避让池岸。'),
+  code(generated, 'path', '石板路与路口', masonry, 'function pavedPath', '按 4 从站台拖动。圆角中心板和分缝接板避让池岸，跨层处由低侧铺石阶。'),
   code(generated, 'grass_tuft', '草簇与小花', terrain, 'batch.herb(', 'C01–C03、C14。在远离池沿、未开挖、无铺装的草地按地图种子散布。'),
   code(generated, 'plant_geometry', '庭园花木与石钵造型', renderer+'garden/botany.ts', 'function botanicalMesh', 'C01–C07、C14 和 G01–G05 的烘焙源件。用叶缘剪影、折叶和顶点色造型。','离线','制作工具'),
   code(generated, 'verge', '石路土边与庭园接触暗部', renderer+'coastVerge.ts', 'class LawnDetail', 'D01–D06 周围按路板外轮廓染土，沿过渡带散布短簇三叶草。拆除后还原颜色。'),
@@ -151,11 +154,14 @@ export const entries: Entry[] = [
   code(fx, 'travel', '灵客行动', motion, 'function traveler', '按实际路径、候客、入池与付款回程阶段驱动。'),
   code(fx, 'sun', '日光、天空光、阴影与海雾', scene, 'const sun=', '高档启用方向光阴影。现场按 C 调整远景视距。'),
   code(fx, 'overlay', '选格、描边与双网格', scene, 'setGridOverlay(', '格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。'),
-  code(fx, 'field_camera', '第一人称镜头', renderer+'coastCamera.ts', 'function frameField', '保留地面交点，用 C 校验角色眼高、工具和准星。'),
+  code(fx, 'field_camera', '第一人称镜头', renderer+'coastCamera.ts', 'function frameField', '台阶间平滑过渡。用 C 校验角色眼高、工具和准星。'),
+  code(fx, 'coast_pick', '台面与立面选格', renderer+'coastPicking.ts', 'class CoastPicking', '准星、俯视沿同一射线选择最近台面或台阶立面。挖深时保留坑口目标。'),
   code(fx, 'camera', '俯视镜头构图', renderer+'coastCamera.ts', 'function frameMap', '调整正交取景和缩放，检查全岛边界。'),
 
   code(ui, 'base', '公共字体与加载页', 'src/app/style.css', 'font-family', '使用系统中文字体回退，不分发字体文件。', '共用'),
   code(ui, 'ui.coast-launch', '潮见岛入口小景', '开始游戏.html', '<svg class="landscape"', '启动页上方的潮见岛原创 SVG 插图。', '启动页'),
+  code(ui, 'ui.height-launch', '台地漫游入口', '开始游戏.html', 'href="./?preview=heights"', '山峰与等高线图标，打开地图 1 的台地全景。', '启动页'),
+  code(ui, 'ui.spring-launch', '围岩探泉入口', '开始游戏.html', 'id="spring-title"', '打开独立的揭土、定眼与开泉练习。', '启动页'),
   code(ui, 'hud', '海岛操作面板与手记', hud, 'class CoastHud', '工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。'),
   code(ui, 'coast_style', '海岛界面样式', 'src/ui/coast.css', '.co-game', '改 .co- 系列选择器，检查俯视和第一人称。'),
   code(ui, 'grid', '主格工坊示意图', lab, 'function inspect', '第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。', '工坊'),
@@ -210,7 +216,13 @@ export const entries: Entry[] = [
   plan('channel', '水渠', '暂无海岛地表水路。', '暂缓'),
   plan('fall', '瀑布', '不随泉柱或池岸交付。', '暂缓'),
 
-  code(handoff, 'workshop.entry', '池畔手作入口茶杯', '开始游戏.html', 'href="./?preview=workshop"', '开始页第四个试玩入口。', '启动页'),
+  code(ui, 'spring.entry', '围岩探泉入口与操作', springLab+'main.ts', 'function paint()', '双击围岩探泉，按阶段绘制原位地块、手记和动作。', spring),
+  code(ui, 'spring.journal', '探泉手记与标记图标', springLab+'journal.ts', 'function pen(', '原创 24 × 24 线图标与共用海岛图标。插签、划记、确认和提示可分别操作。', spring),
+  code(ui, 'spring.style', '探泉手记版式与动效', springLab+'spring.css', '#spring-lab', '桌面左右分栏，窄屏上下排列。可减少动效。', spring),
+  code(generated, 'spring.projection', '围岩轮廓与共边', springLab+'geometry.ts', 'class FieldMap', '按实际对偶地块投影。共边连接，草岛留空，角点相碰的坑保持独立。', spring),
+  code(generated, 'spring.lawn', '草地、石脉与海岸', springLab+'landscape.ts', 'function landscape(', '程序绘制草坡、花木、热石与海岸。看入海路时按真实高程分层。', spring),
+  code(generated, 'spring.rock', '揭土、岩盖与泉溪', springLab+'field.ts', 'function drawing(', '原创 SVG 按已露线索绘白岩、暖砂、石槽、岩盖。第二铲预告溪路，第三铲沿该路出水。', spring),
+  code(handoff, 'workshop.entry', '池畔手作入口茶杯', '开始游戏.html', 'href="./?preview=workshop"', '开始页的池畔手作入口。', '启动页'),
   code(handoff, 'workshop.yard', '摊前与入浴路', 'src/app/workshopScene.ts', 'export const trialPlaces', '地图 1 摆四处工位，用庭院原件和短路连接药圃与摊位。', trial),
   code(handoff, 'workshop.hud', '备货单与工位指引', 'src/ui/workshopHud.ts', 'export function workshopHud', '显示库存、工位名称、备货进度和实物操作提示。', trial),
   code(handoff, 'workshop.controls', '手作操作', 'src/ui/workshopControls.ts', 'export function controls', '图册和试玩共用的操作、材料和反馈文字。', trial),

@@ -4,10 +4,11 @@ import {lookRate} from '../ports/coastLens';
 import {CoastCameraPanel} from '../ui/coastCameraPanel';
 import {CoastSession,approach,coastKey,dualCoastKey,mapRestriction,type CoastSave} from '../application/coastSession';
 import {CoastRenderer,type CoastCameraState,type GridOverlay} from '../adapters/renderer/coastRenderer';
-import {aimAtGround,mapTilt} from '../adapters/renderer/coastCamera';
+import {aimAtGround,mapTilt,stepEyeLevel} from '../adapters/renderer/coastCamera';
 import {LocalSaveStore} from '../adapters/persistence/save';
-import {coastConfig as originalConfig,validateContent} from '../content/load';
+import {coastConfig as originalConfig,terraceConfig,validateContent} from '../content/load';
 import {tools,bucketIntent,roadWork,type CoastAction,type CoastTool} from '../domain/coast';
+import {baseY,surfaceY} from '../domain/coastElevation';
 import {gap,mid,offset,sub} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {clamp,type Tile,type Vec2} from '../domain/types';
@@ -18,14 +19,15 @@ import {CoastHud} from '../ui/coastHud';
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
 type Hit={tile:Tile;side:number};
 
-export async function startCoast(root:HTMLElement) {
+export async function startCoast(root:HTMLElement,scene?:string|null) {
   validateContent();
   const opts=new URLSearchParams(location.search);
-  const scene=opts.get('preview');
-  const preview=scene==='camera'||scene==='water'||scene==='first'||scene==='terrain'?scene:undefined;
+  scene??=opts.get('preview');
+  const preview=scene==='camera'||scene==='water'||scene==='first'||scene==='terrain'||scene==='heights'?scene:undefined;
   const terrain=preview==='terrain';
-  const poleAware=terrain||(opts.get('grid')!=='legacy'&&!preview);
-  const coastConfig=poleAware?{...originalConfig,coast:{...originalConfig.coast,grid:{...originalConfig.coast.grid,quality:'pole-aware-v1' as const}}}:originalConfig;
+  const overview=preview==='heights';
+  const poleAware=terrain||overview||(opts.get('grid')!=='legacy'&&(!preview||preview==='first'));
+  const coastConfig=poleAware?terraceConfig:originalConfig;
   const slot=poleAware?dualCoastKey:coastKey;
   const raw=opts.get('seed'),seed=raw!==null&&/^\d{1,10}$/.test(raw)&&Number(raw)<=0xffffffff?Number(raw):undefined;
   const store=new LocalSaveStore(seed===undefined?slot:slot+'-'+seed);
@@ -33,8 +35,8 @@ export async function startCoast(root:HTMLElement) {
   if(terrain){
     const {terrainScene}=await import('./coastTerrainScene');
     app=terrainScene(coastConfig);
-  }else if(preview==='first'){
-    app=new CoastSession(coastConfig,1);
+  }else if(preview==='first'||overview){
+    app=new CoastSession(coastConfig,overview?seed??1:1);
   }else if(preview==='water'){
     const {waterScene}=await import('./coastWaterScene');
     app=waterScene(coastConfig);
@@ -52,23 +54,28 @@ export async function startCoast(root:HTMLElement) {
   const grid=app.view.grid;
   const canvas=document.createElement('canvas');
   canvas.className='co-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label','潮见岛露天温泉');
-  const renderer=new CoastRenderer(canvas,grid,coastConfig.coast);
+  const renderer=new CoastRenderer(canvas,grid,coastConfig.coast,app.view);
   const backend=await renderer.init(opts.get('backend')==='webgl2',opts.get('quality')==='low');
-  let overlay:GridOverlay=opts.get('dual')==='1'?'dual':opts.get('grid')==='1'?'main':poleAware&&!terrain&&opts.get('dual')!=='0'?'dual':'off';
+  let overlay:GridOverlay=opts.get('dual')==='1'?'dual':opts.get('grid')==='1'?'main':'off';
   renderer.setGridOverlay(overlay);
   const ui=document.createElement('div');ui.className='co-game';ui.dataset.backend=backend;ui.dataset.grid=poleAware?'pole-aware':'legacy';
   const classic=new URLSearchParams(opts);
   classic.set('mode','classic');classic.delete('seed');classic.delete('preview');
   const hud=new CoastHud(ui,backend,'?'+classic.toString(),app.view.seed,preview);
   const abort=new AbortController(),{signal}=abort;
-  let mode=app.setView(terrain?'map':preview?'first':startMode(opts));
+  let mode=app.setView(terrain||overview?'map':preview?'first':startMode(opts));
   let guide:Waypoint|undefined;
-  const home=()=>({x:app.position.x-grid.width*.5,z:app.position.z-grid.depth*.512});
-  let paused=terrain||preview==='camera',speed=1,zoom=1,pan=home();
+  const ground=()=>app.view.elevations.length?surfaceY(app.view,grid.at(app.position)):0;
+  let eyeFloor=ground();
+  const home=()=>({x:app.position.x-grid.width*.5,z:app.position.z-grid.depth*.512-ground()/Math.tan(mapTilt)});
+  const nearStart=()=>app.view.elevations.length>0&&!app.view.source&&gap(app.position,grid.center(grid.station))<app.reach;
+  const mapStart=()=>nearStart()?{x:0,z:0}:home();
+  let paused=terrain||preview==='camera',speed=1,zoom=overview?1.12:1,pan=overview?{x:0,z:0}:mapStart();
   let lens=loadLens();
+  const aimHere=(p:Vec2,eye=lens.eye)=>aim(app.position,p,eye+eyeFloor-baseY(app.view,grid.at(p)));
   const pond=preview==='water'?mid(grid.center(app.view.pools[0].door!.water),grid.center(app.view.pools[1].door!.water)):
     preview==='camera'?waypoint(app.view,'bucket',app.position)?.point:undefined;
-  const initial=aim(app.position,pond??grid.center(app.view.source??grid.survey[0]),lens.eye);
+  const initial=aimHere(pond??grid.center(app.view.source??grid.survey[0]));
   let yaw=initial.yaw,pitch=pond?initial.pitch:Math.max(initial.pitch,-.46);
   let decoration:DecorationId='lamp',turn=0;
   let fieldTool:CoastTool=pond?'bucket':'dig';
@@ -81,7 +88,7 @@ export async function startCoast(root:HTMLElement) {
   let stroke:Tile[]=[],pointer:number|undefined;
   const keys=new Set<string>();
   let previous=performance.now(),seconds=0,partial=0,anim=0,dirty=true,saveWarn=false;
-  const pose=():CoastCameraState=>({lens,first:mode==='first',position:app.position,yaw,pitch,zoom,pan});
+  const pose=():CoastCameraState=>({lens,first:mode==='first',position:app.position,groundY:eyeFloor,yaw,pitch,zoom,pan});
   const placing=()=>garden==='place'||garden==='move';
   const actionAt=({tile,side}:Hit):CoastAction=>from?{tool:'move',tile,from,turn}:
     tool==='lamp'?{tool,tile,decoration,turn}:{tool,tile,side};
@@ -139,8 +146,8 @@ export async function startCoast(root:HTMLElement) {
   const changeLens=(next:typeof lens)=>{
     // Raising the eye should not make the player select a different tile.
     if(lens.eye!==next.eye){
-      const at=aimAtGround(pose());
-      if(at)pitch=aim(app.position,at,next.eye).pitch;
+      const at=aimAtGround(pose(),baseY(app.view,hover?.tile));
+      if(at)pitch=aimHere(at,next.eye).pitch;
     }
     lens=next;dirty=true;
     renderer.pose(pose());
@@ -197,6 +204,7 @@ export async function startCoast(root:HTMLElement) {
   }
   function command(a:CoastAction,quiet=false){
     const before=app.position;
+    const underfoot=a.tool==='dig'||a.tool==='erase'?ground():undefined;
     const transfer=a.tool==='bucket'&&!a.discard?bucketIntent(app.view,a.tile):undefined;
     const result=app.perform(a);
     if(result.ok){
@@ -204,7 +212,14 @@ export async function startCoast(root:HTMLElement) {
       if(a.tool==='lamp'||a.tool==='move'||a.tool==='build')setGarden();
       if(a.tool!=='service'){
         if(a.tool!=='road')focus=a.tile;
-        if(mode!=='map'&&before!==app.position)({yaw,pitch}=aim(app.position,grid.center(a.tile),lens.eye));
+        if(before!==app.position||underfoot!==undefined&&underfoot!==ground()){
+          eyeFloor=ground();
+          if(mode==='first'){
+            const at=grid.center(a.tile),look=aimHere(at);
+            if(gap(app.position,at)>.01)yaw=look.yaw;
+            pitch=look.pitch;
+          }
+        }
         if(a.tool!=='road')renderer.action(a.tile);
         leavingSpring=transfer==='fill';
         if(transfer==='pour'){
@@ -254,7 +269,8 @@ export async function startCoast(root:HTMLElement) {
   const camera=(next:CoastMode)=>{
     cancel();right=false;mouse=undefined;hover=undefined;keys.clear();
     mode=app.setView(next);
-    if(mode==='map'){pan=home();look.setField(false);}
+    eyeFloor=ground();
+    if(mode==='map'){pan=zoom<=1.12?mapStart():home();look.setField(false);}
     setGarden();
     updateCameraInput(true);
     renderer.pose(pose());hover=pick();sync();
@@ -268,7 +284,7 @@ export async function startCoast(root:HTMLElement) {
   const pointAtGuide=()=>{
     if(mode==='map'){zoom=1;pan=home();return;}
     readSight();
-    if(guide)({yaw,pitch}=aim(app.position,guide.point,lens.eye));
+    if(guide)({yaw,pitch}=aimHere(guide.point));
     else if(!hover)pitch=-.7;
     renderer.pose(pose());
     hover=pick();sync();
@@ -284,7 +300,7 @@ export async function startCoast(root:HTMLElement) {
     const points=approach(app.view,app.position,tile,app.reach);
     if(!points){hud.message('无法靠近，先回填深坑或移走装饰',true);return;}
     if(!points.length){
-      ({yaw,pitch}=aim(app.position,dest.point,lens.eye));readSight();
+      ({yaw,pitch}=aimHere(dest.point));readSight();
       return;
     }
     keys.clear();
@@ -308,6 +324,7 @@ export async function startCoast(root:HTMLElement) {
         const next=new URL(location.href);
         if(preview){
           next.searchParams.delete('preview');
+          if(overview&&document.querySelector('meta[name="onsen-preview"]'))next.searchParams.set('preview','off');
           if(terrain)next.searchParams.delete('site');
         }else next.searchParams.set('preview','camera');
         if(preview||save())location.assign(next);
@@ -513,9 +530,9 @@ export async function startCoast(root:HTMLElement) {
         }
         budget-=step;
       }
-      ({yaw,pitch}=aim(app.position,pending.destination.point,lens.eye));
+      const at=pending.destination.point;
       if(!pending.points.length){cancel();keys.delete('KeyF');}
-      return;
+      return at;
     }
     const axis=(plus:string,minus:string)=>Number(keys.has(plus))-Number(keys.has(minus));
     const f=axis('KeyW','KeyS'),r=axis('KeyD','KeyA');
@@ -535,7 +552,12 @@ export async function startCoast(root:HTMLElement) {
   function draw(now:number) {
     const dt=clamp((now-previous)*.001,0,.3);previous=now;
     if(!document.hidden&&!hud.dialog.open){
-      const before=app.position;move(dt);
+      const before=app.position,following=move(dt);
+      if(mode==='first'&&app.view.elevations.length){
+        const target=ground();
+        eyeFloor=following&&!pending?target:stepEyeLevel(eyeFloor,target,dt);
+      }
+      if(following)({yaw,pitch}=aimHere(following));
       if(before!==app.position)dirty=true;
       if(!paused){
         seconds+=dt;

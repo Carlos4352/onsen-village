@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { ViteDevServer } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { coastModels, commitId, offlinePage, packagedLauncher, webEntry } from './scripts/distribution.ts';
+import { springLabPage } from './scripts/build-spring-lab.ts';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 const models = coastModels(root);
@@ -41,6 +42,7 @@ export default defineConfig({
       const commit = commitId(root);
       const emit = (fileName: string, source: string | Buffer) => this.emitFile({ type: 'asset', fileName, source });
       emit('开始游戏.html', packagedLauncher(root));
+      emit('spring.html',await springLabPage());
       emit('version.json', JSON.stringify({ commit, models: versions }, null, 2) + '\n');
       emit('onsen.html', await offlinePage(root, commit, models));
     },

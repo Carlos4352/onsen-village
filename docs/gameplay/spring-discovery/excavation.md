@@ -2,7 +2,32 @@
 
 [探泉方案](README.md) · [岩盖选择题与首判奖励](open-clues.md) · [开泉和建池](systems.md)
 
-潮见岛讨论稿，尚未接入游戏。**第一段看土壁，决定下一铲往哪修。第二段看整块岩面，决定翻哪块盖。** 玩家亲手挖出来的地面就是题面。
+**第一段看土壁，决定下一铲往哪修。第二段看整块岩面，决定翻哪块盖。** 潮见岛的首眼已做成独立练习。正式经营局仍按原来的土温和轰鸣探泉。
+
+## 打开围岩探泉
+
+在[开始页](../../../开始游戏.html)选择「围岩探泉」，也可直接双击 `本地交付/围岩探泉.html`。从源码生成这一份单文件，可以在安装依赖后运行 `node --experimental-strip-types scripts/build-spring-lab.ts`。开发服务用 `/src/app/springLab/index.html`，发布包用 `spring.html`，地址后可加 `?seed=7`。
+
+1. 点热石揭开第一格，贴白岩继续。卡住时点「看可揭处」。回填再揭开，岩层和岩盖保持原样。
+2. 露出整片围岩后，查看暖砂和水槽。点盖插签，允许换签、划掉和撤销。点「对照线索」可在手记中读文字提示。确认选错后仍可重新判断。
+3. 定眼成功后，依次挑土、撬石、掀盖。第二铲能预览取水岸和入海路线。开泉后可看拓印。首眼练习给 6 文，不转入经营余额。「重来」保留本题布置，「换一局」切到下张岛。
+
+[规则模块](../../../src/domain/springDiscovery/index.ts)使用实际的对偶共边，界面通过 `snapshot()` 取可见线索。开泉时用 `SpringSite` 检查高程、阻挡和步行可达性，以下为一次揭土的最小调用。
+
+```ts
+import {terraceConfig} from './src/content/load';
+import {coastGrid} from './src/domain/dualIsland';
+import {islandElevations} from './src/domain/coastElevation';
+import {SpringDiscovery} from './src/domain/springDiscovery';
+
+const grid = coastGrid(1, terraceConfig.coast.grid);
+const heights = islandElevations(grid);
+const game = new SpringDiscovery(grid, {heightM: id => heights[id]});
+game.act({type: 'reveal', id: game.snapshot().hotStone});
+const next = game.snapshot().frontier;
+```
+
+练习由点击或键盘操作，刷新会重开，不读写进度。以下涉及第一人称站位、经营施工碰岩、跨班保存和后续泉眼的内容仍是设计。
 
 ## 第一次上岛，玩家会怎么挖
 
@@ -129,4 +154,4 @@
 
 **已做的只读核对。** 用当前潮见岛对偶布局、[岛屿参数](../../../data/coast.json)和地图编号 0–99，逐一读取每片九格探区的共边关系。把热石依次放在每格，900 个起点都能走遍所属探区，其中 85 个起点在区内只有一个邻居。再枚举每片九格的非空子集，只保留共边连通的已揭组合，共 19,318 组。逐组比较「没有可接着修的区内邻格」与「九格全揭」，两项始终一致。1 号图按例题的九铲顺序也能走通。
 
-这项核对只覆盖地图连通性。热石、埋盖、自动布题、土方交接、奖励和玩家能否看懂仍为设计，未做程序或画面验收。若采用这版，替换旧稿的金色范围、一次只翻一片且离开自动合上、地表直接挑盖三条规则，保留独立定眼、三铲开泉和另挖汤池。
+以上早期核对只覆盖地图连通性。新增[规则测试](../../../src/domain/springDiscovery/springDiscovery.test.ts)覆盖例题的 512 种已揭组合。设置环境变量 `SPRING_SEEDS=1024` 后，测试逐岛从公开证据判断唯一答案，开泉后查溪路共边、高程、长度、出海口和取水岸。另用[浏览器测试](../../../tests/browser/spring-discovery.spec.ts)在断网下核对回填、插签、改判、三铲开泉、拓印、换岛、窄屏和键盘。实际玩家能否理解线索仍需试玩反馈。

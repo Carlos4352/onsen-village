@@ -1,10 +1,11 @@
 import {expect,test} from '@playwright/test';
 import {OrthographicCamera,Vector3} from 'three/webgpu';
-import {CoastSession} from '../../src/application/coastSession';
+import {CoastSession,dualCoastKey} from '../../src/application/coastSession';
+import {baseY,surfaceY} from '../../src/domain/coastElevation';
 import {proposeRoad} from '../../src/domain/coast';
 import rules from '../../data/balance.json' with {type:'json'};
 import type {Tile,Vec2} from '../../src/domain/types';
-import {frameMap} from '../../src/adapters/renderer/coastCamera';
+import {frameMap,mapTilt} from '../../src/adapters/renderer/coastCamera';
 import coast from '../../data/coast.json' with {type:'json'};
 
 for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺、走近挖掘、俯视建造、首单与重放',async({page},info)=>{
@@ -48,7 +49,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺�
   await page.locator('[data-seed]').click();
   expect(new URL((await page.locator('[data-compare]').getAttribute('href'))!).searchParams.get('seed')).toBe('2');
   const canvas=page.locator('.co-canvas');
-  const newKey='bor-onsen-coast-dual-v1-1';
+  const newKey=dualCoastKey+'-1';
   await page.goto('?view=map&dual=1'+query);
   await expect(page.locator('.co-game')).toHaveAttribute('data-grid','pole-aware',{timeout:30000});
   await page.keyboard.press('Space');
@@ -99,12 +100,13 @@ for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺�
   await press('m');
   const {width,height}=page.viewportSize()!,camera=new OrthographicCamera(-1,1,1,-1,.06,150);
   const {x,z}=opened.position;
-  frameMap(camera,width/height,grid.width,grid.depth,1,{x:x-grid.width*.5,z:z-grid.depth*.512});
-  const project=(p:Vec2):[number,number]=>{
-    const screen=new Vector3(p.x,0,p.z).project(camera);
+  const ground=surfaceY(opened.view,grid.at(opened.position));
+  frameMap(camera,width/height,grid.width,grid.depth,1,{x:x-grid.width*.5,z:z-grid.depth*.512-ground/Math.tan(mapTilt)});
+  const project=(p:Vec2,tile:Tile):[number,number]=>{
+    const screen=new Vector3(p.x,baseY(opened.view,tile),p.z).project(camera);
     return [(screen.x+1)*width/2,(1-screen.y)*height/2];
   };
-  const xy=(t:Tile)=>project(grid.center(t));
+  const xy=(t:Tile)=>project(grid.center(t),t);
   await press('2');await page.mouse.click(...xy(tile));
   await expect(page.locator('.co-level')).toContainText('541 升');
   await press('4');
@@ -121,7 +123,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺�
   const [parcel,to]=free;
   await press('7');
   await page.locator('[data-decoration="lamp"]').click();
-  const sample=(i:number)=>project(parcel.fan!.sectors[i].points.reduce((p,q)=>({x:p.x+q.x/4,z:p.z+q.z/4}),{x:0,z:0}));
+  const sample=(i:number)=>project(parcel.fan!.sectors[i].points.reduce((p,q)=>({x:p.x+q.x/4,z:p.z+q.z/4}),{x:0,z:0}),parcel.id);
   await page.mouse.click(...sample(0));
   await expect(page.locator('.co-toast')).toContainText('已安放');
   await press('9');await page.mouse.click(...sample(4));await press('q');await page.mouse.click(...xy(to.id));

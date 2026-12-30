@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {Box3,Group,InstancedMesh,Matrix4,OrthographicCamera,PerspectiveCamera,Plane,Raycaster,Vector2,Vector3} from 'three/webgpu';
-import {aimAtGround,frameField,frameMap,sprayVisibility} from './coastCamera';
+import {aimAtGround,frameField,frameMap,sprayVisibility,stepEyeLevel} from './coastCamera';
 import {gap,mid,QuadGrid} from '../../domain/quadGrid';
 import {buildAttendant,springOutlet} from './coastMotion';
 import {drawDecoration} from './garden';
@@ -14,6 +14,17 @@ function hit(camera:OrthographicCamera|PerspectiveCamera,x=0,y=0){
   ray.setFromCamera(new Vector2(x,y),camera);
   return ray.ray.intersectPlane(new Plane(new Vector3(0,1,0),0),new Vector3());
 }
+
+it('攀登和下阶时眼高平滑收敛，不随帧率改变，也不累积偏移',()=>{
+  for(const [a,b] of [[0,.25],[1.5,1.25],[-.5,.25]]){
+    let y=a;
+    for(let n=0;n<6;n++)y=stepEyeLevel(y,b,1/60);
+    expect(y).toBeCloseTo(stepEyeLevel(a,b,.1),8);
+    expect(y).toBeGreaterThan(Math.min(a,b));
+    expect(y).toBeLessThan(Math.max(a,b));
+    expect(stepEyeLevel(y,b,.25)).toBe(b);
+  }
+});
 
 it('first person and shoulder use the same ground intersection from horizon to feet',()=>{
   const camera=new PerspectiveCamera(69,16/9,.045,150);

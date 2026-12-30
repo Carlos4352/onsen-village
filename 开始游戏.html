@@ -81,7 +81,7 @@
     .heading { gap: 6px 16px; margin-bottom: 15px }
     h2 { font: 700 23px/1.45 var(--serif); letter-spacing: .06em }
     .heading p, footer { font-size: 14px; color: var(--muted) }
-    nav { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px }
+    nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px }
     nav a {
       display: grid; grid-template-columns: auto 1fr auto; gap: 7px 10px;
       align-items: center; align-content: start; text-decoration: none;
@@ -100,7 +100,7 @@
     summary { width: fit-content }
     details p { margin-top: 8px }
     code { color: var(--ink); font-size: .96em; overflow-wrap: anywhere }
-    @media (max-width: 1000px) {
+    @media (max-width: 820px) {
       nav { grid-template-columns: repeat(2, minmax(0,1fr)) }
     }
     @media (max-width: 900px) {
@@ -172,7 +172,7 @@
       <section class="island" aria-labelledby="title">
         <p class="place">潮见岛</p>
         <h1 id="title">海雾汤庭</h1>
-        <p class="intro">挖出一眼热泉，铺条石路到站台，迎接坐海上列车来泡汤的灵客。</p>
+        <p class="intro">在台地间挖出一眼热泉，铺条石路到站台，迎接坐海上列车来泡汤的灵客。</p>
         <div class="start">
           <a class="enter" data-game href="./" aria-label="进入海岛">进入海岛 <span class="arrow" aria-hidden="true">→</span></a>
           <span>自动保存海岛进度</span>
@@ -251,15 +251,29 @@
       <section class="trials" aria-labelledby="try">
         <div class="heading">
           <h2 id="try">独立试玩</h2>
-          <p>不会改动海岛进度，只保留镜头设置。</p>
+          <p>不会改动海岛进度，刷新即可重来。</p>
         </div>
         <nav aria-label="选择试玩场景">
+          <a id="spring" href="./src/app/springLab/index.html" aria-labelledby="spring-title" aria-describedby="spring-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 16c0-3 3-5 9-5s9 2 9 5-3 5-9 5-9-2-9-5Zm4 0q5 3 10 0M8 8c2-2-2-3 0-5m4 5c2-2-2-4 0-7m4 7c2-2-2-3 0-5"/>
+            </svg>
+            <strong id="spring-title">围岩探泉</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="spring-text">从热石下铲，沿白岩揭土。看暖砂和水槽，选盖开泉。</small>
+          </a>
+          <a data-game href="./?preview=heights" aria-labelledby="heights-title" aria-describedby="heights-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m2 15 5-9 4 7 4-10 7 12H2Zm1 4h18M5 22h14M13 8l2 1 2-2"/>
+            </svg>
+            <strong id="heights-title">台地漫游</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="heights-text">俯瞰整岛，指向地格看高度，按 M 切到第一人称。</small>
+          </a>
           <a data-game href="./?preview=first" aria-labelledby="first-title" aria-describedby="first-text">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 11 2.6 21.4 13 19l1.5-4-5.5-5.5ZM10 14l8-8m-3-3 6 6 1-6ZM5 11l8 8"/>
             </svg>
             <strong id="first-title">初次开张</strong><span class="arrow" aria-hidden="true">→</span>
-            <small id="first-text">从零开始，探泉、砌池、铺路，赚到第一笔浴资。</small>
+            <small id="first-text">沿用土温和轰鸣找泉，砌池、铺路，赚到第一笔浴资。</small>
           </a>
           <a data-game href="./?preview=water" aria-labelledby="water-title" aria-describedby="water-text">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -291,7 +305,7 @@
         <details>
           <summary>如何生成本地版</summary>
           <p>安装 Node.js 22 后，在项目根目录依次运行 <code>npm ci</code> 和 <code>npm run build:offline</code>。</p>
-          <p>生成 <code>本地交付/海雾汤庭.html</code> 后，回到本页选择「本地版」。</p>
+          <p>生成「本地交付」目录后，回到本页选择「本地版」，也可直接打开其中的 HTML。</p>
         </details>
       </div>
       <div id="web" class="download" hidden>
@@ -305,6 +319,8 @@
   <script>
     const get = id => document.getElementById(id);
     const packaged = document.documentElement.hasAttribute('data-packaged');
+    if (packaged) get('spring').href = './spring.html';
+    else if (location.protocol === 'file:') get('spring').href = './本地交付/围岩探泉.html';
     const options = new URLSearchParams(location.search);
     const links = Array.from(document.querySelectorAll('[data-game]'), link => {
       const query = new URLSearchParams(link.search);

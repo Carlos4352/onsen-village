@@ -10,9 +10,11 @@
 |---|---|
 |`data/coast.json`，`content/load.ts`|注入岛形采样尺度 `radius`、三角边长、松弛轮数、探泉范围和列车周期。席位、赏钱、桶容量取整和营业记录由此配置。水质、基础浴资、操作距离等仍取 `balance.json`。|
 |`domain/quadGrid.ts`、`dualIsland.ts`、`tilemap.ts`|`coastGrid(seed,rules)` 依据规则选择布局。普通游戏用 `pole-aware-v1`，原格顶点 P 的编号对应一个可编辑地块 `{i:P,j:0}`。`at` 拾取，`adjacent` 查共边，`stroke` 补路径，`trace` 生成岸环。|
+|`domain/coastElevation.ts`|`islandElevations(grid)` 按种子与共边距离生成天然高程，`baseY(view,tile)` 取原地面，`surfaceY(view,tile)` 取开挖后的地面或当前池面。`CoastView.elevations` 按对偶格 i 索引，`holes[].height` 仍为相对原地面的负值，`pools[].baseY` 和 `pools[].surfaceY` 以站台为零。旧布局和独立角件样地用空数组表示零高程。|
+|`domain/springDiscovery/`、`app/springLab/`|[围岩探泉](gameplay/spring-discovery/excavation.md)独立使用 `terraceConfig` 和 `SpringDiscovery`。`act` 处理揭土、回填、划记、插签、定眼和开泉，`snapshot` 仅公开当前可见的岩面和水路。`SpringSite` 提供高程、占地与步行查询。界面只读快照，无经营时钟、存档或营业结算。|
 |`domain/dualGrid.ts`|每个主顶点构造一个对偶格。按共边遍历有序扇区，开放边界在岛边截断。`resolve` 全量选件，`around` 查相邻扇区集合，`update` 针对变更重算选件。详见[调用示例](quad-tilemap.md#dual-grid)。|
 |`domain/quadFit.ts`，`quadCage.ts`|计算净空、切向与水侧、生成入口与石岸分段。`mapSquare` 读取四角权重，`mapSweep(piece,t,depth)` 以共享截面和二次曲线拟合岸件。木梯、石阶独占 1 米刚性槽。|
-|`domain/coast.ts`，`coastGuests.ts`|纯模拟 `act`、`step`、`snapshot`。复用 Terrain 的高度与指定格发现、Bath 的污损和清理、Economy 的结算。站点唯一，每趟车最多送来两位新灵客。分配锁座，付款让座，回站解除路线保护。|
+|`domain/coast.ts`，`coastGuests.ts`|纯模拟 `act`、`step`、`snapshot`。Terrain 管相对挖深和指定格发现，Bath 管污损和清理，Economy 管结算。`constructionSite` 与实际施工共用台地检查，`constructionPreview` 仍返回席位预估。池岸和梯前必须同层。站点唯一，每趟车最多送来两位新灵客。分配锁座，付款让座，回站解除路线保护。|
 |`domain/coastHospitality.ts`、`coastWater.ts`|纯函数生成心愿、比较候选池、计算席位、寻找空位和结账。`bucketCapacity` 管容量，`bucketPreview(view, tile)` 与 `CoastWater.transfer` 共用实收、可取量计算。只需方向时仍可用 `bucketIntent`。|
 |`domain/decorations.ts`、`adapters/renderer/garden/`|稳定资源编号、中文目录和绘制注册表。操作记录只含编号和方向，替换模型无需重写旧命令。|
 |`app/coastField.ts`、`ui/coastActivity.ts`、`ui/coastVisitors.ts`、`ui/coastLabels.ts`|`waypoint` 提供现场方向，`poolName` 统一池号。营业播报和账单读快照。`labelSlot` 依次避让准星、面板、人物及已占位置。|
@@ -21,9 +23,9 @@
 |`domain/workshop.ts`、`application/workshopSession.ts`|`new WorkshopSession(island, places, state?)` 管一次试玩。`enter(yaw)` 和 `perform(yaw, cmd)` 检查距离与朝向。`workAt` 只接受所在工位的动作，确认后从 `product` 取数量、做法和花费。`step()` 只在现场推进岛上时钟，按实际靠站事件长作物。|
 |`adapters/renderer/workshop/tables.ts`、`ui/workshopHud.ts`|`WorkshopTables` 负责实物、镜头、动画和射线。`CoastRenderer.props` 接它的 `root`，由挂载方释放。`render` 的工具可传 `null` 表示空手，末尾可传近景相机 `detail` 隐藏店主。旧调用不变。点击实物和界面共用 `perform`。|
 |`ports/coastLens.ts`、`adapters/persistence/coastLens.ts`|现场镜头的范围、默认值、读写与校验。设置独立于地图，键为 `bor-onsen-field-camera-v1`。无设置或格式无效时逐项回退。|
-|`app/coastCameraScene.ts`、`app/coastWaterScene.ts`|按参数动态载入。`cameraScene(coastConfig)` 从双客共浴开始，暂停并展开 C 面板。`waterScene(coastConfig)` 从两池缺水、玩家已提满桶开始。都用地图 1 的独立会话执行正常指令。`?preview=first` 直接创建同图新局。|
+|`app/coastCameraScene.ts`、`app/coastWaterScene.ts`|按参数动态载入。`cameraScene(coastConfig)` 从双客共浴开始，暂停并展开 C 面板。`waterScene(coastConfig)` 从两池缺水、玩家已提满桶开始。两者保留固定布局与地块编号。`?preview=first` 默认用地图 1 的台地新局，`?preview=heights` 俯看台地全岛。|
 |`adapters/input/coastLook.ts`、`ui/coastCameraPanel.ts`|原生锁鼠与转向、镜头读数及预设。C 面板只上报参数，运行入口同步投影和本地偏好。|
-|`adapters/renderer/coastCamera.ts`|第一人称用 `aimAtGround(pose)` 拾取地面，俯视投影与平移换算共用 `mapTilt`。旧越肩参数仅供底层兼容。|
+|`adapters/renderer/coastCamera.ts`、`coastPicking.ts`|`stepEyeLevel` 只平滑第一人称上下台阶的镜头。`aimAtGround(pose, targetY)` 保持换眼高前后的瞄准点。`CoastPicking.pick(ray)` 比较各高度台面与可见立面，连续挖掘以原始坑口选格。俯视投影与平移共用 `mapTilt`。|
 |`adapters/renderer/coastAttendant.ts`、`coastMotion.ts`|店主、八种工具、手持和越肩避让由 `CoastAttendant` 持有。`CoastMotion` 装配店主、灵客、列车及泉水表现。`sprayVisibility` 只影响越肩镜头与店主之间的喷流和蒸汽。|
 |`app/coastRuntime.ts`，`ui/coastHud.ts`|装配输入、状态提示、固定步进时钟、本地存档、两种镜头。命令通过 Session 执行。|
 |`adapters/renderer/coast*.ts`|渲染来源为模拟快照，地表和岸石在拓扑变化时重建，水位和灵客每帧采样，模型和材质由资源库缓存。|
@@ -70,7 +72,7 @@
 - `waypoint(view, tool, position, focus?, road?, {hover, delivery, leavingSpring}?)` 最后一个参数可省略。`hover` 是当前准星地格，`delivery` 是上次成功送水的池 ID，`leavingSpring` 表示刚取完水还没移开视线。引导可返回 `poolId`，R 和 E 同步重取目标。现场 E 只移动，F 或左键重新拾取并通过会话做距离检查。抵达前拒绝提前落铲。推荐和助行不入档。
 - `CoastView.pools[].number` 随 `id` 生成，扩建沿用原号，合池沿用参与合并的第一口池。`constructionPreview(view, tile)` 提供建成总席位 `seats`、涉及各池的原席位合计 `previous` 与关联 `pool`，多池优先返回仍受保护的一口。原 `proposedSeats` 在保护中仍返回 `undefined`。`bucketPreview` 的 `liters` 为本次可取或可倒的升数，倒水另有桶余 `left` 和离入浴线还差的 `short`，无操作时返回 `undefined`。均为只读查询，不改变 v3 指令语义。
 - `CoastView` 新增池位、片区、接待计数、`events` 和 `receipts`。池的 `surfaceY` 统一驱动水面、泉口与角色入水高度。已挖地格的 `hot` 只公开玩家实际挖出的热土，`roadWork(view, focus)` 为手记、金点与准星返回同一施工池和待清理障碍。[程序拆分](gameplay/outdoor-code.md)给出最小调用示例、状态时序和扩展方式。[交接入口](gameplay/handoff.md)列出职责与回归场景。
-- 普通潮见岛存档键为 `bor-onsen-coast-dual-v1`，指定种子时追加 `-<seed>`。载荷记为 `layout: dual-v1`，不跨布局重放。`grid=legacy` 保留 `bor-onsen-coast-v3` 键。地形验收不读写经营进度，不做旧档迁移。
+- 潮见岛默认从 `terraceConfig` 开局，存档键为 `bor-onsen-coast-terraces`，指定种子时追加 `-<seed>`，载荷中的 `layout` 为 `terraces`。高程由种子重算，指令只记录挖建等改动。原平面图不迁移、不删除、不跨布局重放。`grid=legacy` 保留 `bor-onsen-coast-v3` 键。台地漫游与地形验收不读写经营进度。
 
 ## 1. 旧版经营的策划基线
 
@@ -206,7 +208,8 @@ GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本�
 
 - 首次安装依赖用 `npm ci`。执行 `npm run build:offline` 更新 `本地交付/海雾汤庭.html` 和 `本地交付/池畔手作.html`。后者只多一个指定默认场景的 `onsen-preview` 标记，显式指定 `preview` 或 `mode` 时以网址为准。移动本地文件或切换站点后，浏览器可能使用独立进度。
 - `npm run build` 生成 `dist/index.html`。网页直达潮见岛，双击文件时转到[开始游戏页](../开始游戏.html)。打包后的开始页有 `data-packaged` 标记，使用同目录的 `onsen.html`。源码开始页使用本地交付目录。[离线构建](../scripts/distribution.ts)内嵌脚本、场景、样式和 29 个 GLB。网页版仍读取带内容版本的独立模型。
-- `dist/version.json` 中的 `models` 以模型文件名为键，值为 SHA-256 前 12 位。`commit` 优先取有效 `GITHUB_SHA`，否则使用干净本地仓库的完整 HEAD。无法核实时写 `null`，单文件的 `onsen-commit` 元标记同步留空。复验时断网打开独立文件，对照网页在相同地图的两种后端、工坊与四个试玩场景。
+- [独立探泉构建](../scripts/build-spring-lab.ts)从 `src/app/springLab/index.html` 生成无外部依赖的 `dist/spring.html` 或 `本地交付/围岩探泉.html`。台地漫游沿用主游戏代码与内嵌模型，独立文件用 `onsen-preview` 指定开局场景。
+- `dist/version.json` 中的 `models` 以模型文件名为键，值为 SHA-256 前 12 位。`commit` 优先取有效 `GITHUB_SHA`，否则使用干净本地仓库的完整 HEAD。无法核实时写 `null`，单文件的 `onsen-commit` 元标记同步留空。复验时断网打开独立文件，对照网页在相同地图的两种后端、工坊与各试玩场景。
 
 ## 6. 官方技术来源
 

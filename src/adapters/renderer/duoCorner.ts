@@ -183,7 +183,7 @@ export class CornerBatch extends MeshWriter {
   }
   override geometry(){this.unwrap();this.splitEnds();return super.geometry();}
   constructor(readonly template:DuoCorner,private readonly showPieces=false){super();}
-  draw(rails:Port[],hi:number,floor:number|number[],grass:boolean,tint:Tint,salt:number,coast=false,cap?:Vec2):Rim {
+  draw(rails:Port[],hi:number,floor:number|number[],grass:boolean|((p:Vec2)=>boolean),tint:Tint,salt:number,coast=false,cap?:Vec2):Rim {
     const {vertices,faces,inset}=this.template;
     const upper=rails.map(s=>crest(s,inset)),lower=rails.map(s=>s.at);
     const full=rails.length===6;
@@ -209,8 +209,9 @@ export class CornerBatch extends MeshWriter {
       if(!rock){
         const anchor=vertices[0].rgb;
         color.multiply(new T.Color(src.rgb.r/anchor.r,src.rgb.g/anchor.g,src.rgb.b/anchor.b));
-        if(grass&&src.dy>0)color.multiplyScalar(1+.33*Math.sin(src.dy*Math.PI/.15));
-        if(!grass&&src.dy>0)color.lerp(new T.Color(0x855f47),src.dy/.15);
+        const turf=typeof grass==='boolean'?grass:grass(upper[station]);
+        if(turf&&src.dy>0)color.multiplyScalar(1+.33*Math.sin(src.dy*Math.PI/.15));
+        if(!turf&&src.dy>0)color.lerp(new T.Color(0x855f47),src.dy/.15);
       }else if(coast&&i>=36)color.multiplyScalar(.83);
       const {radial,ny:vertical}=src;
       if(rock&&(station===0||station===rails.length-1||split(station))){

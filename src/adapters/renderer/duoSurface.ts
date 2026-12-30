@@ -7,10 +7,10 @@ import {CornerBatch,DuoCorner,fitBend,MeshWriter,port,type Port,type Rim} from '
 import {shoreRails} from './duoShore';
 import type {GroundPaint} from './coastDual';
 
-type Wedge={q:GridCell;s:DualSector;h:number;outer:Vec2[]};
+type Wedge=Place&{s:DualSector;outer:Vec2[]};
 type Group=Wedge[];
 type Colours=Map<number,{tint:T.Color;n:number}>;
-type Place={q:GridCell;h:number;grass:boolean};
+type Place={q:GridCell;h:number;grass:boolean;tint:T.Color};
 const next=(a:number,n:number)=>(a+1)%n;
 const delta=(a:Vec2,b:Vec2)=>sub(b,a);
 const start=(w:Wedge)=>w.s.points[1],end=(w:Wedge)=>w.s.points[3];
@@ -46,15 +46,18 @@ export class DuoSurface {
   constructor(master:DuoCorner,grid:IslandGrid,tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,seed:number,showPieces=false){
     this.edge=new CornerBatch(master,showPieces);
     this.seed=seed;
+    // Dug earth on a ridge can be higher than intact grass in a valley.
+    const dug=new Set<Tile>();
+    for(const tile of tiles)tile.sectors.forEach((s,i)=>{if(tile.states[i]==='dug')dug.add(s.tile);});
     for(const q of grid.cells){
       const data=paint.get(key(q.id));
       const h=data?.height??-Infinity;
-      this.places.set(q.id,{q,h,grass:data!==undefined&&data.height>=-.04});
+      const tint=data?new T.Color(data.color).multiplyScalar(data.tint):new T.Color(0);
+      this.places.set(q.id,{q,h,grass:!!data&&!dug.has(q.id),tint});
       if(q.fan!.boundary){
         this.seaEnds.add(q.points[1]);this.seaEnds.add(q.points.at(-1)!);
       }
       if(!data)continue;
-      const tint=new T.Color(data.color).multiplyScalar(data.tint);
       for(const p of [q.center,...q.points]){
         const colors=this.colors.get(p)??new Map<number,{tint:T.Color;n:number}>();
         this.colors.set(p,colors);
@@ -72,31 +75,45 @@ export class DuoSurface {
 
   /** Each terrain colour is evaluated in world space. Joining lips and
    * meadow use the same function even across two independently fitted fans. */
-  private tint=(h:number)=>(p:Vec2)=>{
-    const color=this.colors.get(p)?.get(h)?.tint;
+  private tint=({h,tint}:Place)=>(p:Vec2)=>{
+    // A bent strip creates new points outside the original corner table.
+    // Its cap must reuse that exact colour even at a mixed-material join.
+    const swatches=this.colors.get(p),color=swatches?.get(h)?.tint??tint;
+    if(!swatches)this.colors.set(p,new Map([[h,{tint,n:1}]]));
+    else if(!swatches.has(h))swatches.set(h,{tint,n:1});
     const v=1+.047*Math.sin(p.x*1.56+p.z*.94)+.037*Math.sin(p.z*2.42-p.x*.65+Math.sin(p.x*2.1));
-    return (color?.clone()??new T.Color(h>=-.04?0x829e51:0x956041)).multiplyScalar(v*(h<-.04?Math.max(.7,1+.18*h):1));
+    return color.clone().multiplyScalar(v);
   };
 
-  private coast({q,h,grass}:Place){
+  // A dig can join a grassy neighbour at exactly the same elevation.
+  // Keep a single deck but give each end of the strip its owner's paint.
+  private profile(g:Group){
+    const a=g.at(-1)!,b=g[0],left=this.tint(a);
+    if(a.grass===b.grass&&a.tint.equals(b.tint))return {grass:a.grass,tint:left};
+    const right=this.tint(b),near=(p:Vec2)=>gap(p,end(a))<=gap(p,start(b));
+    return {grass:(p:Vec2)=>near(p)?a.grass:b.grass,tint:(p:Vec2)=>near(p)?left(p):right(p)};
+  }
+
+  private coast(place:Place){
+    const {q,h,grass}=place;
     const rail=shoreRails(q),left=rail[0],right=rail.at(-1)!;
     // A discontinuity at the ocean ends in a plumb cut, not a protruding cap.
     left.pin=this.places.get(q.sides.at(-2)!)!.h!==h;
     right.pin=this.places.get(q.sides[1]!)!.h!==h;
-    const draw=(r:Port[])=>this.edge.draw(r,h,-3.25,grass,this.tint(h),q.id.i,true).upper;
+    const draw=(r:Port[])=>this.edge.draw(r,h,-3.25,grass,this.tint(place),q.id.i,true).upper;
     const rim=rail.length===3?[...draw(rail.slice(0,2)),draw(rail.slice(1))[1]]:draw(rail);
     this.shore.set(q.id,rim);
   }
 
   private wedge(s:DualSector):Wedge {
-    const {q,h}=this.places.get(s.tile)!;
+    const place=this.places.get(s.tile)!,{q}=place;
     const [,b,p,a]=s.points;
     const rim=this.shore.get(q.id);
-    if(!rim)return {q,s,h,outer:[b,p,a]};
+    if(!rim)return {...place,s,outer:[b,p,a]};
     const k=Math.floor((rim.length-1)/2);
     const before=b===q.points.at(-1)?rim.slice(0,k):[b];
     const after=a===q.points[1]?rim.slice(k+1):[a];
-    return {q,s,h,outer:[...before,rim[k],...after]};
+    return {...place,s,outer:[...before,rim[k],...after]};
   }
 
   private port(w:Wedge,outgoing:boolean){
@@ -112,8 +129,8 @@ export class DuoSurface {
     return result;
   }
 
-  private cap(ring:Vec2[],h:number){
-    const tint=this.tint(h);
+  private cap(ring:Vec2[],place:Place,tint=this.tint(place)){
+    const h=place.h;
     const ids=ring.map(p=>this.deck.add(p,h,tint(p)));
     // A cap can be concave and has mandatory collinear stations at the
     // next patch. Find the triangulation with the best worst triangle,
@@ -183,7 +200,8 @@ export class DuoSurface {
     const rails=fitBend(a,c,b);
     const span=this.span(high);
     const cap=rails.length===6&&span.length===1&&high.length===1?span[0]:undefined;
-    const draw=(path:Port[],lo:number|number[])=>this.edge.draw(path,hi,lo,hi>=-.04,this.tint(hi),salt,false,cap);
+    const {grass,tint}=this.profile(high);
+    const draw=(path:Port[],lo:number|number[])=>this.edge.draw(path,hi,lo,grass,tint,salt,false,cap);
     let rim:Rim,cuts:number[];
     if(floors.length===1){
       rim=draw(rails,level(floors[0]));cuts=[0,rails.length-1];
@@ -199,7 +217,7 @@ export class DuoSurface {
       cuts=floors.length===3?[0,2,3,5]:[0,wide?3:2,5];
       rim=draw(rails,[first,first,wide?first:middle,last??middle,last??middle]);
     }
-    if(!cap)this.cap([...span,...rim.upper],hi);
+    if(!cap)this.cap([...span,...rim.upper],high[0],tint);
     this.record(high,rim.upper);
     for(const [j,group] of floors.entries()){
       const h=level(group);
@@ -212,11 +230,11 @@ export class DuoSurface {
         const p=this.port(w,out);
         const tip=port(at,out?delta(p.at,at):delta(at,p.at),true);
         const path=out?[p,tip]:[tip,p];
-        return this.edge.draw(path,h,level(other),h>=-.04,this.tint(h),salt).upper[out?0:1];
+        return this.edge.draw(path,h,level(other),w.grass,this.tint(w),salt).upper[out?0:1];
       };
       if(j>0)floor.push(join(floors[j-1],false,floor.at(-1)!));
       if(j+1<floors.length)floor.unshift(join(floors[j+1],true,floor[0]));
-      this.cap([...this.span(group),...floor],h);
+      this.cap([...this.span(group),...floor],group[0],this.profile(group).tint);
       this.record(group,floor);
     }
   }
@@ -235,13 +253,13 @@ export class DuoSurface {
           const p=this.port(land,true),r=this.port(w[(w.indexOf(pit)+1)%4],false);
           const shift=unit(sub(pit.s.points[2],c));
           const inset=Math.min(.11,.32*gap(p.at,c),.32*gap(r.at,c));
-          const {upper,lower}=this.edge.draw(fitBend(p,offset(c,shift,inset),r),land.h,pit.h,land.h>=-.04,this.tint(land.h),salt);
+          const {upper,lower}=this.edge.draw(fitBend(p,offset(c,shift,inset),r),land.h,pit.h,land.grass,this.tint(land),salt);
           bridge.push(...this.span([land]),...upper);edges.push(upper);
           const base=lower.reverse();
-          this.cap([...this.span([pit]),...base],pit.h);
+          this.cap([...this.span([pit]),...base],pit);
           this.record([pit],base);
         }
-        this.cap(bridge,a.h);
+        this.cap(bridge,a);
         this.record([a],[...edges[0].slice(0,3),...edges[1].slice(3)]);
         this.record([d],[...edges[1].slice(0,3),...edges[0].slice(3)]);
         return;
@@ -257,11 +275,11 @@ export class DuoSurface {
         if(!isLand(other.h)||q.h<=other.h)return;
         const p=this.port(q,outgoing);
         const end=port(c,outgoing?delta(p.at,c):delta(c,p.at),true);
-        const rim=this.edge.draw(outgoing?[p,end]:[end,p],q.h,other.h,q.h>=-.04,this.tint(q.h),salt);
+        const rim=this.edge.draw(outgoing?[p,end]:[end,p],q.h,other.h,q.grass,this.tint(q),salt);
         if(outgoing)outer[outer.length-1]=rim.upper[0];else outer[0]=rim.upper[1];
       };
       join(before,false);join(after,true);
-      this.cap([...outer,c],q.h);
+      this.cap([...outer,c],q);
       this.record([q],[outer.at(-1)!,c,outer[0]]);
     }
   }

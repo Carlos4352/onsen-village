@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#143d36" />
+    <title>围岩探泉 · 海雾汤庭</title>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <div id="spring-lab">
+      <header>
+        <div class="brand">
+          <span class="seal">海雾<br/>汤庭</span>
+          <h1>围岩探泉</h1>
+          <span id="island"></span>
+        </div>
+        <div id="tools"></div>
+      </header>
+      <main>
+        <section class="field" aria-label="探泉现场">
+          <svg id="board" xmlns="http://www.w3.org/2000/svg" aria-label="沿白岩揭土，找出出水的岩盖" role="group">
+            <g id="landscape" aria-hidden="true"></g>
+            <g id="drawing"></g>
+          </svg>
+          <div id="notice" role="status" aria-live="polite" aria-atomic="true"></div>
+        </section>
+        <aside aria-label="探泉手记">
+          <div class="notebook">
+            <div id="chapter"></div>
+            <div id="journal"></div>
+            <div id="actions"></div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </body>
+</html>

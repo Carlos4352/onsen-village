@@ -1,16 +1,18 @@
 import {Color,MathUtils,type BufferGeometry} from 'three/webgpu';
 import type {CoastView} from '../../domain/coast';
+import {baseY} from '../../domain/coastElevation';
+import {standingPoint} from '../../domain/quadGrid';
 import type {Vec2} from '../../domain/types';
 import type {Batch} from './coastAssets';
 
-type Flag=readonly Vec2[];
-type Foot={x:number;z:number;radius:number};
+type Flag={points:readonly Vec2[];groundY:number};
+type Foot={x:number;z:number;radius:number;groundY:number};
 type Block={flags:Flag[];feet:Foot[]};
 const at=(x:number,z:number)=>Math.floor(x)+Math.floor(z)*65536;
 
 // Distance to the actual footprint of a flagstone, including shortened boards
 // approaching a rigid ladder. A shared edge or a T junction gets a single wash.
-function distance(x:number,z:number,p:Flag){
+function distance(x:number,z:number,p:readonly Vec2[]){
   let inside=false,nearest=Infinity;
   for(let i=0;i<p.length;i++){
     const a=p[i],b=p[(i+1)%p.length],dx=b.x-a.x,dz=b.z-a.z,u=x-a.x,v=z-a.z;
@@ -44,23 +46,24 @@ export class LawnDetail {
       }
     }
     for(const p of flags){
-      const xs=p.map(q=>q.x),zs=p.map(q=>q.z);
+      const xs=p.points.map(q=>q.x),zs=p.points.map(q=>q.z);
       cover(Math.min(...xs)-.26,Math.min(...zs)-.26,Math.max(...xs)+.26,Math.max(...zs)+.26,b=>b.flags.push(p));
     }
     for(const t of view.lamps){
-      const {x,z}=view.grid.center(t);
+      const {x,z}=standingPoint(view.grid.cell(t)),groundY=baseY(view,t);
       const radius=['pine','hydrangea','rockery','bamboo','basin'].includes(t.decoration)?.62:.38;
-      cover(x-radius,z-radius,x+radius,z+radius,b=>b.feet.push({x,z,radius}));
+      cover(x-radius,z-radius,x+radius,z+radius,b=>b.feet.push({x,z,radius,groundY}));
     }
     const color=new Color(),soil=new Color(0xc0884c),moss=new Color(0x205738);
     const blend=new Float32Array(pos.count);
     for(let i=0;i<pos.count;i++){
-      if(Math.abs(pos.getY(i)+.04)>1e-5)continue;
+      const groundY=pos.getY(i)+.04;
       const x=pos.getX(i),z=pos.getZ(i),bin=bins.get(at(x,z));
       if(!bin)continue;
       let d=Infinity,shade=0;
-      for(const p of bin.flags)d=Math.min(d,distance(x,z,p));
+      for(const p of bin.flags)if(Math.abs(groundY-p.groundY)<1e-5)d=Math.min(d,distance(x,z,p.points));
       for(const p of bin.feet){
+        if(Math.abs(groundY-p.groundY)>1e-5)continue;
         const r=Math.hypot(x-p.x,z-p.z)/p.radius;
         shade=Math.max(shade,1-MathUtils.smoothstep(r,0,1));
       }
@@ -94,7 +97,7 @@ export class LawnDetail {
         // Grow in short patches with bare gaps. Never trace the full road.
         const k=Math.sin(x*62+z*41+view.seed),s=.439+.152*k;
         if(Math.sin(12*x+21*z)+.68*Math.cos(31*x-7*z)+.4*k<.18)continue;
-        batch.herb('clover',k>.52?0xc9e591:0x92c486,x+.024*k,-.039,z+.02*Math.sin(x*83),s,s,s,x*18-z*35);
+        batch.herb('clover',k>.52?0xc9e591:0x92c486,x+.024*k,pos.getY(a)+.001,z+.02*Math.sin(x*83),s,s,s,x*18-z*35);
       }
     }
   }

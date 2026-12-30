@@ -1,4 +1,5 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, posix } from 'node:path'
 import { expect, it } from 'vitest'
@@ -39,11 +40,13 @@ it('制作目录只登记海岛与工坊，兼容入口代码单独核对', () =
   expect(runtime).not.toContain('desk_high')
 })
 
-it('新文件和内联图标进入待登记区，不能自动视为已接入', () => {
+// Node 22.24 on this Windows worktree aborts the worker during recursive
+// cpSync. Await each fixture copy so the same files and assertions run.
+it('新文件和内联图标进入待登记区，不能自动视为已接入', async () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-'))
   try {
     for (const path of ['src', '开始游戏.html', 'art-source', 'public', 'docs/3d-asset-list.md', 'docs/gameplay/workshop-3d'])
-      cpSync(path, join(root, path), { recursive: true })
+      await cp(path, join(root, path), { recursive: true })
     writeFileSync(join(root, 'src/adapters/renderer/water.wgsl'), '')
     writeFileSync(join(root, 'src/adapters/renderer/coastSea.ts'), "\nimport 'three/tsl'\n", { flag: 'a' })
     writeFileSync(join(root, 'public/assets/coast/fern-lod1.glb'), '')
@@ -80,13 +83,13 @@ it('拒绝重复编号、过期的代码定位与缺失的文件', () => {
   expect(errors.join('\n')).toMatch(/重复 ID[\s\S]*缺少文件[\s\S]*引用失效/)
 })
 
-it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安装就整组核对', () => {
+it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安装就整组核对', async () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
   try {
     for (const path of ['src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'docs/gameplay/workshop-3d', 'art-source/ground-template.blend',
       'art-source/lamp-high.glb', 'art-source/desk-high.glb',
       'art-source/quad_template.py', 'art-source/duo-corner.mjs', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
-      cpSync(path, join(root, path), { recursive: true })
+      await cp(path, join(root, path), { recursive: true })
     // 单独检出主工程和保留旧方格版目录时，都应得到同一份索引。
     const clean = catalog(root)
     expect(clean.errors).toEqual([])

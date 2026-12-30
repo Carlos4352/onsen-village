@@ -11,6 +11,7 @@ import { err, ok, type Tile } from './types';
 import {key,same,roadRoute,jointKind,variation,type Footprint} from './tilemap';
 import {sideStarts,type IslandGrid} from './quadGrid';
 import {coastGrid} from './dualIsland';
+import {baseY,islandElevations} from './coastElevation';
 import {DualGrid,type DualState,type DualTile} from './dualGrid';
 import {entrances,fitBanks,type Landing} from './quadFit';
 
@@ -54,9 +55,20 @@ function adjoining<P extends {shape:Footprint}>(grid:IslandGrid,pools:readonly P
   return pools.filter(p=>p.shape.cells.some(t=>neighbors.has(key(t))));
 }
 
+// A bath has one rim and a single level water surface. Use the same
+// footprint check for previews and commits, including multi-pool joins.
+function terraceError(site:Pick<Coast,'grid'|'elevations'>,shape:Footprint) {
+  if(!site.elevations.length)return;
+  const y=baseY(site,shape.cells[0]),{grid}=site;
+  if(shape.cells.some(t=>baseY(site,t)!==y))return '池面有高差，请沿同一层台地扩池';
+  if(!shape.outer.edges.some(e=>grid.contains(e.dry)&&!same(e.dry,grid.station)&&baseY(site,e.dry)===y))
+    return '梯口需要同高的落脚处，请在池岸留一格平地';
+}
+
 /** Pure simulation. All changes, including entry relocation and billing, happen here. */
 export class Coast {
   readonly grid:IslandGrid;
+  readonly elevations:readonly number[];
   private readonly dual:DualGrid;
   private readonly junctions?:DualGrid;
   // Guest route revisions also redraw shores, but never change dual occupancy.
@@ -78,17 +90,18 @@ export class Coast {
   private clock=0;
   get tick(){return this.clock;}
 
-  constructor(readonly config:CoastConfig, readonly seed:number) {
+  constructor(readonly config:CoastConfig, readonly seed:number,flatFixture=false) {
     checkConfig(config);
     if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('地图编号无效');
     const {coast:c,balance:b}=config;
     this.grid=coastGrid(seed,c.grid);
+    this.elevations=flatFixture?[]:islandElevations(this.grid);
     this.water=new CoastWater(bucketCapacity(this.grid,b.water.poolTargetDepthM,c.bucketStepL),b.spring.quality);
     this.dual=new DualGrid(this.grid);
     if(this.grid.primal)this.junctions=new DualGrid(this.grid,'junctions');
     const area=this.grid.survey.filter(t=>{
       const one=this.grid.trace([t]);
-      return one.ok&&entrances(this.grid,one.value).length>0;
+      return one.ok&&this.landings(one.value).length>0;
     });
     if(!area.length)throw Error('探泉区没有可容纳入口的地格');
     this.source=area[variation(seed,'spring')%area.length];
@@ -101,10 +114,13 @@ export class Coast {
   }
   private at(t:Tile) { return this.pools.find(p=>p.shape.cells.some(a=>same(a,t))); }
   private onSource(p:Pool) {return p.shape.cells.some(t=>same(t,this.source));}
+  private landings(shape:Footprint) {
+    return entrances(this.grid,shape).filter(e=>baseY(this,e.water)===baseY(this,e.dry));
+  }
   private connects(p:Pool) {
     const {station}=this.grid;
     // The platform alone cannot serve as a road. Neither islands nor the world edge are exits.
-    const all=entrances(this.grid,p.shape);
+    const all=this.landings(p.shape);
     if(p.pinned&&!all.some(e=>p.pinned===e.id))p.pinned=undefined;
     const allowed=all.filter(e=>(!p.pinned||e.id===p.pinned)&&!this.lamps.has(key(e.dry))&&
       this.land.heightAt(e.dry)===0);
@@ -163,7 +179,7 @@ export class Coast {
     const hint=same(t,this.source)?'脚下轰鸣，再挖 '+remaining+' 铲':
       this.hotSoil(t)?'土层烫手，试试邻格':'土层凉，换一格试试';
     return '已挖 '+(-h).toFixed(2)+' 米 · '+(this.discovered===undefined?hint:
-      h<=-b.water.poolTargetDepthM?'可砌池':'继续挖至 '+b.water.poolTargetDepthM+' 米');
+      h<=-b.water.poolTargetDepthM?'深度已够，按 2 查看池岸':'继续挖至 '+b.water.poolTargetDepthM+' 米');
   }
   private shapePlan(t:Tile,remove?:Pool):Result<{joined:Pool[];cells:Tile[];shape?:Footprint},string> {
     const joined=remove?[remove]:adjoining(this.grid,this.pools,t);
@@ -172,6 +188,8 @@ export class Coast {
     if(!remove)cells.push(t);
     const trace=cells.length?this.grid.trace(cells):undefined;
     if(trace&&!trace.ok)return err(trace.error==='PINCH'?'两岸只在一点接触，先补齐相邻一格':'会拆成两座池，请从末端逐格拆');
+    const reason=!remove&&trace?.ok?terraceError(this,trace.value):undefined;
+    if(reason)return err(reason);
     return ok({joined,cells,shape:trace?.value});
   }
   private reshape(t:Tile,remove?:Pool):ActionResult {
@@ -212,7 +230,8 @@ export class Coast {
   private entryPlan(p:Pool,t:Tile,side?:number,positionOnly=false):Result<Landing,string> {
     if(this.guests.uses(p.bath.id))return err('入口使用中，等灵客回站再改');
     const candidate=side===undefined?undefined:this.grid.cell(t).sides[side];
-    const edge=entrances(this.grid,p.shape).find(e=>candidate&&same(e.water,t)&&same(e.dry,candidate));
+    if(candidate&&baseY(this,t)!==baseY(this,candidate))return err('梯口两侧要同高，请改选同层的岸边');
+    const edge=this.landings(p.shape).find(e=>candidate&&same(e.water,t)&&same(e.dry,candidate));
     if(!edge)return err('这里放不下完整梯槽，请换一边或向外扩池');
     if(positionOnly&&p.pinned===edge.id)return err('入口已固定在这里，选另一侧移动 · M 回现场调整样式');
     if(this.lamps.has(key(edge.dry))||this.land.heightAt(edge.dry)!==0)
@@ -360,7 +379,7 @@ export class Coast {
     if(status==='water')return {rank:2,reason:this.onSource(p)?'泉池水位不足，等待蓄水':'远池水位不足，提桶补水'};
     if(status==='road') {
       if(p.door)return {rank:3,reason:'路还没通，从站台铺到梯口'};
-      return {rank:4,reason:entrances(this.grid,p.shape).length?'梯口受阻，清空入口前的地格':'岸边太窄，扩池留出梯口'};
+      return {rank:4,reason:this.landings(p.shape).length?'梯口受阻，清空入口前的地格':'岸边太窄，请沿同层扩池留出梯口'};
     }
     if(this.guests.taken(p.bath.id).size>=seatCount(p.shape,this.config.coast.guests.seatAreaM2))
       return {rank:5,reason:'席位已满，等灵客出浴让座'};
@@ -429,13 +448,14 @@ export class Coast {
       ...poolProfile(this.grid,p.shape,center,c.guests),waitReason:this.obstacle(p)?.reason,
       occupied:this.guests.taken(p.bath.id).size,bathing:p.bath.guestIds.length,
       id:p.bath.id,number:p.number,shape:p.shape,volume:p.bath.volumeL,capacity:p.bath.capacityL,
-      surfaceY:p.bath.volumeL/(1000*p.shape.areaM2)-b.water.poolTargetDepthM,
+      baseY:baseY(this,p.shape.cells[0]),
+      surfaceY:baseY(this,p.shape.cells[0])+p.bath.volumeL/(1000*p.shape.areaM2)-b.water.poolTargetDepthM,
       minimum:Math.ceil(minimumWaterL(p.shape.areaM2,b)),quality:p.bath.quality,waste:p.bath.solidWaste,
       dirty:p.bath.dirtyLoad,source:this.onSource(p),door:p.door,route:p.route?.path,
       entry:p.type,manual:!!p.pinned,pinned:p.pinned,status:this.status(p),busy:this.guests.uses(p.bath.id),
-      parts:fitBanks(p.shape,p.door,p.type),candidates:entrances(this.grid,p.shape),
+      parts:fitBanks(p.shape,p.door,p.type),candidates:this.landings(p.shape),
     }));
-    return {tick:this.clock,seed:this.seed,grid:this.grid,station:this.grid.station,
+    return {tick:this.clock,seed:this.seed,grid:this.grid,station:this.grid.station,elevations:this.elevations,
       revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.grid.survey,holes,
       center,seatAreaM2:c.guests.seatAreaM2,centerRadiusM:c.guests.centerRadiusM,
       pools,roads,lamps:Array.from(this.lamps.values(),t=>({...t})),...this.water.snapshot(),
@@ -459,14 +479,20 @@ export function discardError(v:CoastView,t:Tile):string|undefined {
 // Preview the same merge and net area as construction. Depth is intentionally
 // ignored so the player can compare sites before the first shovel stroke.
 // Show the first protected shore even when a new tile joins several pools.
-export function constructionPreview(v:CoastView,t:Tile) {
+export function constructionSite(v:CoastView,t:Tile) {
   if(!v.source||!t||!v.grid.contains(t)||v.roads.some(r=>same(r,t))||v.lamps.some(l=>same(l,t))||
     v.pools.some(p=>p.shape.cells.some(c=>same(c,t))))return;
   const merged=adjoining(v.grid,v.pools,t);
   const trace=v.grid.trace([...merged.flatMap(p=>p.shape.cells),t]);
   if(!trace.ok)return;
+  const warning=terraceError(v,trace.value);
+  if(warning)return {warning};
   const pool=merged.find(p=>p.busy)??merged.at(0);
-  return {seats:seatCount(trace.value,v.seatAreaM2),previous:merged.reduce((n,p)=>n+p.seats,0),pool};
+  return {plan:{seats:seatCount(trace.value,v.seatAreaM2),previous:merged.reduce((n,p)=>n+p.seats,0),pool}};
+}
+
+export function constructionPreview(v:CoastView,t:Tile) {
+  return constructionSite(v,t)?.plan;
 }
 
 export function proposedSeats(v:CoastView,t:Tile):number|undefined {

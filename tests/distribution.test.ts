@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { coastModels, commitId, offlinePage, packagedLauncher, webEntry } from '../scripts/distribution.ts';
+import { springLabPage } from '../scripts/build-spring-lab.ts';
 import { modelIds } from '../src/adapters/renderer/coastAssets';
 
 it('解包源码不冒用上级仓库提交，CI 版本只接受完整的非零 SHA', () => {
@@ -31,9 +32,19 @@ it('生产入口先选打开方式，再加载网页资源，双击使用同目�
   const launcher=packagedLauncher(process.cwd());
   expect(launcher).toContain('<html lang="zh-CN" data-packaged>');
   expect(launcher).not.toMatch(/叠翠岛|双岛试玩|\.\/square[./]|data-folders/);
-  for (const href of ['./','./?preview=first','./?preview=water','./?preview=camera','./?preview=workshop','./onsen.html']) {
+  for (const href of ['./','./?preview=heights','./?preview=first','./?preview=water','./?preview=camera','./?preview=workshop','./onsen.html']) {
     expect(launcher).toContain('href="'+href+'"');
   }
+  for(const file of ['./spring.html','./本地交付/围岩探泉.html','./src/app/springLab/index.html'])expect(launcher).toContain(file);
+});
+
+it('探泉练习独立打包，脚本、图形和样式齐全，断网无需主游戏或模型',async()=>{
+  const page=await springLabPage();
+  expect(page).toContain('id="spring-lab"');
+  expect(page).toContain('围岩探泉');
+  expect(page).toContain('<style>');
+  expect(page.match(/<script type="module">/g)).toHaveLength(1);
+  expect(page).not.toMatch(/<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=|\bimport\s*\(|\.glb\b|__embeddedGLBs/);
 });
 
 it('源码和生产入口都能从本地进入开始页，保留查询参数与锚点', () => {

@@ -7,16 +7,18 @@ import {CoastTerrain} from './coastTerrain';
 import {roundedCorner} from './coastMasonry';
 import {Scenery} from './coastSea';
 import {CoastMotion} from './coastMotion';
-import {aimAtGround,frameField,frameMap} from './coastCamera';
+import {frameField,frameMap} from './coastCamera';
+import {CoastPicking} from './coastPicking';
+import {baseY} from '../../domain/coastElevation';
 import {timetable,type CoastRules} from '../../domain/coastGuests';
 import type {CoastView,CoastTool} from '../../domain/coast';
 import type {Tile,Vec2} from '../../domain/types';
-import type {IslandGrid} from '../../domain/quadGrid';
+import {mid,standingPoint,type IslandGrid} from '../../domain/quadGrid';
 import {key} from '../../domain/tilemap';
 
 export type GridOverlay='off'|'dual'|'main';
 export interface CoastCameraState {
-  first:boolean;shoulder?:boolean;lens:CoastLens;position:Vec2;yaw:number;pitch:number;zoom:number;pan:Vec2;
+  first:boolean;shoulder?:boolean;lens:CoastLens;position:Vec2;groundY?:number;yaw:number;pitch:number;zoom:number;pan:Vec2;
 }
 export class CoastRenderer {
   private renderer!:T.WebGPURenderer;
@@ -34,7 +36,7 @@ export class CoastRenderer {
   private environment!:Scenery;
   private motion!:CoastMotion;
   private readonly ray=new T.Raycaster();
-  private readonly plane=new T.Plane(new T.Vector3(0,1,0),0);
+  private picking:CoastPicking;
   private readonly hover=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({
     color:0xffe387,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide}));
   private readonly edge=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffefac}));
@@ -46,8 +48,9 @@ export class CoastRenderer {
   private aspect=1;
   private clock=0;
   private obstacles:Vec2[]=[];
-  private fieldTarget?:Vec2;
-  constructor(private canvas:HTMLCanvasElement,private grid:IslandGrid,private rules:CoastRules){}
+  constructor(private canvas:HTMLCanvasElement,private grid:IslandGrid,private rules:CoastRules,view?:Pick<CoastView,'elevations'>){
+    this.picking=new CoastPicking(grid,view?.elevations);
+  }
   async init(webgl:boolean,low:boolean){
     this.renderer=new T.WebGPURenderer({canvas:this.canvas,antialias:!low,forceWebGL:webgl});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1:1.5));
@@ -99,7 +102,6 @@ export class CoastRenderer {
     this.camera=field?this.fp:this.map;
     if(field){
       frameField(this.fp,state,this.obstacles);
-      this.fieldTarget=aimAtGround(state);
       const scale=handFraming(state.lens.fov);
       this.motion.firstHand.scale.set(scale,scale,1);
     } else frameMap(this.map,this.aspect,this.grid.width,this.grid.depth,state.zoom,state.pan);
@@ -131,26 +133,17 @@ export class CoastRenderer {
       batch.build(this.preview);
       this.previewId=id;
     }
-    const p=this.grid.center(tile);
-    this.preview.position.set(p.x,.025,p.z);
+    const p=standingPoint(this.grid.cell(tile));
+    this.preview.position.set(p.x,baseY(this.picking,tile)+.025,p.z);
     this.preview.rotation.y=turn*Math.PI/2;
   }
   pick(x:number,y:number){
     const rect=this.canvas.getBoundingClientRect();
     const nx=(x-rect.x)/rect.width*2-1,ny=1-(y-rect.y)/rect.height*2;
-    let p:Vec2|null|undefined;
-    if(this.camera===this.fp&&Math.abs(nx)<1e-6&&Math.abs(ny)<1e-6){
-      p=this.fieldTarget;
-    }else{
-      this.ray.setFromCamera(new T.Vector2(nx,ny),this.camera);
-      p=this.ray.ray.intersectPlane(this.plane,new T.Vector3());
-    }
-    if(!p)return;
-    const tile=this.grid.at(p);
-    if(!tile)return;
-    return {tile,side:this.grid.sideAt(tile,p)};
+    this.ray.setFromCamera(new T.Vector2(nx,ny),this.camera);
+    return this.picking.pick(this.ray.ray);
   }
-  action(t:Tile){this.motion.action(this.grid.center(t),this.clock);}
+  action(t:Tile){this.motion.action(this.grid.center(t),this.clock,baseY(this.picking,t));}
   // Grid visibility does not change the interaction topology.
   setGridOverlay(mode:GridOverlay){
     this.overlay=mode;
@@ -161,18 +154,30 @@ export class CoastRenderer {
     this.gridLines.material.opacity=enabled?(this.grid.primal ? .52 : .92):.23;
   }
   render(v:CoastView,tool:CoastTool|null,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number,detail?:T.Camera){
+    if(this.picking.elevations!==v.elevations)this.picking=new CoastPicking(this.grid,v.elevations);
     this.terrain.update(v);this.clock=time;
     if(this.outlineRevision!==v.revision){
       this.obstacles=v.lamps.filter(t=>blocksCamera(t.decoration))
-        .map(t=>v.grid.center(t));
+        .map(t=>standingPoint(v.grid.cell(t)));
       if(pose.shoulder)this.pose(pose);
       const lines:T.Vector3[]=[];
       if(this.grid.primal&&this.overlay!=='off'){
         const display=this.overlay==='dual'?this.grid:this.grid.primal;
         for(const q of display.cells)q.points.forEach((a,i)=>{
           const j=(i+1)%q.points.length,b=q.points[j];
-          if(!q.sides[i]||q.indices[i]<q.indices[j])
-            lines.push(new T.Vector3(a.x,.045,a.z),new T.Vector3(b.x,.045,b.z));
+          if(q.sides[i]&&q.indices[i]>=q.indices[j])return;
+          const point=(p:Vec2,h:number)=>new T.Vector3(p.x,h+.045,p.z);
+          if(display===this.grid){
+            const h=Math.max(baseY(v,q.id),baseY(v,q.sides[i]));
+            lines.push(point(a,h),point(b,h));
+          }else{
+            // A primal edge runs from one dual centre to the next. Break it
+            // at the welded midpoint where it crosses a terrace riser.
+            const start=baseY(v,this.grid.cells[q.indices[i]].id),end=baseY(v,this.grid.cells[q.indices[j]].id);
+            const m=mid(a,b);
+            if(start!==end)lines.push(point(a,start),point(m,start),point(m,start),point(m,end),point(m,end),point(b,end));
+            else lines.push(point(a,start),point(b,end));
+          }
         });
       }else if(this.overlay==='dual'){
         const segment=(a:Vec2,b:Vec2)=>lines.push(new T.Vector3(a.x,.045,a.z),new T.Vector3(b.x,.045,b.z));
@@ -209,7 +214,7 @@ export class CoastRenderer {
     }
     this.environment.setTrain(timetable(v.tick+alpha,this.rules.train).offset);
     this.motion.update(v,detail?null:tool,pose.position,Math.PI-pose.yaw,!!detail||pose.first,time,alpha,this.environment.stationX,
-      pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined);
+      pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined,pose.groundY);
     const accent=this.blocked||tool==='erase'?0xfb7952:tool==='bucket'?0x56eeed:0xffdd78;
     if(hover&&this.hovered!==key(hover)){
       this.hovered=key(hover);
@@ -227,9 +232,10 @@ export class CoastRenderer {
       // Close the line explicitly on both WebGPU and WebGL 2.
       this.edge.geometry.setDrawRange(0,points.length+1);
       const line=this.edge.geometry.getAttribute('position'),fill=this.hover.geometry.getAttribute('position');
+      const y=baseY(v,hover)+(dug?-.023:.054);
       points.forEach((p,n)=>{
-        line.setXYZ(n,p.x,dug?-.023:.054,p.z);
-        if(this.hover.visible)fill.setXYZ(n,p.x,.054,p.z);
+        line.setXYZ(n,p.x,y,p.z);
+        if(this.hover.visible)fill.setXYZ(n,p.x,y,p.z);
       });
       line.setXYZ(points.length,line.getX(0),line.getY(0),line.getZ(0));
       line.needsUpdate=true;

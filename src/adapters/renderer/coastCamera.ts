@@ -3,6 +3,14 @@ import {defaultLens,type CoastLens} from '../../ports/coastLens';
 import type {Vec2} from '../../domain/types';
 
 export const mapTilt=Math.PI/4;
+
+// Smooth a tread in the first-person camera only. Exponential decay keeps
+// the same step duration across frame rates. Picking uses this exact pose.
+export function stepEyeLevel(previous:number,target:number,seconds:number){
+  const rest=(previous-target)*Math.exp(-seconds/.048);
+  return Math.abs(rest)<.002?target:target+rest;
+}
+
 export function frameMap(camera:OrthographicCamera,aspect:number,width:number,depth:number,zoom:number,pan:Vec2) {
   const half=Math.max(depth*.555, (width+1.1)/(aspect*1.74))/zoom;
   camera.top=half;camera.bottom=-half;camera.right=half*aspect;camera.left=-half*aspect;
@@ -14,16 +22,18 @@ export function frameMap(camera:OrthographicCamera,aspect:number,width:number,de
 
 export interface FieldPose {
   position:Vec2;
+  groundY?:number;
   yaw:number;
   pitch:number;
   shoulder?:boolean;
   lens?:CoastLens;
 }
 
-/** The interaction plane is shared by the two perspectives, including tile boundaries. */
-export function aimAtGround({position,yaw,pitch,lens=defaultLens}:FieldPose):Vec2|undefined {
+/** Project the eye ray onto a known terrace, e.g. when changing the lens. */
+export function aimAtGround({position,yaw,pitch,lens=defaultLens,groundY=0}:FieldPose,targetY=0):Vec2|undefined {
   if(pitch>=0)return;
-  const run=lens.eye/Math.tan(-pitch);
+  const run=(lens.eye+groundY-targetY)/Math.tan(-pitch);
+  if(run<0)return;
   return {x:position.x+Math.sin(yaw)*run,z:position.z-Math.cos(yaw)*run};
 }
 
@@ -64,7 +74,7 @@ function shoulderReach(p:Vec2,dx:number,dz:number,obstacles:readonly Vec2[]){
 }
 
 export function frameField(camera:PerspectiveCamera,pose:FieldPose,obstacles:readonly Vec2[]=[]){
-  const {position,yaw,pitch,shoulder,lens=defaultLens}=pose;
+  const {position,yaw,pitch,shoulder,lens=defaultLens,groundY=0}=pose;
   const s=Math.sin(yaw),c=Math.cos(yaw);
   if(shoulder){
     // Tighten the angle toward the right arm as the player looks at nearby ground.
@@ -72,15 +82,15 @@ export function frameField(camera:PerspectiveCamera,pose:FieldPose,obstacles:rea
     const back=lens.shoulder*(1-closer*.29),side=.78+closer*.22;
     const dx=c*side-s*back,dz=s*side+c*back;
     const reach=shoulderReach(position,dx,dz,obstacles);
-    const height=lens.eye+.36+(1-reach)*.46;
+    const height=groundY+lens.eye+.36+(1-reach)*.46;
     camera.position.set(position.x+dx*reach,height,position.z+dz*reach);
-    // Project the eye ray onto y=0. Aim the offset camera at that same point.
+    // Aim the offset camera at the eye ray's target on the player's terrace.
     // At the horizon the common point is at infinity, so the views are parallel.
-    const target=aimAtGround(pose);
-    if(target)camera.lookAt(target.x,0,target.z);
+    const target=aimAtGround(pose,groundY);
+    if(target)camera.lookAt(target.x,groundY,target.z);
     else camera.rotation.set(pitch,-yaw,0,'YXZ');
   } else {
-    camera.position.set(position.x,lens.eye,position.z);
+    camera.position.set(position.x,groundY+lens.eye,position.z);
     camera.rotation.set(pitch,-yaw,0,'YXZ');
   }
   // At the chosen sight distance fog already obscures over 98% of a surface.

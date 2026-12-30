@@ -22,8 +22,8 @@ const models:Record<DecorationId,Model>={
 
 export const blocksCamera=(id:DecorationId)=>models[id].blocksCamera;
 
-export function drawDecoration(batch:Batch,kit:CoastAssets,id:DecorationId,x:number,z:number,yaw=0){
+export function drawDecoration(batch:Batch,kit:CoastAssets,id:DecorationId,x:number,z:number,yaw=0,groundY=0){
   const {draw,baked}=models[id];
-  if(baked&&kit.has(baked))batch.model(baked,x,0,z,yaw);
-  else draw(new GardenPainter(batch,kit,x,z,yaw));
+  if(baked&&kit.has(baked))batch.model(baked,x,groundY,z,yaw);
+  else draw(new GardenPainter(batch,kit,x,z,yaw,groundY));
 }

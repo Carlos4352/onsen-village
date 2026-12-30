@@ -6,13 +6,22 @@
 
 1. 阅读[仓库规则](../../AGENTS.md)、[接手步骤](../../AI_WORKFLOW.md#接手前)、[架构](../architecture.md)、[美术方向](../art-direction.md)、[分工](../gameplay/outdoor-team.md)。涉及网格、着色器、植被、图标或模型的接入和修改，先读[资产规范](../art-assets/standard.md)与[索引](../art-assets/README.md)。
 2. [潮见岛网格](../quad-tilemap.md)说明地图怎么生成。想看主格和对偶格怎么对应，用 `?mode=grid&step=dual&seed=1` 打开工坊。
-3. [玩法总案](../gameplay/README.md)、[泉溪与池体规则](../gameplay/spring-discovery/systems.md)、[商街](../gameplay/onsen-street.md)和[工程升级](../gameplay/onsen-works.md)是下一版设计。分清主游戏、纸面规则与[独立探泉小样](../gameplay/spring-discovery/prototype.html)。
+3. [玩法总案](../gameplay/README.md)、[泉溪与池体规则](../gameplay/spring-discovery/systems.md)、[商街](../gameplay/onsen-street.md)和[工程升级](../gameplay/onsen-works.md)是下一版设计。[围岩探泉](../gameplay/spring-discovery/excavation.md)现有独立练习，旧的[三案推演](../gameplay/spring-discovery/prototype.html)保留作对照。
 
 ## 怎么核对潮见岛的地图
 
-用 `/?seed=1` 打开 1 号地图。[quadGrid.ts](../../src/domain/quadGrid.ts) 在海岸内把三角格配对、细分，再调整顶点的位置。每个原格用父面和角编号。可编辑的对偶地块用原格顶点编号。要判断两格能不能直接相通，查它们有没有共边，不能拿编号相减。普通进度用 `bor-onsen-coast-dual-v1`，指定地图另加 `-<seed>`。
+用 `/?seed=1` 打开 1 号地图，或用 `/?preview=heights` 在独立会话中俯瞰全岛。[quadGrid.ts](../../src/domain/quadGrid.ts) 在海岸内把三角格配对、细分，再调整顶点的位置。每个原格用父面和角编号。可编辑的对偶地块用原格顶点编号。要判断两格能不能直接相通，查它们有没有共边，不能拿编号相减。普通进度用 `bor-onsen-coast-terraces`，指定地图另加 `-<seed>`。
 
-[读图工具](inspect.mjs)只读潮见岛新局的公开数据。它会列出主格和对偶格的数量、站台和出生位置，以及探泉区有几格。不会显示暗泉位置，也不会读写存档。用 Node.js 22 在仓库根目录运行，第一次先执行 `npm ci`。
+### 台地如何影响玩法
+
+[原始高度](../../src/domain/coastElevation.ts)用西坡、岬角、东侧三段山脊到各格的共边距离生成。探区周边保留四圈平地。站台通往探区的路和探区通往海边的出口两侧各留两圈低地，入海路避开站台。每条共边两侧的天然高差不超过 0.25 米。地图 1 有 321 个地块，189 格高于站台，最高 1.50 米。
+
+- **挖掘**　开局没有人工坑。P123 在 1.50 米的西坡顶，一铲之后坑底为 1.25 米。继续挖会降低坑底，回填恢复到 1.50 米。选格按原台面和最近可见立面判定，连挖时沿用坑口。
+- **砌池**　按原台面向下量挖深。池内各格与梯口前的一格要同高，预览与施工共用检查。水量由实际面积和水深决定。P123 单格池装满需要 887 升，达到 533 升即可入浴。P209 可放梯口前的石路。
+- **通行**　天然台阶可走。第一人称镜头随落脚高度过渡，深坑、池格、已放装饰仍阻挡通行。铺路跨层时在低侧接台阶。灵客只走已建的路，按同一条路径返回。
+- **探泉**　独立练习用同一组高度与对偶共边。沿平地或向下寻找出海路径，不经过站台。试放后保留一处能从站台走到的取水岸。经营中的热土和轰鸣提示不读取练习答案。
+
+[读图工具](inspect.mjs)只读潮见岛新局的公开数据。它列出格数、站台、出生位置、探区格数、高程范围和层数。不会显示暗泉位置，也不会读写存档。用 Node.js 22 在仓库根目录运行，第一次先执行 `npm ci`。
 
 ```powershell
 node docs/terrain-map/inspect.mjs 1 7 42

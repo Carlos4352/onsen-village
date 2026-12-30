@@ -17,15 +17,16 @@ const id = t => t.i + ',' + t.j;
 
 try {
   const { CoastSession } = await vite.ssrLoadModule('/src/application/coastSession.ts');
-  const { coastConfig } = await vite.ssrLoadModule('/src/content/load.ts');
+  const { terraceConfig } = await vite.ssrLoadModule('/src/content/load.ts');
   for (const seed of seeds) {
-    const gridConfig = { ...coastConfig.coast.grid, quality: 'pole-aware-v1' };
-    const session = new CoastSession({ ...coastConfig, coast: { ...coastConfig.coast, grid: gridConfig } }, seed);
-    const { grid, survey, dualTiles } = session.view;
+    const session = new CoastSession(terraceConfig, seed);
+    const { grid, survey, dualTiles, elevations } = session.view;
     const start = grid.at(session.position);
     console.log(JSON.stringify({
       地图: '潮见岛', 编号: seed, 主格: grid.primal.cells.length, 对偶格: dualTiles.length,
       站台: id(grid.station), 出生: id(start), 探泉区: survey.length,
+      最低米: Math.min(...elevations), 最高米: Math.max(...elevations),
+      高度层数: new Set(elevations).size, 高地格数: elevations.filter(y=>y>0).length,
     }));
   }
 } finally {

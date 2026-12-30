@@ -4,16 +4,17 @@ import {crossing,standingPoint} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {err,type Tile,type Vec2} from '../domain/types';
 
+const islandLayout='terraces' as const;
 export interface CoastSave {
   version:3;
-  layout?:'dual-v1';
+  layout?:typeof islandLayout;
   bucketCapacity:number;
   seed:number;
   tick:number;
   actions:{tick:number;action:CoastAction}[];
   position:Vec2;
 }
-export const dualCoastKey='bor-onsen-coast-dual-v1';
+export const dualCoastKey='bor-onsen-coast-'+islandLayout;
 export const coastKey='bor-onsen-coast-v3';
 export type CoastMode='first'|'map';
 export function mapRestriction(tool:CoastAction['tool']|'inspect',terrainReview=false){
@@ -77,7 +78,7 @@ export class CoastSession {
   get position(){return this.location;}
   get reach(){return this.sim.config.balance.player.interactionRangeM;}
   constructor(config:CoastConfig,seed:number,private readonly terrainReview=false) {
-    this.sim=new Coast(config,seed);
+    this.sim=new Coast(config,seed,terrainReview);
     this.current=this.sim.snapshot();
     this.allowed=walkable(this.current);
     const {grid,station}=this.current;
@@ -161,13 +162,13 @@ export class CoastSession {
   }
   step(){this.sim.step();this.refresh();}
   save():CoastSave {
-    return {version:3,...(this.view.grid.primal?{layout:'dual-v1' as const}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
+    return {version:3,...(this.view.grid.primal?{layout:islandLayout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
       position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
   }
   static restore(config:CoastConfig,save:CoastSave) {
     if(!save||save.version!==3||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
       !Array.isArray(save.actions)||save.actions.length>100_000)throw Error('海岸存档格式异常');
-    if(save.layout!==(config.coast.grid.quality==='pole-aware-v1'?'dual-v1':undefined))throw Error('海岛存档地块编号不匹配');
+    if(save.layout!==(config.coast.grid.quality==='pole-aware-v1'?islandLayout:undefined))throw Error('海岛存档地块编号不匹配');
     const session=new CoastSession(config,save.seed);
     // v3 is the irregular coast and the new service simulation. Older formats
     // use incompatible tile IDs or transfer rules, even for the same seed.

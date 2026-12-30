@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {dualCoastKey} from '../../src/application/coastSession';
 
 for(const backend of ['auto','webgl2'])test(backend+' · 共用角件样地可切换、整格挖建、还原且不写经营存档',async({page},info)=>{
   const errors:string[]=[],assets:string[]=[];
@@ -7,7 +8,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 共用角件样地可�
     if(r.status()>=400)errors.push(r.status()+' '+r.url());
     if(r.url().includes('duo_corner-lod1.glb'))assets.push(r.url());
   });
-  const slot='bor-onsen-coast-dual-v1-1';
+  const slot=dualCoastKey+'-1';
   await page.addInitScript(key=>{
     if(!localStorage.getItem(key))localStorage.setItem(key,'保留原岛进度');
   },slot);

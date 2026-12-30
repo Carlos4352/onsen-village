@@ -1,5 +1,6 @@
 node_modules/
 dist/
+本地交付/
 coverage/
 playwright-report/
 test-results/
