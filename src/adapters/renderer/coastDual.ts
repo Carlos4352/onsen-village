@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import {cross,gap,sub} from '../../domain/quadGrid';
 import {bindSquare,mapSquare,type Weights} from '../../domain/quadCage';
-import type {DualKind,DualTile} from '../../domain/dualGrid';
+import type {DualKind,DualSector,DualTile} from '../../domain/dualGrid';
 import {key} from '../../domain/tilemap';
 import type {Tile,Vec2} from '../../domain/types';
 import {digProfile,cutPoint} from './coastExcavation';
@@ -63,25 +63,26 @@ export class DualGroundTemplate {
       }
     }
     if(this.patches.some(p=>!p.triangles.length))throw Error('地表母件未覆盖四个对偶扇区');
+    this.halfEdges=patchEdges(this.patches);
   }
-
-  private readonly batches=new WeakMap<T.BufferGeometry,{
+  private readonly halfEdges:number[][][];
+  private readonly batches=new WeakMap<T.BufferGeometry,{rims:Map<string,number[][]>;
     remap:Map<string,Int32Array>;tiles:readonly DualTile[];paint:ReadonlyMap<string,GroundPaint>;seed:number;
   }>();
 
   // Allocate the invariant part of the batch only when a pool changes the index set.
   private allocate(tiles:readonly DualTile[]){
     const uv:number[]=[],indices:number[]=[];
-    const remap=new Map<string,Int32Array>();
+    const remap=new Map<string,Int32Array>(),rims=new Map<string,number[][]>();
     for(const tile of tiles)for(const [i,sector] of tile.sectors.entries()){
       if(tile.states[i]==='pool')continue;
-      const id=key(sector.tile),patch=this.patches[sector.corner];
+      const id=patchId(sector),patch=this.patches[sector.corner];
       let ids=remap.get(id);
       if(!ids){
         ids=new Int32Array(this.samples.length).fill(-1);
         remap.set(id,ids);
       }
-      // Weld the two centre cuts by index. Keep each dry tile independent.
+      // Weld centre cuts by index inside a patch.
       for(const source of patch.local.keys()){
         if(ids[source]!==-1)continue;
         const sample=this.samples[source];
@@ -89,6 +90,7 @@ export class DualGroundTemplate {
         uv.push(sample.s,sample.t);
       }
       for(const source of patch.triangles)indices.push(ids[source]);
+      if(sector.rim)recordRim(rims,sector,this.halfEdges[sector.corner],ids);
     }
     const geom=new T.BufferGeometry(),count=uv.length/2;
     geom.setAttribute('position',new T.BufferAttribute(new Float32Array(3*count),3));
@@ -104,14 +106,14 @@ export class DualGroundTemplate {
     }
     geom.setAttribute('normal',new T.BufferAttribute(normals,3));
     geom.setAttribute('tangent',new T.BufferAttribute(tangents,4));
-    return {geom,remap};
+    return {geom,remap,rims};
   }
 
   /** Sample the rendered lip itself, including the two corner transitions.
    * This gives the wall exactly the same float positions as both surfaces. */
   edge(mesh:T.BufferGeometry,tile:Tile,side:number) {
-    const ids=this.batches.get(mesh)!.remap.get(key(tile))!,p=mesh.getAttribute('position');
-    return this.edges[side].map(i=>({x:p.getX(ids[i]),z:p.getZ(ids[i]),id:ids[i]}));
+    const {remap,rims}=this.batches.get(mesh)!,p=mesh.getAttribute('position'),k=key(tile);
+    return (rims.get(k)?.[side]??this.edges[side].map(i=>remap.get(k)![i])).map(id=>({x:p.getX(id),z:p.getZ(id),id}));
   }
 
   // At a short, skew fan, a full corner displacement can invert a small
@@ -147,16 +149,15 @@ export class DualGroundTemplate {
     const last=previous&&this.batches.get(previous);
     const reuse=last&&last.seed===seed&&tiles.length===last.tiles.length&&tiles.every((t,i)=>
       t.sectors===last.tiles[i].sectors&&t.poolMask===last.tiles[i].poolMask);
-    const {geom,remap}=reuse?{geom:previous!,remap:last.remap}:this.allocate(tiles);
+    const {geom,remap,rims}=reuse?{geom:previous!,remap:last.remap,rims:last.rims}:this.allocate(tiles);
     const dirty=reuse?tiles.filter((t,i)=>t!==last.tiles[i]||t.sectors.some(s=>{
       const id=key(s.tile),a=paint.get(id),b=last.paint.get(id);
       return a?.height!==b?.height||a?.color!==b?.color||a?.tint!==b?.tint;
     })):tiles;
-    this.batches.set(geom,{remap,tiles,paint,seed});
+    this.batches.set(geom,{remap,rims,tiles,paint,seed});
     if(!dirty.length)return geom;
     const pos=geom.getAttribute('position'),colors=geom.getAttribute('color'),uv=geom.getAttribute('uv1');
-    // Ground corners and side midpoints are shared objects. Blend adjacent
-    // tints there, but never smear grass down onto a lower excavation.
+    // Blend the shared corners and midpoints at each height separately.
     const palette=new Map<string,T.Color>(),shared=new Map<Vec2,Map<number,{sum:T.Color;count:number}>>();
     for(const tile of dirty)for(const sector of tile.sectors){
       const id=key(sector.tile),base=paint.get(id);
@@ -180,7 +181,7 @@ export class DualGroundTemplate {
       rim.setHex(hue);
       for(const [i,sector] of tile.sectors.entries()){
         if(tile.states[i]==='pool')continue;
-        const id=key(sector.tile),base=paint.get(id)!,ids=remap.get(id)!;
+        const id=key(sector.tile),base=paint.get(id)!,ids=remap.get(patchId(sector))!;
         const shades=sector.points.map((p,j)=>j===2?palette.get(id)!:shared.get(p)!.get(base.height)!.sum);
         const influence=tile.states[i]==='dug'?.25:1;
         for(const [source,w] of this.patches[sector.corner].local){
@@ -206,8 +207,7 @@ export class DualGroundTemplate {
           }
           if(tile.states[i]==='dug')shade*=Math.max(.7,1+.18*base.height);
           if(profile&&base.height<profile.highest&&tile.states[i]==='dug'){
-            // Only the floor receives contact darkening. Continue it across
-            // an equal-height opening without outlining the tile itself.
+            // Darken only the cut, never a same-height opening.
             const wall=(j:number)=>(profile.arms.get(sector.points[j])?.high??-Infinity)>base.height;
             const near=w[0]+Math.max(wall(1)?w[1]:0,wall(3)?w[3]:0);
             shade*=1-.42*near**7;
@@ -262,4 +262,25 @@ export class TurfBridges {
     g.computeVertexNormals();g.computeTangents();
     return g;
   }
+}
+
+// Each sector uses one GLB quadrant. A five-way fan can repeat a quadrant,
+// so the outer half-edge identifies the patch independently of its corner.
+function patchId(s:DualSector){
+  return s.rim?key(s.tile)+'/'+s.rim[0]:key(s.tile);
+}
+
+function patchEdges(patches:Patch[]){
+  return patches.map(p=>[0,1,2,3].map(i=>{
+    const side=[...p.local].filter(([,w])=>w[i]+w[(i+1)%4]>1-1e-6)
+      .map(([id,w])=>({id,t:w[(i+1)%4]})).sort((a,b)=>a.t-b.t);
+    return side.filter((a,j)=>!j||a.t-side[j-1].t>1e-6).map(a=>a.id);
+  }));
+}
+
+function recordRim(rims:Map<string,number[][]>,sector:DualSector,edges:number[][],ids:Int32Array){
+  const id=key(sector.tile),list=rims.get(id)??[];
+  for(const [side,index] of sector.rim!.entries())if(index>=0)
+    list[index]=edges[side].map(source=>ids[source]);
+  rims.set(id,list);
 }

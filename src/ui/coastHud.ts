@@ -136,7 +136,6 @@ export class CoastHud {
         </div></section>
         <div class="co-book">
         <p>地图编号 ${seed}　·　${backend.toUpperCase()}　·　${preview?'仅保存镜头设置':'自动存档'}</p>
-        <a class="tr-switch"><span>进入叠翠岛 · 方格试验版</span><small>两座岛分别保存进度 ↗</small></a>
         <h3 class="co-ledger-title">逐客账单</h3><div class="co-ledger"></div>
         <h3 class="co-events-title">营业动态</h3><div class="co-events"></div>
         <h3>造园与迎客</h3>
@@ -145,8 +144,8 @@ export class CoastHud {
         <p>金色区域内藏有泉眼，挖中后继续挖到一米。泉上砌池会自流注入。远处挖半米再砌池，用桶从喷泉搬水。铺路连接站台和池岸，灵客才能入浴。</p>
         <p>第一人称下可暂停迎客，走近后用 6 调整木梯、石阶与自动选岸，或用 5 拆路、拆装饰、回填坑洞。拆池需再次确认，超出剩余池容的水会排出。</p>
         <h3>操作</h3>
-        <p>M 在第一人称和俯视之间切换。第一人称点击画面转头，按住 Alt 或 Command 操作界面。C 调镜头，WASD 移动，滚轮抬头或低头。R 对准提示，E 走近，再按 E 取消。F 或左键操作准星处。拿铲、桶或刷子时按 T 查看近处的池、泉眼或装饰。</p>
-        <p>仅第一人称可用 1 挖掘、3 拿桶、5 拆填、8 刷洗。空桶对泉眼打水，有水对池倒入，Shift + F 对空地倒空。按住 F 可连续铺路。空格暂停时间。</p>
+        <p>M 在第一人称和俯视之间切换。第一人称点击画面转头，按住 Alt 或 Command 操作界面。C 调镜头，WASD 移动，滚轮抬头或低头。R 对准提示，E 走近，再按 E 取消。到达后不会自动作业。F 或左键操作准星处。拿铲、桶或刷子时按 T 查看近处的池、泉眼或装饰。</p>
+        <p>正式地图仅第一人称可用 1 挖掘、3 拿桶、5 拆填、8 刷洗。空桶对泉眼打水，有水对池倒入，Shift + F 对空地倒空。按住 F 可连续铺路。空格暂停时间。</p>
         <p>两边都能用 2 砌池、4 铺路、6 固定或移动梯位、7 建造、9 移动庭院装饰。Q 旋转，左键或 F 确认，Esc 取消。俯视用滚轮缩放、右键或 WASD 平移、R 回到店主、G 切换网格。铺路时左键拖过地格，松开提交。</p>
         <div class="co-options"><button data-act="service" class="co-service"></button><button data-act="save">保存进度</button>
           <button data-act="new">换岛重开</button><a class="co-classic">旧版经营</a>
@@ -162,10 +161,6 @@ export class CoastHud {
       this.get('.co-funds').hidden=preview==='camera';
       for(const item of ['[data-act=save]','[data-act=new]'])this.get(item).hidden=true;
     }
-    const other=new URLSearchParams(location.search);
-    for(const name of ['preview','seed','grid','dual','view','step'])other.delete(name);
-    other.set('mode','square');
-    this.get('.tr-switch').setAttribute('href','?'+other);
     this.get('.co-classic').setAttribute('href',classic);
     this.get('.co-lab').setAttribute('href','?mode=grid&step=dual&seed='+seed);
     this.dialog=root.querySelector('dialog')!;
@@ -281,6 +276,7 @@ export class CoastHud {
       else if(!road)help='7 建造 · 9 移动 · 4 铺路。右键或 WASD 平移，滚轮缩放，R 回到店主。';
     }
     this.set('.co-number',field?(number==='成'?'完成':number+' / 04'):'45°');
+    if(!field&&this.root.dataset.preview==='terrain')help='仅限验收样地 · 按 1 后点格试挖，按 7 放摆件。不会写入经营进度。';
     this.set('.co-title',field?title:v.source?'布置庭院':'先回现场探泉');this.set('.co-instruction',help);
     this.get('.co-progress').style.setProperty('--steps',String(Number(number)||4));
     this.set('.co-money',String(v.money.cashMon));
@@ -394,7 +390,7 @@ export class CoastHud {
     this.set('.co-action',tips.join('　'));
     this.set('.co-hint',detail);
     for(const btn of this.toolbar){
-      btn.hidden=!field&&!!mapRestriction(btn.dataset.tool as CoastTool);
+      btn.hidden=!field&&!!mapRestriction(btn.dataset.tool as CoastTool,this.root.dataset.preview==='terrain');
       if(btn.dataset.tool==='entry')btn.title=field?labels.entry[1]:'点池内靠岸的一侧固定或移动入口，保留原样式';
       btn.setAttribute('aria-pressed',String(!moving&&garden!=='idle'&&tool===btn.dataset.tool));
     }

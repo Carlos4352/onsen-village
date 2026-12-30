@@ -8,7 +8,7 @@ import type {CoastMode} from '../application/coastSession';
 export type {CoastMode};
 export type GardenMode='idle'|'catalog'|'place'|'select'|'move';
 export type Waypoint={label:string;point:Vec2;poolId?:string};
-export const previewTitles={camera:'池畔试镜',water:'双池搬水',first:'初次开张'} as const;
+export const previewTitles={camera:'池畔试镜',water:'双池搬水',first:'初次开张',terrain:'地形验收'} as const;
 export type Preview=keyof typeof previewTitles;
 type Pool=CoastView['pools'][number];
 type Sight={hover?:Tile;delivery?:string;leavingSpring?:boolean};

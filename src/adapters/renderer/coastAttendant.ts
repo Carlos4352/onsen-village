@@ -123,9 +123,9 @@ const pickaxe=capsule(grip,alongHandle(.645),.215);
 const shaft=capsule(grip,alongHandle(-.33),.071);
 const vessel=capsule([-.316,.4,.041],[-.316,.524,.041],.195);
 const bow=capsule([-.316,.509,.041],[-.316,.728,.041],.13);
-function shoulderOpacity(ray:T.Ray,tool:CoastTool){
+function shoulderOpacity(ray:T.Ray,tool:CoastTool|null){
   const coat=Math.min(torso(ray),hat(ray),sleeve(ray));
-  const hand=tool==='bucket'?Math.min(vessel(ray),bow(ray)):Math.min(shaft(ray),tool==='erase'?pickaxe(ray):blade(ray));
+  const hand=tool===null?0:tool==='bucket'?Math.min(vessel(ray),bow(ray)):Math.min(shaft(ray),tool==='erase'?pickaxe(ray):blade(ray));
   return {coat,tool:Math.min(hand,coat)};
 }
 
@@ -155,7 +155,7 @@ export class CoastAttendant {
   private readonly sight=new T.Ray();
   private readonly inverse=new T.Matrix4();
   private readonly implement=new T.Group();
-  private activeTool?:CoastTool;
+  private activeTool?:CoastTool|null;
   private readonly fill:T.Mesh;
   private readonly fpFill:T.Mesh;
   constructor(private kit:CoastAssets) {
@@ -199,10 +199,10 @@ export class CoastAttendant {
     }
     hand.build(this.wrist);
   }
-  update(view:Pick<CoastView,'bucket'|'bucketCapacity'>,tool:CoastTool,pose:AttendantPose){
+  update(view:Pick<CoastView,'bucket'|'bucketCapacity'>,tool:CoastTool|null,pose:AttendantPose){
     const {position:p,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera}=pose;
     const close=T.MathUtils.smoothstep(-(shoulderPitch??0),1.06,1.31);
-    this.firstHand.visible=first;
+    this.firstHand.visible=first&&tool!==null;
     this.avatar.position.set(p.x,0,p.z);this.avatar.rotation.y=yaw;
     this.body.rotation.z=.021*Math.sin(time*2);
     let coat=1,held=1;
@@ -216,7 +216,7 @@ export class CoastAttendant {
     }
     this.closeCoat.opacity=coat;this.closeTool.opacity=held;
     this.avatar.visible=!first&&coat>0;
-    this.implement.visible=held>0;
+    this.implement.visible=tool!==null&&held>0;
     for(const m of this.pailPaint)m.opacity=held;
     this.pail.visible=tool==='bucket'&&held>0;
     this.pailGrip.visible=tool==='bucket';
@@ -231,7 +231,7 @@ export class CoastAttendant {
       this.activeTool=tool;
       this.wrist.position.set(tool==='bucket'?.066:0,tool==='bucket'?-.016:0,0);
       clearInstances(this.implement);
-      if(tool!=='bucket'){
+      if(tool!==null&&tool!=='bucket'){
         makeTool(this.kit,this.implement,tool);
         this.implement.traverse(o=>{if(o instanceof T.InstancedMesh)o.material=this.closeTool;});
       }

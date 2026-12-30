@@ -10,20 +10,14 @@
   <body>
     <main id="app">
       <section class="loading" role="status"><h1>温泉乡</h1><p>正在点亮汤屋的灯笼…</p></section>
-      <nav aria-label="选择岛屿" style="position:absolute;bottom:8%;width:100%;text-align:center;color:#ffda91">
-        <a style="color:inherit" href="?mode=coast">潮见岛 · 原版</a>　／
-        <a style="color:inherit" href="./square/index.html">叠翠岛 · 方格试验版</a>
-      </nav>
     </main>
     <template id="game-files">
       <script type="module" src="/src/app/main.ts"></script>
     </template>
     <script id="file-launcher">
-      // 双击时先选择岛屿。仅在网页上加载外部模块，避免浏览器预读本地跨源请求。
+      // 双击时转到开始页，避免浏览器预读本地跨源请求。
       if (location.protocol === 'file:') {
-        const query = new URLSearchParams(location.search);
-        const square = query.get('mode') === 'square' && !query.has('preview');
-        location.replace((square ? './square/index.html' : './开始游戏.html') + location.search + location.hash);
+        location.replace('./开始游戏.html' + location.search + location.hash);
       } else {
         const files = document.getElementById('game-files');
         files.replaceWith(files.content);

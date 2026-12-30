@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import type {CoastView} from '../../domain/coast';
 import {bindSquare,mapSquare,mapSweep} from '../../domain/quadCage';
-import {dot,gap,mid,normal,offset,sub,unit,type Quad} from '../../domain/quadGrid';
+import {crossing,dot,gap,mid,normal,offset,sideStarts,standingPoint,sub,unit,type Quad} from '../../domain/quadGrid';
 import type {Piece} from '../../domain/quadFit';
 import {same,tangent} from '../../domain/tilemap';
 import type {Vec2} from '../../domain/types';
@@ -142,32 +142,35 @@ type PathView={
 export function roadEnd(view:PathView,q:Quad,side:number) {
   const dry=q.id,across=q.sides[side];
   const door=view.pools.find(p=>p.door&&across&&same(p.door.water,across)&&same(p.door.dry,dry))?.door;
-  return door?offset(door.slot,normal(tangent(door)),-.345):mid(q.points[side],q.points[(side+1)%4]);
+  return door?offset(door.slot,normal(tangent(door)),-.345):crossing(q,side);
 }
 
 export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:number) {
   const walls=view.pools.flatMap(p=>[p.shape.outer,...p.shape.islands].flatMap(loop=>loop.edges))
     .filter(e=>same(e.dry,q.id)||q.sides.some(s=>s&&same(s,e.dry)));
   const colors=[0xe7d1b0,0xc3b8ae,0xd9c6ab,0xefd8ba,0xd6cbbd,0xd9b08c];
-  // A homothetic hub keeps all four sockets parallel to their host edges.
+  const starts=sideStarts(q),center=standingPoint(q);
+  // A homothetic hub keeps all sockets parallel to their host edges.
   // Shrink it as a whole on tight faces so no corner can turn inside out.
   let size=.47;
   for(const e of walls)if(same(e.dry,q.id)){
-    const distance=dot(sub(e.start,q.center),normal(tangent(e)));
+    const distance=dot(sub(e.start,center),normal(tangent(e)));
     size=Math.min(size,1-.36/distance);
   }
   if(size<.025)return;
-  const hub=q.points.map(p=>offset(q.center,sub(p,q.center),size));
-  flag(road,hub,same(q.id,view.station)?0xdc8257:colors[salt%colors.length],salt);
-  for(let i=0;i<4;i++){
+  const hub=starts.map(i=>offset(center,sub(q.points[i],center),size));
+  const color=same(q.id,view.station)?0xdc8257:colors[salt%colors.length];
+  if(hub.length===4)flag(road,hub,color,salt);
+  else polygonStone(road,hub,center,color);
+  for(const [k,i] of starts.entries()){
     if(!(mask&1<<i))continue;
-    const j=(i+1)%4,dir=unit(sub(q.points[j],q.points[i]));
-    const end=roadEnd(view,q,i),begin=mid(hub[i],hub[j]);
+    const j=(k+1)%hub.length,to=q.points[starts[j]],dir=unit(sub(to,q.points[i]));
+    const end=roadEnd(view,q,i),begin=mid(hub[k],hub[j]);
     const span=dot(sub(begin,end),normal(dir));
     if(span<.048)continue;
     // Both neighbours trim the same joint to the same interval. This also
     // keeps side branches out of the ladder and its jambs at a crossroads.
-    let lo=-.3,hi=.3;
+    let lo=-Math.min(.3,gap(end,q.points[i])*.94),hi=Math.min(.3,gap(end,to)*.94);
     for(const e of walls){
       if(!same(e.dry,q.id)&&!(q.sides[i]&&same(q.sides[i]!,e.dry)))continue;
       const n=normal(tangent(e)),slope=dot(dir,n),margin=dot(sub(e.start,end),n)-.344;
@@ -177,11 +180,27 @@ export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:num
     }
     if(hi-lo<.03)continue;
     const a=offset(end,dir,lo),b=offset(end,dir,hi);
-    const p=[a,b,hub[j],hub[i]];
+    const p=[a,b,hub[j],hub[k]];
     if(span<.23||hi-lo<.35){flag(road,p,colors[(salt+i+1)%colors.length],salt+i+1);continue;}
     const split1=offset(a,dir,(hi-lo)*(i%2?.39:.61));
     const split2=mapSquare(bindSquare(i%2?.44:.56,1),p);
-    flag(road,[a,split1,split2,hub[i]],colors[(salt+i+1)%colors.length],salt+i+2);
+    flag(road,[a,split1,split2,hub[k]],colors[(salt+i+1)%colors.length],salt+i+2);
     flag(road,[split1,b,hub[j],split2],colors[(salt+i+2)%colors.length],salt+i+3);
+  }
+}
+
+function polygonStone(road:Surface,points:Vec2[],center:Vec2,color:number){
+  const n=points.length;
+  const outline=points.flatMap((p,i)=>roundedCorner(points[(i+n-1)%n],p,points[(i+1)%n],.06));
+  const layer=(scale:number,y:number,shade:number)=>outline.map(p=>{
+    const q=offset(center,sub(p,center),scale);
+    return road.vertex(q,y,color,.25+(q.x-center.x)*.32,.79+(q.z-center.z)*.32,shade);
+  });
+  const base=layer(.97,-.041,.49),rim=layer(.94,.002,.8),top=layer(.87,.017,1);
+  const middle=road.vertex(center,.022,color,.25,.79,1.04);
+  for(let i=0;i<base.length;i++){
+    const j=(i+1)%base.length;
+    road.quad(base[i],base[j],rim[j],rim[i]);road.quad(rim[i],rim[j],top[j],top[i]);
+    road.indices.push(middle,top[j],top[i]);
   }
 }

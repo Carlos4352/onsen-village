@@ -32,11 +32,3 @@ canvas { outline: none; }
 .onsen-hud-root .card { flex-shrink:0; }
 @media(max-width:960px) { .work { max-width:calc(100vw - 510px); padding:4px; } .work-row {flex-wrap:wrap} .work button { padding:4px; } }
 @media(max-width:820px) { .work { max-width:94vw; bottom:30px; } .onsen-hud .hud-left,.onsen-hud .hud-right { width: min(42vw,220px); bottom:160px; } }
-
-.co-game .tr-switch {
-  display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px;
-  padding:9px 12px;border:1px solid #e5cd8a52;background:#28504cb0;
-  font-weight:bold;color:#ffdc93;width:100%
-}
-.co-game .tr-switch small {color:#fff4d9;font-weight:400}
-.co-game .tr-switch:hover {background:#38625d}

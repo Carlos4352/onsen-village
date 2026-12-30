@@ -11,7 +11,7 @@ import {aimAtGround,frameField,frameMap} from './coastCamera';
 import {timetable,type CoastRules} from '../../domain/coastGuests';
 import type {CoastView,CoastTool} from '../../domain/coast';
 import type {Tile,Vec2} from '../../domain/types';
-import type {QuadGrid} from '../../domain/quadGrid';
+import type {IslandGrid} from '../../domain/quadGrid';
 import {key} from '../../domain/tilemap';
 
 export type GridOverlay='off'|'dual'|'main';
@@ -21,6 +21,8 @@ export interface CoastCameraState {
 export class CoastRenderer {
   private renderer!:T.WebGPURenderer;
   private scene=new T.Scene();
+  // 试玩可挂载独立的实物。调用方负责释放自己的资源。
+  readonly props=new T.Group();
   private map=new T.OrthographicCamera(-1,1,1,-1,.06,150);
   private fp=new T.PerspectiveCamera(defaultLens.fov,1,.045,150);
   private camera:T.Camera=this.map;
@@ -45,7 +47,7 @@ export class CoastRenderer {
   private clock=0;
   private obstacles:Vec2[]=[];
   private fieldTarget?:Vec2;
-  constructor(private canvas:HTMLCanvasElement,private grid:QuadGrid,private rules:CoastRules){}
+  constructor(private canvas:HTMLCanvasElement,private grid:IslandGrid,private rules:CoastRules){}
   async init(webgl:boolean,low:boolean){
     this.renderer=new T.WebGPURenderer({canvas:this.canvas,antialias:!low,forceWebGL:webgl});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1:1.5));
@@ -72,13 +74,13 @@ export class CoastRenderer {
     this.motion=new CoastMotion(this.kit);this.fp.add(this.motion.firstHand);
     this.environment=new Scenery(this.kit,this.grid,low);
     this.terrain=new CoastTerrain(this.kit);
-    this.scene.add(this.environment.root,this.terrain.root,this.motion.root);
+    this.scene.add(this.environment.root,this.terrain.root,this.motion.root,this.props);
     this.gridLines=new T.LineSegments(new T.BufferGeometry(),
       new T.LineBasicMaterial({color:0xe7e4ad,transparent:true,opacity:.23}));
     for(const {id,points:p} of this.grid.cells){
-      this.outlines.set(key(id),p.map((v,i)=>roundedCorner(p[(i+3)%4],v,p[(i+1)%4],.14)));
+      this.outlines.set(key(id),p.map((v,i)=>this.grid.primal?[v]:roundedCorner(p[(i+3)%4],v,p[(i+1)%4],.14)));
     }
-    const contour=this.outlines.get(key(this.grid.station))!.flat().map((_,i)=>i);
+    const contour=Array.from({length:Math.max(...Array.from(this.outlines.values(),a=>a.flat().length))},(_,i)=>i);
     for(const object of [this.hover,this.edge]){
       object.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*(contour.length+1)),3));
       object.frustumCulled=false;
@@ -107,6 +109,7 @@ export class CoastRenderer {
     this.edge.renderOrder=field?6:0;
     (this.scene.fog as T.FogExp2).density=field?2/state.lens.distance:.002;
   }
+  setCornerPreview(show:boolean){this.terrain.setCornerPreview(show);}
   get mapHeight(){return this.map.top-this.map.bottom;}
   project(p:Vec2,y=0){
     const v=new T.Vector3(p.x,y,p.z).project(this.camera);
@@ -148,23 +151,30 @@ export class CoastRenderer {
     return {tile,side:this.grid.sideAt(tile,p)};
   }
   action(t:Tile){this.motion.action(this.grid.center(t),this.clock);}
-  // A diagnostic only. Gameplay always picks a primal quad, even under cyan lines.
+  // Grid visibility does not change the interaction topology.
   setGridOverlay(mode:GridOverlay){
     this.overlay=mode;
     this.gridLines.visible=this.camera===this.map&&mode!=='off';
     const enabled=mode==='dual';
     this.outlineRevision=-1;
     this.gridLines.material.color.setHex(enabled?0xb9fff7:0xe7e4ad);
-    this.gridLines.material.opacity=enabled?.92:.23;
+    this.gridLines.material.opacity=enabled?(this.grid.primal ? .52 : .92):.23;
   }
-  render(v:CoastView,tool:CoastTool,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number){
+  render(v:CoastView,tool:CoastTool|null,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number,detail?:T.Camera){
     this.terrain.update(v);this.clock=time;
     if(this.outlineRevision!==v.revision){
       this.obstacles=v.lamps.filter(t=>blocksCamera(t.decoration))
         .map(t=>v.grid.center(t));
       if(pose.shoulder)this.pose(pose);
       const lines:T.Vector3[]=[];
-      if(this.overlay==='dual'){
+      if(this.grid.primal&&this.overlay!=='off'){
+        const display=this.overlay==='dual'?this.grid:this.grid.primal;
+        for(const q of display.cells)q.points.forEach((a,i)=>{
+          const j=(i+1)%q.points.length,b=q.points[j];
+          if(!q.sides[i]||q.indices[i]<q.indices[j])
+            lines.push(new T.Vector3(a.x,.045,a.z),new T.Vector3(b.x,.045,b.z));
+        });
+      }else if(this.overlay==='dual'){
         const segment=(a:Vec2,b:Vec2)=>lines.push(new T.Vector3(a.x,.045,a.z),new T.Vector3(b.x,.045,b.z));
         for(const d of v.dualTiles){
           // Each spoke is shared by two dual cells. Emit only the outgoing
@@ -190,6 +200,7 @@ export class CoastRenderer {
         }
       }
       this.canvas.dataset.grid=this.overlay;
+      this.canvas.dataset.editGrid=this.grid.primal?'dual':'main';
       this.canvas.dataset.dualCells=String(v.dualTiles.length);
       this.gridLines.geometry.dispose();
       this.gridLines.geometry=new T.BufferGeometry().setFromPoints(lines);
@@ -197,7 +208,7 @@ export class CoastRenderer {
       this.hovered=undefined;
     }
     this.environment.setTrain(timetable(v.tick+alpha,this.rules.train).offset);
-    this.motion.update(v,tool,pose.position,Math.PI-pose.yaw,pose.first,time,alpha,this.environment.stationX,
+    this.motion.update(v,detail?null:tool,pose.position,Math.PI-pose.yaw,!!detail||pose.first,time,alpha,this.environment.stationX,
       pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined);
     const accent=this.blocked||tool==='erase'?0xfb7952:tool==='bucket'?0x56eeed:0xffdd78;
     if(hover&&this.hovered!==key(hover)){
@@ -207,7 +218,7 @@ export class CoastRenderer {
       // A translucent lid looks like a filled bath. Limit the tint to dry
       // ground so that only simulated water can change the waterline.
       this.hover.visible=!dug&&!basin;
-      const points=dug?this.terrain.outline(hover):this.outlines.get(this.hovered)!.flat();
+      const points=dug?this.terrain.outline(hover,this.grid.cell(hover).points.length):this.outlines.get(this.hovered)!.flat();
       if(this.edge.geometry.getAttribute('position').count<points.length+1){
         this.edge.geometry.dispose();
         this.edge.geometry=new T.BufferGeometry();
@@ -222,13 +233,23 @@ export class CoastRenderer {
       });
       line.setXYZ(points.length,line.getX(0),line.getY(0),line.getZ(0));
       line.needsUpdate=true;
-      if(this.hover.visible)fill.needsUpdate=true;
+      if(this.hover.visible){
+        fill.needsUpdate=true;
+        if(this.grid.primal){
+          // Clipped shoreline fans can be concave. A fixed four-corner
+          // fan would both spill out of them and clip larger polygons.
+          const triangles=T.ShapeUtils.triangulateShape(points.map(p=>new T.Vector2(p.x,p.z)),[]).flat();
+          const index=this.hover.geometry.index!;
+          index.array.set(triangles);index.needsUpdate=true;
+          this.hover.geometry.setDrawRange(0,triangles.length);
+        }
+      }
     }
     if(!hover){this.hover.visible=false;this.hovered=undefined;}
     this.edge.visible=!!hover;
     this.edge.material.color.setHex(this.hover.visible?0xffefac:accent);
     this.hover.material.color.setHex(accent);
-    this.renderer.render(this.scene,this.camera);
+    this.renderer.render(this.scene,detail??this.camera);
   }
   dispose(){
     clearInstances(this.preview);

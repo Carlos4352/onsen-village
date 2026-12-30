@@ -8,7 +8,7 @@
 .quad-lab header small{color:#9cd7bf;letter-spacing:.12em}
 .quad-lab :is(button,a){background:#274747;color:#fff1ce;border:0;font:inherit;font-size:14px;
   cursor:pointer;border-radius:12px;padding:10px 16px;text-decoration:none;transition:background .15s}
-.lab-actions{gap:12px}
+.lab-actions{gap:12px;flex-wrap:wrap}
 .quad-lab button:hover{background:#365c57}
 .quad-lab a,.quad-lab button[aria-pressed=true]{background:#ffd587;color:#183d37;font-weight:bold}
 .lab-board{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(375px,1fr);gap:22px}
@@ -75,6 +75,11 @@
 .dual-inspector button[aria-pressed=true]{background:#21584d;color:#fff5d6}
 .dual-inspector svg polygon{stroke:#194b42;stroke-width:1.6;stroke-linejoin:round;cursor:pointer}
 .dual-inspector svg polygon:hover{fill:#fca760}
+.quad-lab[data-grid="pole-aware"] .dual-inspector svg:has(polygon:hover) polygon{fill:#fca760}
+.quad-lab[data-grid="pole-aware"] .lab-map .selected-dot{stroke-width:.045;pointer-events:none}
+.dual-inspector .centre-node{fill:#164d42;stroke:#fbf0d8;stroke-width:1.1}
+.dual-inspector .half-node{fill:#fbf0d8;stroke:#164d42;stroke-width:1.6}
+.dual-inspector [data-phase],.dual-inspector [data-lines]{transition:none}
 .lab-board .dual-inspector svg text{font-weight:bold;font-size:14px;fill:#183732}
 .dual-inspector .dual-sectors button{padding:6px 3px;font-size:12px}
 .dual-result{justify-content:space-between;margin:16px 0 9px;color:#17453d}

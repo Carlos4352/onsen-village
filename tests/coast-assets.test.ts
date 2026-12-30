@@ -22,7 +22,7 @@ const folder='public/assets/coast/';
 const section=[[-.32,-.5],[0,-.5],[0,-.12],[.025,-.065],[.015,0],[-.30,0],[-.33,-.045],[-.32,-.12]];
 const baked=['lamp','desk','c01','c02','c03','c04','c05','c06','c07','c14',
  'g01','g02','g03','g04','g05','g06','g07','g08','g09','g10'];
-const required=['ground','bank_concave','bank_convex','bank_straight','bank_ladder','bank_steps','moss','pail',...baked];
+const required=['ground','duo_corner','bank_concave','bank_convex','bank_straight','bank_ladder','bank_steps','moss','pail',...baked];
 it('ships the complete set of original game assets',()=>{
  expect(readdirSync(folder).filter(n=>n.endsWith('.glb')).sort()).toEqual(required.map(n=>n+'-lod1.glb').sort());
  expect([...modelIds].sort()).toEqual([...required].sort());

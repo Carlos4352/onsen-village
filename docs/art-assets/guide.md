@@ -4,13 +4,18 @@
 
 庭院装饰按[制作单](../gameplay/outdoor-art.md)与[程序拆分](../gameplay/outdoor-code.md)更新稳定标识及绘制注册表。
 
+种植、烤团子、煮茶和调汤先看[四个工位的近景](../gameplay/workshop-3d/README.md)。按[美术清单](../gameplay/workshop-3d/art.md)拆活动件，和[程序](../gameplay/workshop-3d/systems.md)一起试固定镜头。用 `/?preview=workshop` 在岛上走近模型，按 F 试动作。概念图只在图册里，常规经营暂不摆这四个工位。
+
 ## 怎么找
+
+叠翠岛暂停开发。旧条目在[叠翠岛归档](README.md#叠翠岛归档)里保留原编号，同步时不扫描 `square/`。要找旧入口插图，可以用 `git show f0392cb:开始游戏.html`。要查当时各条目的完整文件和行号，用 `git show f0392cb:docs/art-assets/README.md`。
 
 - **查 Blender 模型**　见[本地美术源库](#本地美术源库)。离线图鉴按编号显示缩略图、用途和根对象名，对照表列出分册、挂点及可选顶点组。
 - **按名字或路径查**　打开[分类索引](README.md)，按 Ctrl+F 搜“木桶”、`pail`、`icon.bucket`、`coastMotion.ts` 或“桶内水面”。文件链接指向实物，带行号的链接指向代码或制作需求。
 - **按外观查**　在仓库根目录用 Node 22 执行 `npm ci`、`npm run dev`，在终端给出的地址后加 `/docs/art-assets/index.html`。选分类、入口和状态，点条目查看使用条件。拖动 GLB 可旋转，滚轮缩放。加 `?backend=webgl2` 可切换兼容预览。该页面依赖 Vite 开发服，不随游戏打包。
 - **看实机**　默认海雾汤庭（潮见岛）用 `/?seed=1`，V 切换第一人称和越肩，C 调视野，M 进俯视，G 查看对偶格。工坊用 `/?mode=grid&seed=1&step=dual`。原始模型预览使用独立灯光，不含地格变形、场景比例、程序动画和游戏状态。
 - **看角色和道具**　用 `/?preview=camera` 打开有灵客、石岸、纸灯、竹篱和木桶的同一机位。按 V 看越肩，按 C 收起面板后可以走动。要复现固定画面，刷新后点「恢复默认」。试镜只保存镜头偏好。
+- **看对偶地块**　打开 `/?preview=terrain&seed=1`，切换「分件着色」检查 [duo_corner 的三至五件拼合、连挖及海岸收口](../terrain-map/duo-corner.md)。
 - **看地面**　打开 `/docs/art-assets/index.html?model=ground&fit=grass` 并压低镜头，检查是否出现网格状亮边或阴影。把 `fit` 改为 `soil`、`trench` 或 `tier`，依次检查单坑斜边、连坑转角和不同开挖深度的衔接。
 - **看实拼**　选草地或任一池岸、入口模型，切换“连片草地”“单格土坑”“转弯连坑”“错层开挖”“窄口木梯”“同口石阶”“连池与石路”。用 `/docs/art-assets/index.html?model=bank_ladder&fit=ladder` 可直达窄口，末尾加 `&backend=webgl2` 可强制兼容后端。预览使用独立的地图 1，按真实指令施工，复用游戏地形和池水，省去人物、蒸汽与界面，不读写进度。拖动检查侧缝，滚轮放大查看板底和入水口。
 - **找缺件**　筛选“未实装清单”看计划，筛选“占位”看临时替代，存在尚未使用的资产时，状态列表才会出现“未接入”。程序造型也可以已接入，例如铲子可用但独立精模待补。一个条目可代表一组变体。
@@ -19,7 +24,7 @@
 
 ## 本地美术源库
 
-游戏和 GitHub Pages 使用 `public/assets/coast/` 中的 28 个 GLB。工坊读取同一 A01 的 GrassRest 四角权重，A07 只供编辑。开发图鉴的原件与实拼共用游戏的[模型地址](../../src/adapters/renderer/coastModelUrl.ts)。地址中的 `v` 对应[模型版本表](README.md#glb-规格)。表中另有两份仅用于重烘焙的高模 `lamp_high` 和 `desk_high`。同名换件后重新构建，核对实际请求和版本表。
+游戏和 GitHub Pages 使用 `public/assets/coast/` 中的 29 个 GLB（含对偶地块的共用草岩角件）。工坊读取同一 A01 的 GrassRest 四角权重，A07 只供编辑。开发图鉴的原件与实拼共用游戏的[模型地址](../../src/adapters/renderer/coastModelUrl.ts)。地址中的 `v` 对应[模型版本表](README.md#glb-规格)。表中另有两份仅用于重烘焙的高模 `lamp_high` 和 `desk_high`。同名换件后重新构建，核对实际请求和版本表。
 
 - **现用庭园**　打开 `本地交付/潮见岛庭园拆解台.html` 查看高模、软边低模和成品，或在开发服务中打开[拆解台](study.html)。`本地交付/潮见岛庭园低模/` 独立收录 33 项。用 `00-garden-all.blend` 查看总览，用 02、03、04、05 分册看灯具与接待檐、植被、地形、庭园快照，用 `07-garden.blend` 查 G01–G10。可导入的 20 件游戏 GLB 与 52 张提取贴图集中在 `本地交付/潮见岛低模与贴图.zip`。面数和烘焙方法见[风格研究](style-study.md)。
 - **基础库**　A–E 的 49 项位于 `art-source/outputs/onsen-20261226/`，在该目录打开 `index.html` 查离线图鉴，`model-index.xlsx` 查对照表，`README.md` 查总文件、五个分册和资产分类的用法。美术库页面在检测到图鉴时提供入口。

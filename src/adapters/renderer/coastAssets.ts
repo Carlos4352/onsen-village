@@ -3,7 +3,7 @@ import {botanicalMesh,type Plant} from './garden/botany';
 import {coastModelUrl} from './coastModelUrl';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-export const modelIds=['ground','bank_straight','bank_concave','bank_convex','bank_steps','bank_ladder','lamp','moss','desk','pail',
+export const modelIds=['ground','duo_corner','bank_straight','bank_concave','bank_convex','bank_steps','bank_ladder','lamp','moss','desk','pail',
   'c01','c02','c03','c04','c05','c06','c07','c14','g01','g02','g03','g04','g05','g06','g07','g08','g09','g10'] as const;
 export type ModelId=typeof modelIds[number];
 const meadow={tuft:'c01',cream:'c02',gold:'c03',clover:'c14'} as const;

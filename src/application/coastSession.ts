@@ -1,20 +1,23 @@
 import {Coast,tools,type CoastAction,type CoastView} from '../domain/coast';
 import type {CoastConfig} from '../domain/coastGuests';
-import {mid} from '../domain/quadGrid';
+import {crossing,standingPoint} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {err,type Tile,type Vec2} from '../domain/types';
 
 export interface CoastSave {
   version:3;
+  layout?:'dual-v1';
   bucketCapacity:number;
   seed:number;
   tick:number;
   actions:{tick:number;action:CoastAction}[];
   position:Vec2;
 }
+export const dualCoastKey='bor-onsen-coast-dual-v1';
 export const coastKey='bor-onsen-coast-v3';
 export type CoastMode='first'|'map';
-export function mapRestriction(tool:CoastAction['tool']|'inspect'){
+export function mapRestriction(tool:CoastAction['tool']|'inspect',terrainReview=false){
+  if(terrainReview&&tool==='dig')return;
   switch(tool){
     case 'dig':return '切到第一人称，走近后挖掘';
     case 'bucket':return '切到第一人称，走近后使用木桶';
@@ -28,28 +31,28 @@ export function mapRestriction(tool:CoastAction['tool']|'inspect'){
 }
 const distance=(a:Vec2,b:Vec2)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-function walkable(view:CoastView){
+export function walkable(view:CoastView,reserved?:ReadonlySet<string>){
   const blocked=new Set([...view.lamps,...view.pools.flatMap(p=>p.shape.cells),
     ...view.holes.filter(p=>p.height<-.5)].map(key));
-  return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t));
+  return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t))&&!reserved?.has(key(t));
 }
 
 // Walking never queues an action at the destination.
-export function approach(view:CoastView,from:Vec2,target:Tile,range:number) {
+export function approach(view:CoastView,from:Vec2,target:Tile,range:number,reserved?:ReadonlySet<string>) {
   const {grid}=view, start=grid.at(from),goal=grid.center(target);
   if(!start)return;
   if(distance(from,goal)<=range)return [];
-  const allowed=walkable(view), queue=[start];
+  const allowed=walkable(view,reserved), queue=[start];
   const back=new Map<string,Tile|null>([[key(start),null]]);
   for(const t of queue) {
-    if(distance(grid.center(t),goal)<=range) {
+    if(distance(standingPoint(grid.cell(t)),goal)<=range) {
       const path:Vec2[]=[];
       for(let p:Tile|null=t;p;p=back.get(key(p))!){
         const q=grid.cell(p),prev=back.get(key(p));
-        path.push(q.center);
+        path.push(standingPoint(q));
         if(prev){
           const i=q.sides.findIndex(n=>n&&same(n,prev));
-          path.push(mid(q.points[i],q.points[(i+1)%4]));
+          path.push(crossing(q,i));
         }
       }
       return path.reverse();
@@ -73,12 +76,12 @@ export class CoastSession {
   get view(){return this.current;}
   get position(){return this.location;}
   get reach(){return this.sim.config.balance.player.interactionRangeM;}
-  constructor(config:CoastConfig,seed:number) {
+  constructor(config:CoastConfig,seed:number,private readonly terrainReview=false) {
     this.sim=new Coast(config,seed);
     this.current=this.sim.snapshot();
     this.allowed=walkable(this.current);
     const {grid,station}=this.current;
-    this.location=grid.adjacent(station).map(t=>grid.center(t)).sort((a,b)=>a.x-b.x)[0];
+    this.location=grid.adjacent(station).map(t=>standingPoint(grid.cell(t))).sort((a,b)=>a.x-b.x)[0];
   }
   private refresh() {
     const last=this.current;
@@ -88,7 +91,7 @@ export class CoastSession {
       // Excavating under the player must not trap them or put them in a wall.
       if(!this.allowed(this.current.grid.at(this.location))) {
         const {grid,station}=this.current;
-        const options=grid.cells.filter(q=>this.allowed(q.id)).map(q=>q.center);
+        const options=grid.cells.filter(q=>this.allowed(q.id)).map(standingPoint);
         const prev=this.location;
         this.location=options.sort((a,b)=>distance(a,prev)-distance(b,prev))[0]??grid.center(station);
       }
@@ -127,7 +130,7 @@ export class CoastSession {
   private checkAction(action:CoastAction,checkSetupDistance:boolean):string|undefined {
     if(!action||typeof action!=='object')return '工具无效';
     if(this.playerMode==='map'){
-      const reason=mapRestriction(action.tool);
+      const reason=mapRestriction(action.tool,this.terrainReview);
       if(reason)return reason;
     }
     if(action.tool==='service')return;
@@ -158,12 +161,13 @@ export class CoastSession {
   }
   step(){this.sim.step();this.refresh();}
   save():CoastSave {
-    return {version:3,bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
+    return {version:3,...(this.view.grid.primal?{layout:'dual-v1' as const}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
       position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
   }
   static restore(config:CoastConfig,save:CoastSave) {
     if(!save||save.version!==3||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
       !Array.isArray(save.actions)||save.actions.length>100_000)throw Error('海岸存档格式异常');
+    if(save.layout!==(config.coast.grid.quality==='pole-aware-v1'?'dual-v1':undefined))throw Error('海岛存档地块编号不匹配');
     const session=new CoastSession(config,save.seed);
     // v3 is the irregular coast and the new service simulation. Older formats
     // use incompatible tile IDs or transfer rules, even for the same seed.

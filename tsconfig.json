@@ -16,5 +16,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src", "square/src", "square/tests", "vite.config.ts", "tests"]
+  "include": ["src", "scripts", "vite.config.ts", "tests"]
 }

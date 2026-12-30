@@ -28,7 +28,11 @@ it('keeps the A01 joint seamless and restores the original lawn after paving and
       const ring=scene.outline(tile),side=grid.cell(tile).sides.indexOf(other);
       expect(ring).toHaveLength(4*12);
       expect(side).toBeGreaterThanOrEqual(0);
-      return Array.from({length:13},(_,i)=>ring[(side*12+i)%ring.length].id);
+      return Array.from({length:13},(_,i)=>{
+        const point=ring[(side*12+i)%ring.length];
+        if(!('id' in point)||typeof point.id!=='number')throw Error('旧版草皮缺少采样顶点编号');
+        return point.id;
+      });
     }
     const a=edge(station,road),b=edge(road,station).reverse();
     function edit(action:CoastAction){

@@ -1,0 +1,22 @@
+.co-game[data-preview=terrain] :is(.co-guide,.co-board,.co-waypoint,.co-feed,.co-bucket){display:none}
+.co-game[data-preview=terrain]:not([data-view=map]) .co-review{display:none}
+.co-game .co-review{top:92px;right:24px;width:242px;padding:15px 15px 10px;pointer-events:auto}
+.co-review header,.co-review>div,.co-review nav{display:flex;align-items:center;justify-content:space-between}
+.co-review header{margin:0 0 12px 3px;font-size:16px}
+.co-review small{font-size:11px;opacity:.78}
+.co-review nav{gap:3px;margin:0 -4px}
+.co-review nav button{font-size:13px;flex:1;padding:7px 0;border-radius:8px;background:#fff4d90c}
+.co-review button[aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:bold}
+.co-review output{display:block;font-size:13px;margin:13px 3px;color:#ffdc95}
+.co-review>div{border-top:1px solid #fff4c529;padding-top:6px}
+.co-review>div button{font-size:12px;padding:6px 4px}
+@media(max-width:900px),(max-height:660px){
+  .co-game .co-review{top:69px;right:13px;width:203px;padding:10px}
+  .co-review kbd{display:none}
+  .co-review header,.co-review output{margin:3px 0 7px}
+  .co-review nav{gap:1px;margin:5px 0 9px}
+  .co-review nav button{font-size:12px;padding:5px 0}
+}
+@media(max-width:500px){
+  .co-game[data-preview=terrain] .co-garden:not([hidden])~.co-review{display:none}
+}

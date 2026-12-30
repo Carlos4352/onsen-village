@@ -77,39 +77,20 @@
     }
     .enter:hover { background: #ffdd9a }
     .enter:focus-visible { outline-color: #fff4c9 }
-    .terraces {
-      display: grid; grid-template-columns: min(23%, 218px) 1fr auto; gap: 2.6%;
-      align-items: center; color: var(--ink); text-decoration: none;
-      padding: 0 clamp(22px, 4vw, 48px) 0 clamp(12px, 2.6vw, 32px);
-      background: linear-gradient(105deg, #c2dccc, #e8efdb 56%, #f3eed6);
-      border-bottom: 1px solid #c9d2b9;
-    }
-    .terraces:hover { background: linear-gradient(105deg, #b2d2c1, #deebcf 56%, #ede7c8) }
-    .terraces:focus-visible { outline-offset: -4px }
-    .terraces svg { width: 100%; max-height: 122px }
-    .terraces .copy { padding: 18px 0 }
-    .terraces strong { font: 700 29px/1.35 var(--serif); letter-spacing: .06em }
-    .terraces b {
-      margin-left: 12px; padding: 3px 8px; border: 1px solid #bb6343; border-radius: 4px;
-      color: #914122; font-size: 13px; vertical-align: 4px; white-space: nowrap;
-    }
-    .terraces small { display: block; color: #334f44; font-size: 15px; margin-top: 4px; text-wrap: balance }
-    .terraces .enter { color: var(--paper); background: var(--cedar); box-shadow: inset 0 -3px #082f2b80; gap: 17px; padding: 11px 19px }
-    .terraces:hover .enter { background: var(--ink) }
     .trials { padding: 24px clamp(22px, 4vw, 48px) 30px }
     .heading { gap: 6px 16px; margin-bottom: 15px }
     h2 { font: 700 23px/1.45 var(--serif); letter-spacing: .06em }
     .heading p, footer { font-size: 14px; color: var(--muted) }
-    nav { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px }
+    nav { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px }
     nav a {
       display: grid; grid-template-columns: auto 1fr auto; gap: 7px 10px;
       align-items: center; align-content: start; text-decoration: none;
-      border: 1px solid var(--rule); border-radius: 13px; padding: 18px; background: #fcf5e6;
+      border: 1px solid var(--rule); border-radius: 13px; padding: 16px 15px; background: #fcf5e6;
     }
     nav a:hover { border-color: var(--cedar); background: #f0f0df }
     nav .icon { color: var(--rust) }
     nav strong { font-size: 18px; letter-spacing: .035em }
-    nav small { grid-column: 1 / -1; font-size: 15px; color: #42594e; text-wrap: pretty }
+    nav small { grid-column: 1 / -1; font-size: 14px; color: #42594e; text-wrap: balance }
     .arrow { font-size: 21px; line-height: 1 }
     footer { align-items: baseline; margin: 20px 3px 0; gap: 8px 16px }
     footer a, summary { color: var(--cedar); font-weight: 650 }
@@ -119,13 +100,14 @@
     summary { width: fit-content }
     details p { margin-top: 8px }
     code { color: var(--ink); font-size: .96em; overflow-wrap: anywhere }
+    @media (max-width: 1000px) {
+      nav { grid-template-columns: repeat(2, minmax(0,1fr)) }
+    }
     @media (max-width: 900px) {
       .landscape { width: 55% }
       .intro { max-width: 18em }
       nav { gap: 9px }
       nav a { padding: 14px }
-      nav small { font-size: 14px }
-      .terraces small { font-size: 14px }
     }
     @media (min-width: 721px) and (max-height: 830px) {
       main { padding: 14px 0 }
@@ -134,10 +116,8 @@
       .landscape { max-height: 100%; width: auto; max-width: 58% }
       h1 { font-size: 60px }
       .start { margin-top: 15px }
-      .terraces svg { max-height: 102px }
-      .terraces .copy { padding: 12px 0 }
       .trials { padding-block: 16px 20px }
-      nav a { padding: 12px 16px }
+      nav a { padding-block: 12px }
       footer { margin-top: 12px }
     }
     @media (max-width: 720px) {
@@ -147,27 +127,22 @@
       .intro { font-size: 15px }
       .start { margin-top: 17px; align-items: flex-start; flex-direction: column; gap: 6px }
       .enter { padding: 11px 19px; font-size: 17px }
-      .terraces { grid-template-columns: 1fr min(36%, 150px); gap: 8px; padding: 18px 24px }
-      .terraces svg { grid-area: 1 / 2 / 3 / 3 }
-      .terraces .copy { grid-area: 1 / 1; padding: 0 }
-      .terraces strong { font-size: 24px }
-      .terraces b { font-size: 12px; padding: 2px 5px; margin-left: 6px; vertical-align: 3px }
-      .terraces .enter { justify-self: start; padding: 8px 16px; font-size: 16px }
       .trials { padding: 18px }
       .heading { margin-bottom: 10px }
       .heading p { font-size: 13px }
-      nav { grid-template-columns: 1fr }
       nav a { padding: 12px 14px; row-gap: 3px }
-      nav small { grid-column: 2 / -1 }
       nav strong { font-size: 17px }
       footer { margin-top: 14px }
+    }
+    @media (max-width: 540px) {
+      nav { grid-template-columns: 1fr }
+      nav small { grid-column: 2 / -1 }
     }
     @media (max-width: 420px) {
       .switch button { padding: 6px 12px }
       .brand { font-size: 14px; gap: 7px; letter-spacing: .04em }
       .seal { width: 33px; height: 33px }
       .island { padding-inline: 19px }
-      .terraces { padding-inline: 19px; grid-template-columns: 1fr 33% }
       h1 { font-size: 44px }
       .trials { padding: 15px }
     }
@@ -175,7 +150,6 @@
       .brand { font-size: 13px }
       .switch button { padding-inline: 8px }
       .island { padding-inline: 16px }
-      .terraces { padding-inline: 16px; grid-template-columns: 1fr 30% }
     }
   </style>
 </head>
@@ -196,7 +170,7 @@
     </header>
     <div class="ticket">
       <section class="island" aria-labelledby="title">
-        <p class="place">潮见岛 · 原版</p>
+        <p class="place">潮见岛</p>
         <h1 id="title">海雾汤庭</h1>
         <p class="intro">挖出一眼热泉，铺条石路到站台，迎接坐海上列车来泡汤的灵客。</p>
         <div class="start">
@@ -274,46 +248,6 @@
           </g>
         </svg>
       </section>
-      <a class="terraces" data-game id="square" href="./square/"
-         aria-labelledby="square-title square-edition" aria-describedby="square-description">
-        <!-- 原创叠翠岛小景，平顶、斜切角和坡道采用同一套方格投影。 -->
-        <svg viewBox="0 0 228 124" aria-hidden="true">
-          <ellipse cx="116" cy="83" rx="104" ry="34" fill="#7fb3a3" opacity=".42"/>
-          <path stroke="#fff6d6" stroke-width="2" stroke-linecap="round" d="M3 81h23m-9 6h13m164 4h22m-15-6h24M55 106h26m86 2h21"/>
-          <path fill="#875835" d="M24 64v9l70 35 14-7 28 14 70-35v-9z"/>
-          <path fill="#b87a47" d="M24 64v9l70 35v-9zM108 92v9l28 14v-9z"/>
-          <path fill="#acbf61" d="M24 64 94 29l14 7 14-7 84 42-70 35-28-14-14 7z"/>
-          <path fill="#ebce76" d="M24 64v3l70 35v-3zM108 92v3l28 14v-3z"/>
-          <path fill="#885634" d="M38 43 108 22l56 28v14l-56 28-70-35z"/>
-          <path fill="#ca9051" d="M38 43v14l70 35V78z"/>
-          <path fill="#789844" d="M38 43l56-28 70 35-56 28z"/>
-          <path fill="#c2cf71" d="M38 43v3l70 35 56-28v-3l-56 28z"/>
-          <path d="m66 57 56-28m14 7L80 64m14 7 56-28M52 36l70 35M66 29l70 35M80 22l70 35"
-                fill="none" stroke="#d5e38c" opacity=".85"/>
-          <path fill="#976236" d="M52 37v11l28 14h28l28-14V37Z"/>
-          <path fill="#cf9151" d="M52 37v11l28 14V51z"/>
-          <path fill="#b67b41" d="M80 51v11h28V51z"/>
-          <path fill="#a6c762" d="M52 37 94 16l42 21-28 14H80z"/>
-          <path fill="none" stroke="#e4df83" stroke-width="3" d="M52 38 80 52h28l28-14"/>
-          <path fill="#cfb583" d="m108 78 14-7 14 21-14 7z"/>
-          <path fill="none" stroke="#846644" stroke-width="1.5" d="m111 82 14-7m-11 12 14-7m-11 12 14-7m-11 12 14-7"/>
-          <use href="#cedar" transform="translate(82 38) scale(.37)" fill="#194d3f"/>
-          <use href="#cedar" transform="translate(100 33) scale(.24)" fill="#366b43"/>
-          <use href="#cedar" transform="translate(58 63) scale(.28)" fill="#275a43"/>
-          <path fill="#456964" d="M137 78q-5-3 1-6l18-9q6-3 12 0l18 9q5 3 0 6l-18 9q-6 3-12 0z"/>
-          <path fill="#92e0cf" d="M141 76q-3-2 1-4l16-8q4-2 8 0l16 8q4 2 0 4l-16 8q-4 2-8 0z"/>
-          <path d="M151 75h13m3-3h7m-21-6c-7-9 7-11 1-18m11 14c-7-9 6-12 1-21m10 25c-7-8 6-9 2-15"
-                fill="none" stroke="#fffbe5" stroke-linecap="round" stroke-width="2.5"/>
-          <path fill="#754127" d="M84 86V64h3v22zM78 64h15v3H78z"/>
-          <rect x="89" y="67" width="7" height="10" rx="3" fill="#d15836"/>
-          <path stroke="#ffdb76" stroke-width="2" d="M90 72h5"/>
-        </svg>
-        <div class="copy">
-          <strong id="square-title">叠翠岛</strong><b id="square-edition">方格试验版</b>
-          <small id="square-description">在方格上筑起高台，修出斜角与坡道。与潮见岛分开存档。</small>
-        </div>
-        <span class="enter">进入叠翠岛 <span class="arrow" aria-hidden="true">→</span></span>
-      </a>
       <section class="trials" aria-labelledby="try">
         <div class="heading">
           <h2 id="try">独立试玩</h2>
@@ -341,6 +275,13 @@
             <strong id="camera-title">池畔试镜</strong><span class="arrow" aria-hidden="true">→</span>
             <small id="camera-text">按 M 切换第一人称和俯视，看看同池两位灵客各有什么心愿。</small>
           </a>
+          <a data-game href="./?preview=workshop" aria-labelledby="workshop-title" aria-describedby="workshop-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 7c2-2-2-3 0-5m5 5c2-2-2-3 0-5M3 10h14v2a7 7 0 0 1-14 0ZM17 11h2a2.5 2.5 0 0 1 0 5h-3M3 21h15"/>
+            </svg>
+            <strong id="workshop-title">池畔手作</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="workshop-text">用两畦收成做两杯茶、一串团子和一包药汤。</small>
+          </a>
         </nav>
       </section>
     </div>
@@ -350,12 +291,11 @@
         <details>
           <summary>如何生成本地版</summary>
           <p>安装 Node.js 22 后，在项目根目录依次运行 <code>npm ci</code> 和 <code>npm run build:offline</code>。</p>
-          <p>生成 <code>本地交付/海雾汤庭.html</code> 和 <code>本地交付/叠翠岛-方格版.html</code> 后，回到本页选择「本地版」。</p>
+          <p>生成 <code>本地交付/海雾汤庭.html</code> 后，回到本页选择「本地版」。</p>
         </details>
       </div>
       <div id="web" class="download" hidden>
-        <a href="./onsen.html" download="海雾汤庭.html">下载潮见岛原版 ↓</a>
-        <a href="./square.html" download="叠翠岛-方格版.html">下载叠翠岛方格版 ↓</a>
+        <a href="./onsen.html" download="海雾汤庭.html">下载潮见岛离线版 ↓</a>
         <span>下载后双击打开。</span>
       </div>
       <p>本地版与在线版分别存档。</p>
@@ -375,22 +315,16 @@
       }
       return { link, query };
     });
-    function setLinks(base, squareFile) {
+    function setLinks(base) {
       for (const { link, query } of links) {
-        const standalone = squareFile && link.id === 'square';
-        const params = new URLSearchParams(query);
-        if (standalone) params.delete('mode');
-        const search = params.toString();
-        link.setAttribute('href', (standalone ? squareFile : base) + (search ? '?' + search : ''));
+        const search = query.toString();
+        link.setAttribute('href', base + (search ? '?' + search : ''));
       }
     }
-    if (document.documentElement.hasAttribute('data-folders')) {
-      setLinks('./潮见岛/index.html', './叠翠岛/index.html');
-    } else if (location.protocol === 'file:') {
+    if (location.protocol === 'file:') {
+      const localFile = packaged ? './onsen.html' : './本地交付/海雾汤庭.html';
       function pick(online) {
-        if (online) setLinks(get('pages').href, new URL('square/', get('pages').href).href);
-        else if (packaged) setLinks('./onsen.html', './square.html');
-        else setLinks('./本地交付/海雾汤庭.html', './本地交付/叠翠岛-方格版.html');
+        setLinks(online ? get('pages').href : localFile);
         get('local').setAttribute('aria-pressed', String(!online));
         get('online').setAttribute('aria-pressed', String(online));
       }
@@ -400,7 +334,7 @@
       get('online').onclick = () => pick(true);
       pick(false);
     } else if (location.protocol === 'https:' || location.protocol === 'http:') {
-      setLinks('./', './square/');
+      setLinks('./');
       get('web').hidden = !packaged;
       if (packaged) fetch('./version.json', {cache: 'no-store'})
         .then(response => response.ok ? response.json() : null)

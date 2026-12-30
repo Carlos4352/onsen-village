@@ -5,7 +5,7 @@ import {dot,gap,length,normal,offset,sub,times,unit} from '../../domain/quadGrid
 import {key,variation} from '../../domain/tilemap';
 import type {Vec2} from '../../domain/types';
 
-type Arm={delta:Vec2;start:boolean;peak:number;span:number;turn:number;high:number};
+type Arm={delta:Vec2;start:boolean;peak:number;span:number;turn:number;high:number;half:boolean};
 type Profile={arms:Map<Vec2,Arm>;shift:Vec2;separate:Map<readonly Vec2[],Vec2>;highest:number};
 type Level={id:string;y:number;start:boolean};
 const sample=(seed:number,k:string)=>variation(seed,k)/0x100000000;
@@ -32,7 +32,7 @@ export function digProfile(tile:DualTile,paint:ReadonlyMap<string,{height:number
       const depth=Math.min(1.3,2*gap(tile.center,p))*width*(salt%3===0?-.57:1);
       const direction=normal(unit(sub(p,tile.center)));
       arms.set(p,{start:high.start,delta:times(direction,high.start?-depth:depth),
-        peak,span,turn:0,high:high.y});
+        peak,span,turn:0,high:high.y,half:!!sector.rim});
       if(high.y>highest){highest=high.y;top.length=0;}
       if(high.y===highest)top.push(p);
     }
@@ -78,7 +78,9 @@ export function digProfile(tile:DualTile,paint:ReadonlyMap<string,{height:number
 // The same chipped, straight-sided tongue runs all the way across the
 // midpoint. Leave clear shoulders for the two independent corner transitions.
 function tongue(p:Vec2,arm:Arm,r:number,fade:number) {
-  const t=arm.start?r*.5:1-r*.5;
+  // A relaxed grid centre need not be equidistant from its neighbours.
+  // End each half-cut at the shared midpoint on a dual parcel.
+  const distance=arm.half?r:r*.5,t=arm.start?distance:1-distance;
   const k=Math.max(0,Math.min(1,(t-.055)/(arm.peak-.055),(.945-t)/(.945-arm.peak-arm.span)));
   return offset(p,arm.delta,k*fade);
 }
