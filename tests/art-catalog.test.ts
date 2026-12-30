@@ -29,23 +29,33 @@ it('美术资产均已登记，索引与源码、模型文件一致', () => {
 it('新文件和内联图标进入待登记区，不能自动视为已接入', () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-'))
   try {
-    for (const path of ['src', 'square/src', '开始游戏.html', 'art-source', 'public', 'docs/3d-asset-list.md'])
+    for (const path of ['src', '开始游戏.html', 'art-source', 'public', 'docs/3d-asset-list.md'])
       cpSync(path, join(root, path), { recursive: true })
     writeFileSync(join(root, 'src/adapters/renderer/water.wgsl'), '')
-    writeFileSync(join(root, 'square/src/adapters/renderer/terrace-water.wgsl'), '')
     writeFileSync(join(root, 'src/adapters/renderer/coastSea.ts'), "\nimport 'three/tsl'\n", { flag: 'a' })
     writeFileSync(join(root, 'public/assets/coast/fern-lod1.glb'), '')
     const path = join(root, icons)
     writeFileSync(path, readFileSync(path, 'utf8').replace(/const icons\s*=\s*\{/, "const icons={fern:'M0 0',"))
     const { markdown, pending } = catalog(root)
     expect(pending).toEqual(expect.arrayContaining(['icons fern', 'src/adapters/renderer/water.wgsl',
-      'square/src/adapters/renderer/terrace-water.wgsl',
       '内联 Shader src/adapters/renderer/coastSea.ts',
       'public/assets/coast/fern-lod1.glb']))
     expect(markdown).toContain('## 待登记')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+it('叠翠岛保留旧编号和历史位置，启动页只登记潮见岛小景为已接入', () => {
+  const paused = entries.filter(e => e.id.startsWith('terrace_') || e.id === 'ui.square-launch')
+  expect(paused).toHaveLength(13)
+  for (const e of paused) {
+    expect(e.status).toBe('暂缓')
+    expect(e.origin).toContain('f0392cb:')
+    expect(e.file).toBeUndefined()
+    expect(e.refs).toBeUndefined()
+  }
+  expect(entries.find(e => e.id === 'ui.coast-launch')?.status).toBe('已接入')
 })
 
 it('拒绝重复编号、过期的代码定位与缺失的文件', () => {
@@ -58,13 +68,18 @@ it('拒绝重复编号、过期的代码定位与缺失的文件', () => {
 it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安装就整组核对', () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
   try {
-    for (const path of ['src', 'square/src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'art-source/ground-template.blend',
+    for (const path of ['src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'art-source/ground-template.blend',
       'art-source/quad_template.py', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
       cpSync(path, join(root, path), { recursive: true })
+    // 单独检出主工程和保留旧方格版目录时，都应得到同一份索引。
     const clean = catalog(root)
     expect(clean.errors).toEqual([])
     expect(clean.markdown).toContain(encodeURI('开始游戏.html') + '#L')
     expect(clean.markdown).toBe(readFileSync('docs/art-assets/README.md', 'utf8').replaceAll('\r\n', '\n'))
+    const dormant = join(root, 'square/src/adapters/renderer')
+    mkdirSync(dormant, { recursive: true })
+    writeFileSync(join(dormant, 'terrace-water.wgsl'), '')
+    expect(catalog(root)).toEqual(clean)
     const library = join(root, 'art-source/outputs/onsen-20261226')
     mkdirSync(library, { recursive: true })
     writeFileSync(join(library, 'README.md'), '')

@@ -23,14 +23,6 @@
       "referenceSeed1Source": [69, 0],
       "referenceSeed1BucketL": 500,
       "referenceSeed1SourcePoolL": 483
-    },
-    {
-      "id": "square",
-      "referenceSaveKey": "bor-onsen-square-v1",
-      "saveKey": "bor-onsen-square-v2",
-      "referenceSeed1Source": [10, 8],
-      "referenceSeed1BucketL": 570,
-      "referenceSeed1SourcePoolL": 1125
     }
   ],
   "survey": {
@@ -236,29 +228,6 @@
       "referenceTrips": [3, 4],
       "trips": [5, 8],
       "fullRemainderL": 169
-    },
-    {
-      "id": "square_single",
-      "islandId": "square",
-      "cells": [
-        [7, 4]
-      ],
-      "areaM2": 2.25,
-      "minimumL": 675,
-      "capacityL": 1125,
-      "referenceTrips": [2, 2],
-      "trips": [3, 5],
-      "fullRemainderL": 125
-    },
-    {
-      "id": "square_cut",
-      "islandId": "square",
-      "areaM2": 7.875,
-      "minimumL": 2363,
-      "capacityL": 3937,
-      "referenceTrips": [5, 7],
-      "trips": [10, 16],
-      "fullRemainderL": 63
     }
   ],
   "tripOrder": ["minimum", "full"],
@@ -323,7 +292,7 @@
   ],
   "firstDay": {
     "id": "short_route",
-    "poolCaseIds": ["coast_remote", "square_single"],
+    "poolCaseIds": ["coast_remote"],
     "sourceTypeId": "mist",
     "springOpenTick": 48,
     "atSourceTick": 92,
@@ -371,22 +340,22 @@
     "longRouteThreeTripsS": 47
   },
   "migration": {
-    "id": "square_full",
+    "id": "coast_remote_full",
     "legacyQualityStopBelow": 45,
     "legacyDirtPerGuest": 1.2,
     "legacyFallbackType": "mist",
     "beforeL": {
-      "reserve": 570,
-      "bucket": 570,
-      "pool": 1125
+      "reserve": 500,
+      "bucket": 500,
+      "pool": 860
     },
     "afterL": {
       "reserve": 500,
       "bucket": 250,
-      "canister": 390,
-      "pool": 1125
+      "canister": 250,
+      "pool": 860
     },
-    "totalL": 2265
+    "totalL": 1860
   },
   "acceptance": {
     "retrySameRegion": 10,

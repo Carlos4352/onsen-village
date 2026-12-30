@@ -2,8 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 const site = process.env.ONSEN_TEST_URL;
 export default defineConfig({
-  testDir: '.',
-  testMatch: ['tests/browser/**/*.spec.ts', 'square/tests/browser/**/*.spec.ts'],
+  testDir: './tests/browser',
+  testMatch: '**/*.spec.ts',
   timeout: 240_000,
   workers: 1,
   use: {

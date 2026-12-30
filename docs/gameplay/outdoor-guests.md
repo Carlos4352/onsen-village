@@ -1,6 +1,6 @@
 # 现版灵客怎么选池、占座和付钱
 
-[潮见岛开店](outdoor-loop.md) · [叠翠岛操作](square-island.md) · [庭院装饰](outdoor-art.md) · [下一版玩法](README.md)
+[潮见岛开店](outdoor-loop.md) · [庭院装饰](outdoor-art.md) · [下一版玩法](README.md)
 
 **每人有两个心愿，分别是池的大小和位置。** 没有完全合适的池也会泡。满足几项影响客人选池和出浴时付的钱。当前来客外形都是[苔灵](garden-delivery.md#苔灵与光环)，每个人单独计座、计污和结账。
 
