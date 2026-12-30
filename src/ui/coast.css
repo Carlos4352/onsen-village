@@ -177,6 +177,15 @@
   color:#fff1cc;border:1px solid #ffcf7860;padding:5px 14px;font-size:13px;gap:8px}
 .co-waypoint i{font:700 19px/1.2 sans-serif;color:#ffcf78}
 .co-center.far{color:#ffc276}
+.co-game .co-action{position:absolute;left:50%;top:calc(50% + 21px);transform:translateX(-50%);
+  padding:4px 10px;border-radius:12px;background:#102d31df;border:1px solid #fff4c546;color:#fff1cc;
+  font-size:13px;white-space:nowrap}
+.co-game[data-lens=open] .co-action,.co-game[data-view=map] .co-progress{display:none}
+.co-game .co-stroke{width:15px;height:15px;border:2px solid #fffcec;background:#118478;
+  box-shadow:0 0 0 4px #57edc875}
+.co-game[data-view=map] .co-tools [data-tool=lamp]{order:-3}
+.co-game[data-view=map] .co-tools [data-act=move]{order:-2}
+.co-game[data-view=map] .co-tools [data-tool=road]{order:-1}
 .co-game:not([data-view=map]) .co-toast{top:auto;bottom:154px}
 .co-feed{position:absolute;bottom:96px;left:24px;display:grid;gap:5px;justify-items:start;max-width:min(25vw,290px)}
 .co-feed>div{border:1px solid #ffedbf4d;background:#123234e8;color:#fff4dc;border-radius:10px;padding:6px 12px;font-size:13px}
@@ -247,3 +256,13 @@
 .co-game .co-try{font-size:13px;font-weight:600;color:#f8d38b;margin-top:7px;padding:3px 0}
 .co-game .co-return{font-size:13px;font-weight:600;color:var(--gold);padding:6px 12px}
 .co-game[data-preview=camera][data-lens=open] :is(.co-board,.co-waypoint,.co-markers,.co-dock,.co-center,.co-bucket){display:none}
+@media(max-width:1240px){
+  .co-game .co-tools button{width:min(5.2vw,56px)}
+  .co-game .co-cameras{flex-direction:column;left:10px;bottom:14px}
+}
+@media(max-width:900px){
+  .co-game .co-cameras{bottom:114px}
+  .co-game .co-bucket{bottom:114px}
+  .co-game .co-tools button{width:min(8.7vw,54px)}
+  .co-game .co-hint{max-width:94vw;white-space:normal;text-align:center}
+}

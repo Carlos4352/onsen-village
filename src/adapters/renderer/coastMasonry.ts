@@ -21,11 +21,12 @@ export function roundedCorner(prev:Vec2,at:Vec2,next:Vec2,radius:number,steps=3)
 // horizontal surfaces in XZ and on vertical cuts along the run and height.
 export class Surface {
   readonly pos:number[]=[];
+  readonly footprints:(readonly Vec2[])[]=[];
   readonly indices:number[]=[];
   private readonly tint:number[]=[];
   private readonly uv:number[]=[];
   private readonly paint:number[]=[];
-  vertex(p:Vec2,h:number,color:number,u:number,v:number,brightness=1,s=p.x,t=p.z){
+  vertex(p:Vec2,h:number,color:number|T.Color,u:number,v:number,brightness=1,s=p.x,t=p.z){
     const i=this.pos.length/3;
     this.pos.push(p.x,h,p.z);
     this.uv.push(u,v);this.paint.push(s/1.3,t/1.3);
@@ -105,12 +106,13 @@ export class Surface {
 // Rounded quadratic corners around a slightly irregular inset flagstone.
 // Each ring has the same sample count. The centre fan cannot span a chipped edge.
 function flag(road:Surface,p:readonly Vec2[],color:number,salt:number){
+  road.footprints.push(p);
   const sample=(u:number,v:number,height:number,tint:number,s:number,t:number)=>
     road.vertex(mapSquare(bindSquare(u,v),p),height,color,(8+s*240)/512,(308+t*196)/512,tint);
   const ring=(inset:number,y:number,tint:number,margin:number)=>{
     const ids:number[]=[];
     for(let corner=0;corner<4;corner++){
-      const radius=.13+.058*Math.sin(salt+corner*5.31);
+      const radius=.098+.041*Math.sin(salt+corner*5.31);
       for(const step of [0,1/3,2/3,1]){
         const a=radius*step*step,b=radius*(1-step)**2;
         const axes=[a,b,1-a,1-b];
@@ -123,8 +125,8 @@ function flag(road:Surface,p:readonly Vec2[],color:number,salt:number){
     }
     return ids;
   };
-  const bottom=ring(.016,-.041,.49,-.012),rim=ring(.029,.002,.8,0),top=ring(.064,.017,1,.045);
-  const center=sample(.5,.5,.022,1.04,.5,.5);
+  const bottom=ring(.012,-.041,.51,-.012),rim=ring(.023,-.009,.89,0),top=ring(.049,.006,1.07,.045);
+  const center=sample(.5,.5,.009,1.02,.5,.5);
   for(let i=0;i<bottom.length;i++){
     const j=(i+1)%bottom.length;
     road.quad(bottom[i],bottom[j],rim[j],rim[i]);
@@ -146,7 +148,7 @@ export function roadEnd(view:PathView,q:Quad,side:number) {
 export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:number) {
   const walls=view.pools.flatMap(p=>[p.shape.outer,...p.shape.islands].flatMap(loop=>loop.edges))
     .filter(e=>same(e.dry,q.id)||q.sides.some(s=>s&&same(s,e.dry)));
-  const colors=[0xe4c69d,0xd2ba9b,0xd3c2a9,0xe4d1ad];
+  const colors=[0xe7d1b0,0xc3b8ae,0xd9c6ab,0xefd8ba,0xd6cbbd,0xd9b08c];
   // A homothetic hub keeps all four sockets parallel to their host edges.
   // Shrink it as a whole on tight faces so no corner can turn inside out.
   let size=.47;
@@ -156,7 +158,7 @@ export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:num
   }
   if(size<.025)return;
   const hub=q.points.map(p=>offset(q.center,sub(p,q.center),size));
-  flag(road,hub,same(q.id,view.station)?0xdc8257:colors[salt%4],salt);
+  flag(road,hub,same(q.id,view.station)?0xdc8257:colors[salt%colors.length],salt);
   for(let i=0;i<4;i++){
     if(!(mask&1<<i))continue;
     const j=(i+1)%4,dir=unit(sub(q.points[j],q.points[i]));
@@ -176,10 +178,10 @@ export function pavedPath(road:Surface,q:Quad,view:PathView,mask:number,salt:num
     if(hi-lo<.03)continue;
     const a=offset(end,dir,lo),b=offset(end,dir,hi);
     const p=[a,b,hub[j],hub[i]];
-    if(span<.23||hi-lo<.35){flag(road,p,colors[(salt+i+1)%4],salt+i+1);continue;}
+    if(span<.23||hi-lo<.35){flag(road,p,colors[(salt+i+1)%colors.length],salt+i+1);continue;}
     const split1=offset(a,dir,(hi-lo)*(i%2?.39:.61));
     const split2=mapSquare(bindSquare(i%2?.44:.56,1),p);
-    flag(road,[a,split1,split2,hub[i]],colors[(salt+i+1)%4],salt+i+2);
-    flag(road,[split1,b,hub[j],split2],colors[(salt+i+2)%4],salt+i+3);
+    flag(road,[a,split1,split2,hub[i]],colors[(salt+i+1)%colors.length],salt+i+2);
+    flag(road,[split1,b,hub[j],split2],colors[(salt+i+2)%colors.length],salt+i+3);
   }
 }

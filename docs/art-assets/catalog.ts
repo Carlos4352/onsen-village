@@ -94,6 +94,12 @@ export function catalog(root: string, records: Entry[] = entries) {
   const groups = new Map<string, string[]>()
   const ids = new Set<string>()
   covered.add(library)
+  // 兼容入口仍需这些代码。逐个核查，避免把兼容场景列入海岛制作目录。
+  for (const file of ['src/adapters/renderer/index.ts', 'src/adapters/renderer/motion.ts',
+    'src/ui/hud.ts', 'src/ui/hud.css']) {
+    if (!existsSync(join(root, file))) errors.push('兼容入口缺少 ' + file)
+    covered.add(file)
+  }
   function reconcile(label: string, actual: string[], registered: string[]) {
     for (const id of actual) if (!registered.includes(id)) pending.push(label + ' ' + id)
     for (const id of registered) if (!actual.includes(id)) errors.push(label + ' 缺少定义 ' + id)
@@ -165,7 +171,7 @@ export function catalog(root: string, records: Entry[] = entries) {
   const lines = [
     '# BOR 温泉乡 · 美术资产索引', '',
     '**[制作前必读 · 美术资产制作与验收规范](standard.md)** · [四角地块模型制作表](corner-table.md) · [使用与新增指南](guide.md) · [模型拼接规范](../3d-asset-list.md) · [美术方向](../art-direction.md) · [编辑登记表](entries.ts)', '',
-    '海岛指默认的海雾汤庭（潮见岛）。旧版经营用 `?mode=classic`，工坊用 `?mode=grid&step=dual`。按 Ctrl+F 查中文名、ID、文件或状态。', '',
+    '本索引收录潮见岛、叠翠岛与配套制作工具。工坊用 `?mode=grid&step=dual`。按 Ctrl+F 查中文名、ID、文件或状态。', '',
     '已接入表示有代码使用位置。占位表示已有临时表现。可见条件见各行，画面质量、性能与授权需单独验收。', '',
     '启动 `npm run dev` 后打开 `/docs/art-assets/index.html` 可筛选、旋转模型和预览图标。查 Shader 请看[材质与特效](#材质与特效)及[实现说明](guide.md#shader)。', '',
     [...groups.keys(), 'GLB 规格'].map(g => '[' + g + '](#' + g.toLowerCase().replaceAll(' ', '-') + ')').join(' · '), '',

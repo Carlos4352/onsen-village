@@ -75,21 +75,10 @@ export class Scenery {
       }
     }
     const shrub=(x:number,y:number,z:number,s:number,plum=false)=>{
-      const colors=plum?[0xbd535d,0xe78b89,0xfeaf94,0xfac5a7]:[0x264d43,0x426951,0x7d944c,0x95b856];
-      base.draw(kit.bar,0x613a29,x,y+.5*s,z,.128*s,1.05*s,.13*s);
-      for(let n=0;n<7;n++){
-        const a=n*2.4,ox=Math.cos(a)*.28*s,oz=Math.sin(a)*.29*s;
-        const rad=s*(.72-n*.028);
-        base.draw(kit.rock,colors[n%4],x+ox,y+s*(.86+.077*n),z+oz,rad,rad*.89,rad*1.18,a,.27);
-        if(n%2)base.draw(kit.bar,0x70412a,x+ox*.45,y+.82*s,z+oz*.45,s*.065,s*.62,s*.065,a,-.63);
-      }
+      base.model(plum?'c04':'c05',x,y,z,x+z,s,s,s);
     };
     const pine=(x:number,y:number,z:number,s:number)=>{
-      base.draw(kit.bar,0x564239,x,y+s*.38,z,s*.065,s*.8,s*.065);
-      [0x1d4b45,0x2e6053,0x48785a,0x6b8a59].forEach((color,j)=>{
-        const r=s*(.63-.092*j);
-        base.draw(kit.cone,color,x+.02*j,y+s*(.4+j*.166),z,r,s*.53,r,j,.05);
-      });
+      base.model('c06',x,y,z,z,s,s,s);
     };
     // Keep all offshore props separate from the playable tiles. No sea-facing
     // tile variants or strings of pebbles along the buildable boundary.
@@ -102,14 +91,13 @@ export class Scenery {
       [w*.18,d*.92,1.3],[w*.92,d*.95,1.7],[-2.5,d*.68,1.7],[w+3,d*.38,1.25]];
     for(const [i,[origin,z,r]] of islets.entries()){
       const x=offshore(origin,z,r);
-      base.draw(kit.rock,0x4a6251,x,-.23,z,r*2.1,.93,r*1.58,i);
-      base.draw(kit.rock,0x738747,x,-.13,z,r*1.83,.98,r*1.55,i);
+      base.model('c07',x,0,z,i,r,1,r);
       if(i===2)shrub(x+1.03,.1,z-.56,.94,true);
       else if(i%3===1)pine(x,.18,z,1.9);
       else shrub(x,.18,z,r*.97,i%2===0);
       for(let j=0;j<6;j++){
         const a=2.4*j;
-        base.draw(kit.rock,0x667069,x+r*.9*Math.cos(a),-.23,z+r*.7*Math.sin(a),.65,.63,.68,j);
+        base.draw(kit.stone,j%2?0x6a725f:0x776d5b,x+r*.91*Math.cos(a),-.2,z+r*.73*Math.sin(a),.71,.75,.64,j);
       }
     }
     for(let i=0;i<23;i++) {

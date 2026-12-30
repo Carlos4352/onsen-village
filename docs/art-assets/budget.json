@@ -1,0 +1,522 @@
+[
+  {
+    "id": "B03",
+    "key": "lamp",
+    "name": "梨灯",
+    "source": 11227,
+    "triangles": 480,
+    "vertices": 496,
+    "materials": 1,
+    "bytes": 657432,
+    "version": "c11a415908c9",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "emissive",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "B04",
+    "key": "desk",
+    "name": "露天接待檐",
+    "source": 20795,
+    "triangles": 848,
+    "vertices": 1301,
+    "materials": 1,
+    "bytes": 1297936,
+    "version": "f6f0c6a4a82f",
+    "maps": [
+      {
+        "name": "base",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "normal",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "orm",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "emissive",
+        "width": 1024,
+        "height": 1024
+      }
+    ]
+  },
+  {
+    "id": "C01",
+    "key": "c01",
+    "name": "海风草",
+    "source": 20,
+    "triangles": 10,
+    "vertices": 20,
+    "materials": 1,
+    "bytes": 13360,
+    "version": "73c8c49a49b5",
+    "maps": [
+      {
+        "name": "base",
+        "width": 128,
+        "height": 128
+      },
+      {
+        "name": "normal",
+        "width": 128,
+        "height": 128
+      }
+    ]
+  },
+  {
+    "id": "C02",
+    "key": "c02",
+    "name": "米白野花",
+    "source": 111,
+    "triangles": 24,
+    "vertices": 37,
+    "materials": 1,
+    "bytes": 27544,
+    "version": "850abed7a449",
+    "maps": [
+      {
+        "name": "base",
+        "width": 128,
+        "height": 128
+      },
+      {
+        "name": "normal",
+        "width": 128,
+        "height": 128
+      }
+    ]
+  },
+  {
+    "id": "C03",
+    "key": "c03",
+    "name": "金黄野花",
+    "source": 111,
+    "triangles": 24,
+    "vertices": 37,
+    "materials": 1,
+    "bytes": 27064,
+    "version": "dd79bc6de722",
+    "maps": [
+      {
+        "name": "base",
+        "width": 128,
+        "height": 128
+      },
+      {
+        "name": "normal",
+        "width": 128,
+        "height": 128
+      }
+    ]
+  },
+  {
+    "id": "C04",
+    "key": "c04",
+    "name": "粉花树",
+    "source": 10896,
+    "triangles": 536,
+    "vertices": 690,
+    "materials": 1,
+    "bytes": 960552,
+    "version": "161f7ebbf2a6",
+    "maps": [
+      {
+        "name": "base",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "normal",
+        "width": 1024,
+        "height": 1024
+      }
+    ]
+  },
+  {
+    "id": "C05",
+    "key": "c05",
+    "name": "阔叶树",
+    "source": 9396,
+    "triangles": 536,
+    "vertices": 690,
+    "materials": 1,
+    "bytes": 885416,
+    "version": "634ef1d71ef6",
+    "maps": [
+      {
+        "name": "base",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "normal",
+        "width": 1024,
+        "height": 1024
+      }
+    ]
+  },
+  {
+    "id": "C06",
+    "key": "c06",
+    "name": "远景松树",
+    "source": 468,
+    "triangles": 328,
+    "vertices": 278,
+    "materials": 1,
+    "bytes": 107572,
+    "version": "046eb4cd401c",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "C07",
+    "key": "c07",
+    "name": "离岛基座",
+    "source": 1776,
+    "triangles": 438,
+    "vertices": 484,
+    "materials": 1,
+    "bytes": 318784,
+    "version": "067e26bb8cda",
+    "maps": [
+      {
+        "name": "base",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "normal",
+        "width": 1024,
+        "height": 1024
+      }
+    ]
+  },
+  {
+    "id": "C14",
+    "key": "c14",
+    "name": "三叶草",
+    "source": 45,
+    "triangles": 6,
+    "vertices": 12,
+    "materials": 1,
+    "bytes": 10360,
+    "version": "9b15266a0b1c",
+    "maps": [
+      {
+        "name": "base",
+        "width": 128,
+        "height": 128
+      },
+      {
+        "name": "normal",
+        "width": 128,
+        "height": 128
+      }
+    ]
+  },
+  {
+    "id": "G01",
+    "key": "g01",
+    "name": "海松",
+    "source": 4912,
+    "triangles": 550,
+    "vertices": 666,
+    "materials": 1,
+    "bytes": 798620,
+    "version": "8b8c9632072e",
+    "maps": [
+      {
+        "name": "base",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "normal",
+        "width": 1024,
+        "height": 1024
+      }
+    ]
+  },
+  {
+    "id": "G02",
+    "key": "g02",
+    "name": "绣球花",
+    "source": 4079,
+    "triangles": 540,
+    "vertices": 784,
+    "materials": 1,
+    "bytes": 704288,
+    "version": "24cf0594e7be",
+    "maps": [
+      {
+        "name": "base",
+        "width": 1024,
+        "height": 1024
+      },
+      {
+        "name": "normal",
+        "width": 1024,
+        "height": 1024
+      }
+    ]
+  },
+  {
+    "id": "G03",
+    "key": "g03",
+    "name": "翠竹",
+    "source": 2544,
+    "triangles": 460,
+    "vertices": 612,
+    "materials": 2,
+    "bytes": 187596,
+    "version": "8fa0320c277e",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "G04",
+    "key": "g04",
+    "name": "苔石组",
+    "source": 1952,
+    "triangles": 458,
+    "vertices": 498,
+    "materials": 2,
+    "bytes": 444780,
+    "version": "884a69a29b5a",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "G05",
+    "key": "g05",
+    "name": "手水钵",
+    "source": 1824,
+    "triangles": 474,
+    "vertices": 424,
+    "materials": 2,
+    "bytes": 279268,
+    "version": "a3b36ff2f692",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "G06",
+    "key": "g06",
+    "name": "木长凳",
+    "source": 400,
+    "triangles": 180,
+    "vertices": 360,
+    "materials": 1,
+    "bytes": 92248,
+    "version": "9c8f71a9acca",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "G07",
+    "key": "g07",
+    "name": "朱伞",
+    "source": 2516,
+    "triangles": 392,
+    "vertices": 466,
+    "materials": 1,
+    "bytes": 229152,
+    "version": "459e8b8ff95e",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "G08",
+    "key": "g08",
+    "name": "竹篱",
+    "source": 1568,
+    "triangles": 356,
+    "vertices": 474,
+    "materials": 1,
+    "bytes": 64232,
+    "version": "816bfc61f241",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "G09",
+    "key": "g09",
+    "name": "汤旗",
+    "source": 1380,
+    "triangles": 356,
+    "vertices": 459,
+    "materials": 1,
+    "bytes": 151112,
+    "version": "5bd385f454a5",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  },
+  {
+    "id": "G10",
+    "key": "g10",
+    "name": "纸灯",
+    "source": 1226,
+    "triangles": 360,
+    "vertices": 380,
+    "materials": 1,
+    "bytes": 152144,
+    "version": "f0205032df68",
+    "maps": [
+      {
+        "name": "base",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "normal",
+        "width": 512,
+        "height": 512
+      },
+      {
+        "name": "orm",
+        "width": 512,
+        "height": 512
+      }
+    ]
+  }
+]

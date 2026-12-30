@@ -52,17 +52,22 @@ async function show(e, mode = 'raw') {
     link.href = '../../' + e.file
     if (!guide) link.download = ''
   }
+  const sample = { avatar: 'B05', spade: 'B06', bucket_fill: 'B07', 'edition.map': 'E01' }[e.id]
+  if (sample && index in localFiles) {
+    const link = text(refs, 'a', '查看 ' + sample + ' 分册静帧')
+    link.href = index + '#' + sample
+  }
   if (e.file) text(refs, 'code', e.file)
   for (const [path, marker] of e.refs ?? []) text(refs, 'code', path + '　→　' + marker)
   preview.replaceChildren()
   if (e.icon) preview.innerHTML = icon(e.icon)
-  else if (e.file?.endsWith('.glb') && e.file.startsWith('public/')) {
+  else if (e.model) {
     const hint = text(preview, 'span', '正在读取模型…')
     try {
       viewer ??= import('./viewer.js').then(module => module.createViewer(preview))
       const { display, backend } = await viewer
       if (!hint.isConnected) return
-      const url = e.model ? coastModelUrl(e.model, '../../') : '../../' + e.file.slice('public/'.length)
+      const url = coastModelUrl(e.model, '../../')
       const label = await display(url, hint, mode)
       hint.textContent = backend + '　·　拖动旋转，滚轮缩放　·　' + label
     } catch (error) {

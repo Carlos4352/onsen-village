@@ -26,7 +26,6 @@ const sea = renderer + 'coastSea.ts'
 const motion = renderer + 'coastMotion.ts'
 const attendant = renderer + 'coastAttendant.ts'
 const scene = renderer + 'coastRenderer.ts'
-const classic = renderer + 'index.ts'
 const lab = 'src/app/gridLab.ts'
 const coast = '海岛'
 const project = '项目源码'
@@ -35,7 +34,6 @@ const generated = '程序造型'
 const fx = '材质与特效'
 const ui = '界面与样式'
 const source = '制作源与导出'
-const legacy = '旧版经营'
 
 function model(id: string, name: string, path: string, use: string): Entry {
   const refs: Entry['refs'] = [[path, "'" + id + "'"]]
@@ -47,7 +45,7 @@ function model(id: string, name: string, path: string, use: string): Entry {
   return {
     group: models, id, model: id, name, mode: id === 'ground' ? '海岛、工坊' : coast,
     status: '已接入', file: 'public/assets/coast/' + id + '-lod1.glb', refs, use,
-    origin: id === 'ground' || id.startsWith('bank_') ? '项目声明原创 · 制作源在库' : '项目声明原创 · 制作源另存'
+    origin: !['moss','pail'].includes(id) ? '项目声明原创 · 制作源在库' : '项目声明原创 · 制作源另存'
   }
 }
 
@@ -74,7 +72,7 @@ function plan(id: string, name: string, use: string, status: Entry['status'] = '
     refs: [['docs/3d-asset-list.md', id]] }
 }
 
-// These independent adapters use the same ten GLBs. Keep the files explicit
+// These independent adapters use ten of the 28 packaged GLBs. Keep the files explicit
 // so that a new renderer or icon in either edition still requires review.
 function squareSet(group: string, id: string, name: string, use: string,
                    refs: [path: string, marker: string][]): Entry {
@@ -102,46 +100,54 @@ export const entries: Entry[] = [
     ['src/ui/coastGarden.ts', 'function gardenPicker'], ['src/ui/coastLabels.ts', 'function labelSlot'],
     ['src/ui/coastVisitors.ts', 'class CoastVisitors'],
   ]),
-  model('ground', '草地母件', terrain, '四角权重变形，保留两条中线。草纹、法线与粗糙度共用世界坐标，同高草地连成整片。'),
+  model('ground', '草地母件', terrain, 'A01。工坊与海岛同取 GrassRest 的四角权重，保留两条中线。折叶草纹、法线与粗糙度共用世界坐标，同高草地连成整片。'),
   model('bank_straight', '直岸', terrain, '沿岸为 +X，向水为 +Z。分层砌面、湿线及磨圆压顶共用断面。'),
-  model('bank_concave', '凹角岸', terrain, '水域标称 90°，按实际夹角圆弧过渡，沿弧长铺色。'),
-  model('bank_convex', '凸角岸', terrain, '水域标称 270°，内侧避让草皮，与直岸共用接缝截面。'),
+  model('bank_concave', '凹角岸', terrain, '水域标称 90°，按实际夹角圆弧过渡。实拼用直岸材质，沿弧长铺色。'),
+  model('bank_convex', '凸角岸', terrain, '水域标称 270°，内侧避让草皮。实拼与直岸共用材质及接缝截面。'),
   model('bank_ladder', '木梯', terrain, '一米刚性槽口，自带封端和背板。连续拱扶手、缠绳与四级杉木踏板。'),
   model('bank_steps', '石阶', terrain, '重复点梯位切换，一体挤出倒角踏步，检查下水侧净空，禁止缩放。'),
-  model('lamp', '梨灯／石灯', renderer+'garden/index.ts', '用 7 放置，等比 0.71。码头另有两盏，等比 0.68。'),
-  model('desk', '露天接待檐', sea, '远岛布景，等比 0.66，无室内或前台操作。'),
+  model('lamp', '梨灯／石灯', renderer+'garden/index.ts', 'B03 自带法线与暖纸自发光。按 7 放置，等比 0.71。码头另有两盏，等比 0.68。'),
+  ...[['c01','海风草'],['c02','米白野花'],['c03','金黄野花'],['c14','三叶草']].map(([id,name])=>
+    model(id,name,library,'同高草地和石板路边的小型植被，复用实例色和 UV0 烘焙贴图。')),
+  ...[['c04','粉花树'],['c05','阔叶树'],['c06','远景松树'],['c07','离岛基座']].map(([id,name])=>
+    model(id,name,sea,'远岛与远山实例，标准档和低档共用带切线法线的低模。')),
+  ...[['g01','海松'],['g02','绣球花'],['g03','翠竹'],['g04','苔石组'],['g05','手水钵'],
+      ['g06','木长凳'],['g07','朱伞'],['g08','竹篱'],['g09','汤旗'],['g10','纸灯']].map(([id,name])=>
+    model(id,name,renderer+'garden/index.ts','整件软边低模，含内嵌底色和切线法线。按 7 摆放，Q 旋转。庭园补充库见 07 分册。')),
+  model('desk', '露天接待檐', sea, 'B04 远岛布景，等比 0.66，无室内或前台操作。木柱、檐口和台上物合计按整件计数。'),
   model('moss','芽冠苔灵',motion,'当前来客使用 B01，按真实行程候车、行走、入浴与回站。'),
   code(fx,'halo','苔灵光环',motion,'const halo=new T.Mesh(kit.ring','B12 在苔灵头顶独立绘制，取色由地图与来客编号确定。'),
-  code(generated,'gardenPainter','庭院局部坐标与旋转',renderer+'garden/painter.ts','class GardenPainter','把整件庭院装饰的局部坐标转换为实例批次。'),
-  code(generated,'visitor','短角灵客草案',renderer+'garden/visitor.ts','function createVisitor','人形方案待单独讨论，当前沿用苔灵。',coast,'未接入'),
+  code(generated,'gardenPainter','庭院局部坐标与旋转',renderer+'garden/painter.ts','class GardenPainter','把源件的局部坐标转换为烘焙前的实例批次。','离线','制作工具'),
   code(ui,'activity','营业动态','src/ui/coastActivity.ts','class CoastActivity','到站、离岛、候客原因和逐笔付款。'),
-  code(ui,'lens','现场镜头调节','src/ui/coastCameraPanel.ts','class CoastCameraPanel','按 C 实时调节视野、眼高、视距、越肩后距与灵敏度。用 ?preview=camera 看池畔试镜。'),
+  code(ui,'lens','现场镜头调节','src/ui/coastCameraPanel.ts','class CoastCameraPanel','按 C 实时调节视野、眼高、视距与灵敏度。用 ?preview=camera 看池畔试镜。'),
   code(ui,'wishes','心愿气泡与逐客账单','src/ui/coastVisitors.ts','class CoastVisitors','跟随位置显示心愿、满意度和实际付款。'),
   code(ui,'labels','头顶气泡和池号避让','src/ui/coastLabels.ts','function layoutLabels','先排付款和心愿，再排池号。避开准星与界面面板。'),
   code(ui,'gardenMenu','庭院装饰目录','src/ui/coastGarden.ts','function gardenPicker','7 选择装饰，Q 旋转。'),
   ...([['bamboo','翠竹'],['pine','海松'],['hydrangea','绣球花'],['rockery','苔石组'],['basin','手水钵'],
     ['bench','木长凳'],['parasol','朱伞'],['fence','竹篱'],['banner','汤旗'],['lantern','纸灯']]).map(([id,name],i)=>
-    code(generated,'garden.'+id,name,renderer+'garden/'+(i<5?'nature':'furniture')+'.ts','function '+id,'按 7 选择，空地预览或放置，Q 旋转。')),
-  model('pail', '木桶', attendant, '按 3 持桶，桶内水面跟随水量，换工具保留桶水。'),
+    code(generated,'garden.'+id,name+'原件',renderer+'garden/'+(i<5?'nature':'furniture')+'.ts','function '+id,'采集新版装饰高模，重拓后再生成 UV0 图集。','离线','制作工具')),
+  model('pail', '木桶', attendant, 'B02。按 3 持桶，换工具保留桶水。'),
+  code(fx, 'bucket_fill', '桶内水面', attendant, 'this.fill=new T.Mesh', 'B07。显示实际水量，空桶隐藏，满桶液面高 0.28 米。'),
 
   code(generated, 'terrace_turf', '斜切草皮与干池角', 'square/'+renderer+'squareTerrain.ts', 'function splitTurf(', '复用 A01 顶点权重。沿对角线拆成两个等面积面，池角保留干侧草皮。', '叠翠岛'),
   code(generated, 'terrace_walls', '台地断面与坡道', 'square/'+renderer+'squareTerrain.ts', 'function buildCliffs(', '相邻两岸按真实高差补墙。坡面石板顺坡抬升，保留连接口。', '叠翠岛'),
   code(generated, 'terrace_support', '临崖池岸托脚', 'square/'+renderer+'squareTerrain.ts', 'function supportBank(', '沿悬空的岸段底部增加窄阶托脚，避开水面与刚性梯槽。', '叠翠岛'),
   code(generated, 'terrace_garden', '台地松竹与花丛', 'square/'+renderer+'squareTerrain.ts', 'function wildGarden(', '按种子沿高台疏植，避开坡道、斜崖、池边、站台和探泉区。', '叠翠岛'),
-  code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组母件，按 shoulders 调过渡色。'),
-  code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '检查直边、斜切、较急转角的过渡和连坑土壁。'),
+  code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组 A01 母件，世界坐标分出草叶明暗，按 shoulders 调池缘过渡色。'),
+  code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '四边由顶面经三段弧面过渡到土壁。检查错层收口、对角分隔和回填。'),
   code(generated, 'soil_bridge', '对角坑之间的草皮', renderer+'coastDual.ts', 'class TurfBridges', '只共一个交点的坑分别收口，顶面沿用邻接草地材质。'),
   code(generated, 'bank_fit', '岸件扫掠与贴图', masonry, 'bank(g:T.BufferGeometry', '按实际岸线变形，逐层测弧长。梯槽由独立刚性件接管。'),
   code(generated, 'path', '石板路与路口', masonry, 'function pavedPath', '按 4 从站台拖动。六类路口共用圆角中心板和分缝接板，接板避让池岸。'),
-  code(generated, 'grass_tuft', '草簇与小花', terrain, 'batch.draw(kit.tuft', '在远离池沿、未开挖、无铺装的普通草地观察。'),
-  code(generated, 'islets', '远岛、灌木与松树', sea, 'const shrub', '缩远俯视，低档减少远景松树。'),
+  code(generated, 'grass_tuft', '草簇与小花', terrain, 'batch.herb(', 'C01–C03、C14。在远离池沿、未开挖、无铺装的草地按地图种子散布。'),
+  code(generated, 'plant_geometry', '庭园花木与石钵造型', renderer+'garden/botany.ts', 'function botanicalMesh', 'C01–C07、C14 和 G01–G05 的烘焙源件。用叶缘剪影、折叶和顶点色造型。','离线','制作工具'),
+  code(generated, 'verge', '石路土边与庭园接触暗部', renderer+'coastVerge.ts', 'class LawnDetail', 'D01–D06 周围按路板外轮廓染土，沿过渡带散布短簇三叶草。拆除后还原颜色。'),
+  code(generated, 'islets', '远岛、灌木与松树', sea, 'const shrub', 'C04–C07。缩远俯视，低档降低远景松树数量。'),
   code(generated, 'station', '站台、引桥与双轨', sea, 'for(const z of [railZ', '沿海侧查看 pier 木栈桥和 rail 轨枕，站位跟随地图。'),
   code(generated, 'train_box', '海上列车', sea, 'this.train=new', '按时刻表移动的单盒体，供到站和路线验证。', coast, '占位'),
-  code(generated, 'avatar', '斗笠苦工', attendant, 'body.build(', '俯视和越肩显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。'),
-  code(generated, 'spade', '长柄铲', attendant, 'function makeTool', '按 1 挖掘，第一人称与越肩共用八种手持工具。'),
+  code(generated, 'avatar', '斗笠苦工', attendant, 'body.build(', 'B05。俯视显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。'),
+  code(generated, 'spade', '长柄铲', attendant, 'function makeTool', 'B06。按 1 挖掘。握点为原点，铲头朝局部 +Y，三个视角共用网格。'),
 
-  code(fx, 'batch', '实例材质与颜色缓存', library, 'readonly shade', 'Batch.draw 使用平面着色，material(color) 缓存标准材质。'),
-  code(fx, 'light', '备用基础材质', library, 'readonly light=', '仅找到创建和释放，未见绘制调用。', coast, '未接入'),
+  code(fx, 'batch', '实例材质与颜色缓存', library, 'readonly shade', 'Batch 按几何合批，植被、庭石保留顶点色与法线，其余基础件使用平面着色。'),
   code(fx, 'grass', '草地底色与地表材质', terrain, 'this.grass=paint.clone()', '继承 ground 的底色、切线法线、遮蔽和粗糙度，地块叠加顶点色。'),
   code(fx, 'pool_water', '池水与污损', terrain, 'water.material.color', '砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。'),
   code(fx, 'sea_water', '海面渐变和碎光', sea, 'function ocean', '按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。'),
@@ -152,7 +158,7 @@ export const entries: Entry[] = [
   code(fx, 'travel', '灵客行动', motion, 'function traveler', '按实际路径、候客、入池与付款回程阶段驱动。'),
   code(fx, 'sun', '日光、天空光、阴影与海雾', scene, 'const sun=', '高档启用方向光阴影。现场按 C 调整远景视距。'),
   code(fx, 'overlay', '选格、描边与双网格', scene, 'setGridOverlay(', '格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。'),
-  code(fx, 'field_camera', '第一人称与越肩镜头', renderer+'coastCamera.ts', 'function frameField', '共享地面交点，切换 V 校验角色眼高、工具和准星。'),
+  code(fx, 'field_camera', '第一人称镜头', renderer+'coastCamera.ts', 'function frameField', '保留地面交点，用 C 校验角色眼高、工具和准星。'),
   code(fx, 'terrace_camera', '方格俯视镜头与拾取', 'square/'+renderer+'terraceView.ts', 'function frameTerraceMap(', '八向正交镜头。射线可选高低半格与斜切断面。', '叠翠岛'),
   code(fx, 'terrace_preview', '半格与池角预览', 'square/'+renderer+'terraceView.ts', 'class TerraceOverlay', '标明高低侧或水陆侧，按 Q 轮换方向。方格与对偶格线均跟随台地。', '叠翠岛'),
   code(fx, 'camera', '俯视镜头构图', renderer+'coastCamera.ts', 'function frameMap', '调整正交取景和缩放，检查全岛边界。'),
@@ -166,30 +172,20 @@ export const entries: Entry[] = [
   code(ui, 'grid', '主格工坊示意图', lab, 'function inspect', '第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。', '工坊'),
   code(ui, 'dual', '对偶试铺与扇区图', 'src/app/dualLab.ts', 'class DualLab', '第 5 步切材料、点交点检查扇区。', '工坊'),
   code(ui, 'grid_style', '工坊界面样式', 'src/app/gridLab.css', '.quad-lab', '调整图例、试铺面板和图形样式。', '工坊'),
-  code(ui, 'classic_hud', '旧版面板、账本与字符图标', 'src/ui/hud.ts', 'function mountHud', 'Tab 查账，图标用文字和系统字形。', legacy),
-  code(ui, 'classic_style', '旧版面板样式', 'src/ui/hud.css', '.onsen-hud-root', '主入口也导入此表，旧版 HUD 使用其组件。', legacy),
-  code(ui, 'waypoint', '旧版方向标与动作条', 'src/app/runtime.ts', 'const waypoint', '方向、助行、建造按钮和距离提示，样式在 style.css。', legacy),
 
   icon('dig', '挖掘', '工具栏 1', true), icon('build', '砌池', '工具栏 2', true),
   icon('bucket', '木桶', '工具栏 3 和桶量提示', true), icon('road', '铺路', '工具栏 4', true),
   icon('erase', '拆填', '工具栏 5', true), icon('entry', '梯位', '工具栏 6', true),
-  icon('lamp', '庭院装饰', '工具栏 7', true), icon('brush', '刷洗', '工具栏 8，无独立手持刷模型', true),
+  icon('lamp', '庭院装饰', '工具栏 7', true), icon('brush', '刷洗', '工具栏 8，手持刷由 coastAttendant.ts 的 makeTool 生成', true),
   icon('steam', '温泉', '标题标志'), icon('coin', '铜钱', '资金栏'),
   icon('train', '列车', '时刻表'), icon('eye', '视角', 'V 切换按钮'),
   icon('menu', '菜单', '打开手记'), icon('close', '关闭', '手记右上角'),
   icon('pause', '暂停', '运行中显示'), icon('play', '继续', '暂停后显示'),
 
-  code(legacy, 'backdrop', '地表与远山', classic, 'private makeBackdrop', '开局远景，方格地形批次在 syncTerrain。', legacy),
-  code(legacy, 'house', '汤屋、门帘与灯笼', classic, 'private makeBathhouse', '前院看双层檐、门窗与石灯。', legacy),
-  code(legacy, 'garden', '庭石、树木与泉眼', classic, 'private makeGarden', '找冒汽石圈，玩家放置的树由 syncDecorations 生成。', legacy),
-  code(legacy, 'hands', '手臂、铲与桶', classic, 'private makeFirstPersonHands', '第一人称挖掘和倒水，使用旧版程序模型。', legacy),
-  code(legacy, 'pools', '自由形池、岸石与岛台树', classic, 'private syncPools', '俯视画池，池水按水质变色、按水量改变透明度。', legacy),
-  code(legacy, 'guests', '胶囊灵客', classic, 'private syncGuests', '开门迎客后出现，按入浴状态切换颜色。', legacy),
-  code(legacy, 'pipes', '管线', classic, 'private syncPipes', '接通后在相邻格之间画圆柱管段。', legacy),
-  code(legacy, 'materials', '木、漆、石、苔、纸、瓦、水与汽', classic, 'const mats', '共享标准材质及半透明蒸汽，灯光和雾在 init。', legacy),
-  code(legacy, 'preview', '建造预览', classic, 'setBuildPreview(points:readonly', '画池时检查有效与无效轮廓填色。', legacy),
-  code(legacy, 'animation', '蒸汽、池波、灵客和工具动画', renderer+'motion.ts', 'class SceneMotion', '登记对象后由 update 驱动，释放时注销。', legacy),
-
+  { group: source, id: 'lamp_high', name: '梨灯烘焙原件', mode: '离线', status: '制作工具',
+    file:'art-source/lamp-high.glb',use:'原件和吊灯挂点，供 B03 重烘焙。',origin:'项目原创高模' },
+  { group: source, id: 'desk_high', name: '接待檐烘焙原件', mode: '离线', status: '制作工具',
+    file:'art-source/desk-high.glb',use:'保留远岛 B04 原始十组材质，供重烘焙。',origin:'项目原创高模' },
   { group: source, id: 'GrassRest', name: '草地原型', mode: '离线', status: '制作工具',
     file: 'art-source/ground-template.blend', use: 'Blender 中编辑四个 CAGE 顶点组，保持水平面、UV 和中线。', origin: '项目声明原创' },
   { group: source, id: 'quad_template', name: '母件导出脚本', mode: '离线', status: '制作工具',
@@ -201,24 +197,23 @@ export const entries: Entry[] = [
   { group: source, id: 'tile_glb', name: '地块模型打包', mode: '离线', status: '制作工具',
     file: 'art-source/tile-glb.mjs', use: '封装双 UV、权重、扫掠参数、切线、锚点和内嵌贴图。', origin: project },
 
-  edition('readme', '模型库说明', 'README.md', '总文件、六个编辑分册和来源说明。'),
-  edition('index', '模型图鉴', 'index.html', '按编号、模型、子对象及用途检索 64 条记录，可离线查看。'),
+  edition('readme', '模型库说明', 'README.md', 'A–E 基础库总文件、五个编辑分册和来源说明。含 G01–G10 的庭园低模另见补充库。'),
+  edition('index', '模型图鉴', 'index.html', '按编号、模型、子对象及用途检索 49 条记录，可离线查看。'),
   edition('table', '模型对照表', 'model-index.xlsx', '分册、对象、挂点、顶点组、实景分层及转角复用关系。'),
-  edition('all', 'Blender 总文件', '00-onsen-all.blend', '图鉴和六个编辑场景。整个集合可在资产浏览器里按原尺寸复用。'),
-  edition('catalogs', '资产浏览器分类', 'blender_assets.cats.txt', '与总文件放在同一目录，按六个分类浏览集合。'),
+  edition('all', 'Blender 总文件', '00-onsen-all.blend', '图鉴和五个编辑场景。整个集合可在资产浏览器里按原尺寸复用。'),
+  edition('catalogs', '资产浏览器分类', 'blender_assets.cats.txt', '与总文件放在同一目录，按五个分类浏览集合。'),
   edition('land', '01 地表与池岸', '01-ground-banks.blend', 'A01 至 A07，含草地四边面原稿、运行网格、岸件和入口。'),
-  edition('people', '02 角色、道具与水效', '02-people-props.blend', 'B01 至 B12，含木桶、灯、接待檐和水效。B01 苔灵、B12 独立光环供核对。B05、B06 是旧比例店主与工具的历史静帧。'),
+  edition('people', '02 角色、道具与水效', '02-people-props.blend', 'B01 至 B12，含木桶、灯、接待檐和水效。B01 苔灵、B12 独立光环供核对。B05 店主、B06 长柄铲和 B07 桶内水面对应 coastAttendant.ts。'),
   edition('scenery', '03 植被、车站与远景', '03-island-scenery.blend', 'C01 至 C13，含草簇、野花、树木、离岛、引桥和列车。'),
   edition('samples', '04 道路、挖坑与成池', '04-terrain-samples.blend', 'D01 至 D16，检查路口、同高草地、错层坑、两种入口和连池。'),
-  edition('map', '05 潮见岛实景', '05-island-map.blend', 'E01，地图 1 的 284 个地块及配景，按九个集合分层。'),
-  edition('classic', '06 旧版经营模型', '06-classic.blend', 'F01 至 F15，旧版汤屋、庭院、环石泉眼和自由形池等独立归档。'),
+  edition('map', '05 潮见岛实景', '05-island-map.blend', 'E01，地图 1 的 284 个地块及配景，按九个集合分层。第 09 层包含 B05 与 B06。'),
 
   plan('bank_cap_L/R', '可互换梯槽端盖', '两种入口已封端，独立替换件预留。'),
   plan('bank_short', '半段岸', '当前裁配直岸。'),
   plan('bank_trim', '斜边收口', '当前依靠转角截面贴合。'),
   plan('rock_S/M/L', '三档景石各三款', '仅作独立布景预留，池岸和泉眼不铺景石。', '暂缓'),
   plan('fern', '蕨草三款', '现有草簇不能计入交付。'),
-  plan('pine', '岛松两款', '现有远景为程序松树。'),
+  plan('pine', '岛松两款', '现有 C06 远景松树和 G01 海松使用烘焙低模。其余岛松变体另计。'),
   plan('deck', '观景台', '现有码头引桥另计。'),
   plan('bank_dry_spillway', '溢口', '水路规则待定。', '暂缓'),
   plan('channel', '水渠', '暂无海岛地表水路。', '暂缓'),

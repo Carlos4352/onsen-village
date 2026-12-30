@@ -1,10 +1,11 @@
 import type {GridOverlay} from '../adapters/renderer/coastRenderer';
-import {poolName,previewTitles,type CoastMode,type Waypoint,type Preview} from '../app/coastField';
+import {poolName,previewTitles,type CoastMode,type GardenMode,type Waypoint,type Preview} from '../app/coastField';
+import {mapRestriction,type CoastSession} from '../application/coastSession';
 import {CoastActivity} from './coastActivity';
 import {gap,sub} from '../domain/quadGrid';
 import {tools,bucketPreview,constructionPreview,type roadWork,discardError,type CoastTool,type CoastView} from '../domain/coast';
 import type {Tile,Vec2} from '../domain/types';
-import {same} from '../domain/tilemap';
+import {key,same} from '../domain/tilemap';
 import {decorations,type DecorationId} from '../domain/decorations';
 import {gardenPicker,selectDecoration} from './coastGarden';
 import {CoastVisitors,type ProjectGuest} from './coastVisitors';
@@ -19,13 +20,13 @@ const labels:Record<CoastTool,[string,string]>={
   road:['铺路','沿金点按 F 铺到梯前 · 俯视可用左键拖动'],
   erase:['拆填','点一下拆路、移除装饰或回填 · 拆池需再点确认'],
   entry:['梯位','点池内靠岸的一侧 · 重复点切石阶、恢复自动'],
-  lamp:['装饰','选择庭院装饰 · Q 旋转 · 点空地放置'],
+  lamp:['建造','选择庭院装饰 · Q 旋转 · 点空地放置'],
   brush:['刷洗','灵客出浴后点池子清理'],
 };
 type Pool=CoastView['pools'][number];
 interface State {
   tool:CoastTool;mode:CoastMode;reachError?:string;speed:number;paused:boolean;
-  decoration:DecorationId;turn:number;decorationError?:string;
+  decoration:DecorationId;turn:number;garden?:GardenMode;stroke:Tile[];facility?:ReturnType<CoastSession['inspect']>;
   focus?:Tile;hover?:Tile;walking:boolean;overlay:GridOverlay;road?:ReturnType<typeof roadWork>;guide?:Waypoint;
 }
 type Projection=(p:Vec2,y?:number)=>{x:number;y:number}|undefined;
@@ -118,13 +119,22 @@ export class CoastHud {
       </aside>
       <div class="co-toast" role="status" hidden></div>
       <div class="co-center" aria-hidden="true" hidden></div>
+      <div class="co-action" hidden></div>
       <footer class="co-dock">
         <div class="co-hint"></div>
-        <nav class="co-tools" aria-label="造园工具">${buttons}</nav>
+        <nav class="co-tools" aria-label="造园工具">${buttons}
+          <button data-act="move" title="选择已放置的装饰，再确认新位置"><kbd>9</kbd>${icon('build')}<span>移动</span></button>
+          <button data-act="cancel" hidden><kbd>Esc</kbd>${icon('close')}<span>取消</span></button>
+        </nav>
       </footer>
-      <div class="co-cameras"><button data-act="camera" class="co-view">${icon('eye')} <span class="co-mode"></span><kbd>V</kbd></button><button data-act="map" class="co-map">俯视 <kbd>M</kbd></button></div>
+      <div class="co-cameras"><button data-act="map" class="co-view">${icon('eye')} <span class="co-mode"></span><kbd>M</kbd></button></div>
       <div class="co-bucket">${icon('bucket')}<span></span></div>
       <dialog class="co-dialog"><div class="co-head"><b>潮见岛 · 手记</b><button data-act="close" aria-label="关闭">${icon('close')}</button></div>
+        <section class="co-facility" hidden><h3></h3><p></p><div class="co-options">
+          <button data-equip="bucket">拿木桶</button><button data-equip="brush">拿刷子</button>
+          <button data-equip="move">移动</button><button data-equip="erase">切到拆填</button>
+        </div></section>
+        <div class="co-book">
         <p>地图编号 ${seed}　·　${backend.toUpperCase()}　·　${preview?'仅保存镜头设置':'自动存档'}</p>
         <a class="tr-switch"><span>进入叠翠岛 · 方格试验版</span><small>两座岛分别保存进度 ↗</small></a>
         <h3 class="co-ledger-title">逐客账单</h3><div class="co-ledger"></div>
@@ -133,14 +143,15 @@ export class CoastHud {
         <p>灵客喜欢的大小与位置各算一项。两项都满足时赏钱最多。候客没有时限，满座后在站台等空位。动身占座，出浴付款让座，回站才可改岸。</p>
         <p class="co-rules"></p>
         <p>金色区域内藏有泉眼，挖中后继续挖到一米。泉上砌池会自流注入。远处挖半米再砌池，用桶从喷泉搬水。铺路连接站台和池岸，灵客才能入浴。</p>
-        <p>改建前可暂停迎客。入口工具点外岸切换木梯、石阶与自动选岸。刷洗清除污物。拆池会失去超出剩余池容的水。</p>
+        <p>第一人称下可暂停迎客，走近后用 6 调整木梯、石阶与自动选岸，或用 5 拆路、拆装饰、回填坑洞。拆池需再次确认，超出剩余池容的水会排出。</p>
         <h3>操作</h3>
-        <p>第一人称与越肩用 V 切换。点击画面后，移动鼠标即可转头。按住 Alt 或 Command 操作界面，松开继续转向。C 打开镜头调节，WASD 移动，滚轮抬头或低头。R 对准提示，E 走近，再按 E 取消。按 F 或左键操作准星处。</p>
-        <p>数字 1–8 切换工具，按住 F 铺路，7 选装饰，Q 旋转。装水后瞄准要补水的提水池，按 E 走近再按 F 倒水。再取一桶时，R 会优先看向上次补水的池。对着空地按 Shift + F 可倒空余水。空格暂停时间。</p>
-        <p>M 打开俯视或返回现场。俯视用滚轮缩放、右键平移、R 复位、G 依次显示对偶格、主格、隐藏网格线。</p>
+        <p>M 在第一人称和俯视之间切换。第一人称点击画面转头，按住 Alt 或 Command 操作界面。C 调镜头，WASD 移动，滚轮抬头或低头。R 对准提示，E 走近，再按 E 取消。F 或左键操作准星处。拿铲、桶或刷子时按 T 查看近处的池、泉眼或装饰。</p>
+        <p>仅第一人称可用 1 挖掘、3 拿桶、5 拆填、8 刷洗。空桶对泉眼打水，有水对池倒入，Shift + F 对空地倒空。按住 F 可连续铺路。空格暂停时间。</p>
+        <p>两边都能用 2 砌池、4 铺路、6 固定或移动梯位、7 建造、9 移动庭院装饰。Q 旋转，左键或 F 确认，Esc 取消。俯视用滚轮缩放、右键或 WASD 平移、R 回到店主、G 切换网格。铺路时左键拖过地格，松开提交。</p>
         <div class="co-options"><button data-act="service" class="co-service"></button><button data-act="save">保存进度</button>
           <button data-act="new">换岛重开</button><a class="co-classic">旧版经营</a>
           <button data-act="grid" class="co-grid"></button><a class="co-lab" target="_blank" rel="noopener">对偶网格工坊 ↗</a></div>
+        </div>
       </dialog>`;
     if(preview){
       root.dataset.preview=preview;
@@ -158,6 +169,10 @@ export class CoastHud {
     this.get('.co-classic').setAttribute('href',classic);
     this.get('.co-lab').setAttribute('href','?mode=grid&step=dual&seed='+seed);
     this.dialog=root.querySelector('dialog')!;
+    this.dialog.addEventListener('close',()=>{
+      this.get('.co-facility').hidden=true;
+      this.get('.co-book').hidden=false;
+    });
     this.toolbar=Array.from(root.querySelectorAll('button[data-tool]'));
     this.activity=new CoastActivity(this.get('.co-feed'),this.get('.co-events'));
     this.visitors=new CoastVisitors(this.get('.co-speech'),this.get('.co-latest'),this.get('.co-ledger'));
@@ -189,6 +204,19 @@ export class CoastHud {
     this.get('.co-waypoint i').style.transform='rotate('+(Math.atan2(d.x,-d.z)-yaw)+'rad)';
     this.set('.co-waypoint span',target.label+' · '+gap(at,target.point).toFixed(1)+' 米');
   }
+  showFacility(v:CoastView,target:NonNullable<State['facility']>){
+    this.get('.co-book').hidden=true;
+    this.get('.co-facility').hidden=false;
+    const item=target.kind==='item',p=target.kind==='pool'?target.pool:undefined;
+    this.set('.co-facility h3',item?decorations[target.item.decoration][0]:p?poolName(v,p):'泉眼');
+    this.set('.co-facility p',item?'先选择工具，回到现场后对准装饰确认。':p?
+      p.volume+' / '+p.capacity+' 升 · 水质 '+Math.floor(p.quality)+' · '+(p.waitReason??status[p.status]):
+      '可取 '+v.reserve+' 升 · 桶中 '+v.bucket+' 升');
+    this.get('[data-equip=bucket]').hidden=item;
+    this.get('[data-equip=brush]').hidden=!p||!!p.bathing||!(p.dirty||p.waste);
+    this.get('[data-equip=move]').hidden=this.get('[data-equip=erase]').hidden=!item;
+    this.dialog.showModal();
+  }
   showLedger(){
     this.dialog.showModal();
     this.get('.co-ledger-title').scrollIntoView({block:'nearest'});
@@ -206,7 +234,7 @@ export class CoastHud {
       if(labels.some(l=>l.anchor)){
         // Read before writing any transforms, even when the board grows a row.
         for(const selector of ['.co-center','.co-board','.co-brand','.co-guide','.co-top','.co-waypoint',
-          '.co-dock','.co-toast','.co-cameras','.co-bucket','.co-feed','.co-garden']){
+          '.co-dock','.co-toast','.co-cameras','.co-bucket','.co-feed','.co-garden','.co-action']){
           const rect=this.get(selector).getBoundingClientRect();
           if(rect.width&&rect.height)avoid.push(rect);
         }
@@ -220,10 +248,10 @@ export class CoastHud {
     }
   }
   update(v:CoastView,state:State){
-    const {tool,mode,speed,paused,hover,focus,walking}=state;
+    const {tool,mode,speed,paused,hover,focus,walking,garden,stroke,facility}=state;
     const field=mode!=='map';
-    selectDecoration(this.get('.co-garden'),tool==='lamp',state.decoration,state.turn);
-    this.get('.co-guide').hidden=tool==='lamp';
+    selectDecoration(this.get('.co-garden'),garden==='catalog',state.decoration,state.turn);
+    this.get('.co-guide').hidden=garden==='catalog';
     const pool=(t?:Tile)=>t?v.pools.find(p=>p.shape.cells.some(c=>same(c,t))):undefined;
     const {road,guide}=state,hoverPool=pool(hover);
     const plan=(tool==='dig'||tool==='build')&&hover&&!hoverPool?constructionPreview(v,hover):undefined;
@@ -243,12 +271,17 @@ export class CoastHud {
         '空桶先按 R 找泉眼，E 走近，F 取水。再按 R 回看要补水的池。';
     }
     if(road&&p?.candidates.length){
-      if(road.clear)help=field?'按 R 看向障碍，E 走近后用 5 拆填。清理完再按 4 继续铺路。':'清理路上的坑或装饰，再沿金点铺路。';
+      if(road.clear)help=field?'按 R 看向障碍，E 走近后用 5 拆填。清理完再按 4 继续铺路。':'用 9 移走装饰，或按 M 回第一人称，走近后用 5 拆填。';
       else if(!road.remaining.length)help='这段岸线没有可铺的路线。换一个梯位，或向站台一侧扩池。';
       else if(field)help='R 看下一处金点，E 绕开池岸走近，按 F 铺路。也可按住 F 边走边铺。';
     }
-    this.set('.co-number',number==='成'?'完成':number+' / 04');
-    this.set('.co-title',title);this.set('.co-instruction',help);
+    if(!field){
+      if(!v.source)help='按 M 回到第一人称，按 1 拿铲、E 走近金色区域，再按 F 挖掘。';
+      else if(tool==='entry')help='点池内靠岸的一侧固定或移动入口。按 M 回第一人称可调整样式或恢复自动选岸。';
+      else if(!road)help='7 建造 · 9 移动 · 4 铺路。右键或 WASD 平移，滚轮缩放，R 回到店主。';
+    }
+    this.set('.co-number',field?(number==='成'?'完成':number+' / 04'):'45°');
+    this.set('.co-title',field?title:v.source?'布置庭院':'先回现场探泉');this.set('.co-instruction',help);
     this.get('.co-progress').style.setProperty('--steps',String(Number(number)||4));
     this.set('.co-money',String(v.money.cashMon));
     this.set('.co-speed',speed+'×');
@@ -276,11 +309,11 @@ export class CoastHud {
     this.set('.co-service',v.open?'暂停迎客':'恢复迎客');
     this.set('.co-grid',state.overlay==='main'?'隐藏网格线　G':state.overlay==='dual'?'显示主网格　G':'显示对偶格　G');
     this.set('.co-bucket span',v.bucket+' / '+v.bucketCapacity+' 升');
-    this.set('.co-mode',mode==='first'?'越肩视角':'第一人称');
-    this.get('.co-map').firstChild!.textContent=field?'俯视 ':'返回现场 ';
+    this.set('.co-mode',field?'第一人称 → 俯视':'俯视 → 第一人称');
+    this.get('.co-service').hidden=!field;
     this.get('.co-center').hidden=!field;
     this.get('.co-center').classList.toggle('far',!!state.reachError);
-    this.set('.co-chapter span',field?(mode==='first'?'第一人称':'越肩视角'):'俯视造园');
+    this.set('.co-chapter span',field?'第一人称':'俯视');
     this.get('.co-pool').hidden=!p;
     if(p){
       this.set('.co-pool-name',poolName(v,p));
@@ -293,7 +326,7 @@ export class CoastHud {
       this.get('.co-meter i').style.left=p.minimum/p.capacity*100+'%';
       this.set('.co-depth','入浴需 '+p.minimum+' 升 · 水质 '+Math.floor(p.quality));
     }
-    let detail=walking?'正在提桶走近目标 · 右键取消':labels[tool][1];
+    let detail=labels[tool][1];
     const hole=v.holes.find(h=>hover&&same(h,hover));
     if(!walking&&hover){
       if(hoverPool&&tool!=='entry')detail=poolName(v,hoverPool)+' · '+hoverPool.shape.areaM2.toFixed(2)+' ㎡ · '+hoverPool.volume+' 升 · '+status[hoverPool.status];
@@ -308,11 +341,8 @@ export class CoastHud {
     }
     if(hoverPool&&hoverPool.status==='ready'&&hoverPool.waitReason)detail=detail.replace('可入浴','已满座');
     if(hoverPool)detail+=' · '+hoverPool.occupied+'/'+hoverPool.seats+' 席 · '+hoverPool.locations.join(' / ');
-    if(tool==='lamp')detail=decorations[state.decoration][0]+' · '+(state.decorationError??'点空地放置 · Q 旋转 · 5 拆除');
-    if(tool==='erase'&&hover){
-      const prop=v.lamps.find(t=>same(t,hover));
-      if(prop)detail='移除'+decorations[prop.decoration][0];
-    }
+    const prop=v.lamps.find(t=>hover&&same(t,hover));
+    if(tool==='erase'&&prop)detail='移除'+decorations[prop.decoration][0];
     const protectedShore=editing&&p?.busy;
     if(protectedShore)detail=plan?detail+' · 回站后可砌':poolName(v,p)+' · 等灵客回站再改岸';
     const quote=tool==='bucket'&&hover?bucketPreview(v,hover):undefined;
@@ -330,26 +360,51 @@ export class CoastHud {
       }else if(v.bucket)detail=hover&&!discardError(v,hover)?'对准池子倒水 · Shift + F 在此倒空':'对准池子倒水 · Shift + F 对空地倒空';
       else detail=emptyBucketHint(v,hoverPool);
     }
+    const moving=garden==='select'||garden==='move';
+    const placing=garden==='place'||garden==='move';
+    const route=[...new Map(stroke.map(t=>[key(t),t])).values()];
     if(field){
       if(tool==='road')detail=road?.clear?'R 对准障碍 · 先用 5 拆填':road?.remaining.length?
         '按住 F 沿金点铺路 · R 看下一个落点':p?.route?'已接通 · 继续铺路或切换工具':help;
       if(!hover)detail='稍微低头，瞄准岛上的地面';
       else if(tool==='bucket'&&!quote&&guide&&state.reachError)detail=v.bucket?
         '瞄准池子 · 或按 R 看推荐位置':'R 看向泉眼 · E 走近取水';
-      else if(state.reachError&&quote?.liters!==0)detail='距离过远 · 按 E 走近'+
-        (delivery?poolName(v,delivery):guide?.label==='取水'?'泉眼':guide?.label??'准星处');
-      else if(tool!=='road'&&(tool!=='bucket'||quote?.liters)&&(!protectedShore||tool==='dig'&&plan))detail='F　'+detail;
+      else if(state.reachError)detail=state.reachError;
       if(state.reachError&&road?.remaining.length)detail+=' · R 对准金点';
       if(state.reachError&&road?.clear)detail+=' · R 对准障碍';
-      if(walking)detail='正在绕行走近 · E、WASD 或转头取消';
     }
+    if(!field&&state.reachError)detail=state.reachError;
+    if(!field&&tool==='entry'&&!state.reachError)detail='点池内靠岸的一侧固定或移动入口 · 保留原样式';
+    if(!field&&tool==='road'&&v.source&&(!state.reachError||hover&&v.roads.some(t=>same(t,hover))))
+      detail='左键拖动预览石路 · 松开铺设';
+    if(route.length)detail='途经 '+route.length+' 格 · 松开铺设 · Esc 取消';
+    if(garden==='idle')detail=hoverPool?mapRestriction('brush')!:prop?decorations[prop.decoration][0]+' · 9 移动':'7 建造 · 9 移动 · 4 铺路';
+    if(garden==='catalog')detail='选择庭院装饰 · Esc 取消';
+    if(garden==='select')detail=state.reachError??(prop?'选取'+decorations[prop.decoration][0]+' · 左键或 F 确认':'指向已放置的庭院装饰');
+    if(placing)detail=(moving?'移动':'建造')+' · '+decorations[state.decoration][0]+' · '+
+      (state.reachError??(hover?'左键或 F 确认 · Q 旋转':'指向岛上平地'))+' · Esc 取消';
+    if(!field&&!v.source)detail='按 M 返回第一人称 · 挖出泉眼后再布置庭院';
+    if(walking)detail='正在绕行走近 · E、WASD 或转头取消';
+    const verbs={dig:'挖掘',brush:'清理',build:'砌池',bucket:quote?.liters?quote.intent==='fill'?'打水':'倒水':'',
+      road:'铺路',entry:'调整梯位',erase:hoverPool?'拆池':'拆填',lamp:placing?moving?'确认移动':'放置':garden==='select'&&prop?'选取':''};
+    const tips=[];
+    if(field&&hover&&!walking&&!state.reachError&&verbs[tool])tips.push('F '+verbs[tool]);
+    if(facility)tips.push('T 查看'+(facility.kind==='item'?decorations[facility.item.decoration][0]:facility.kind==='pool'?poolName(v,facility.pool):'泉眼'));
+    this.get('.co-action').hidden=!tips.length;
+    this.set('.co-action',tips.join('　'));
     this.set('.co-hint',detail);
-    for(const btn of this.toolbar)btn.setAttribute('aria-pressed',String(tool===btn.dataset.tool));
-    const rev=[v.revision,tool,mode,p?.id,guide?.poolId,!!v.source].join('/');
+    for(const btn of this.toolbar){
+      btn.hidden=!field&&!!mapRestriction(btn.dataset.tool as CoastTool);
+      if(btn.dataset.tool==='entry')btn.title=field?labels.entry[1]:'点池内靠岸的一侧固定或移动入口，保留原样式';
+      btn.setAttribute('aria-pressed',String(!moving&&garden!=='idle'&&tool===btn.dataset.tool));
+    }
+    this.get('[data-act=move]').setAttribute('aria-pressed',String(moving));
+    this.get('[data-act=cancel]').hidden=garden==='idle'||(!garden&&['dig','brush','bucket'].includes(tool));
+    const rev=[v.revision,tool,garden,mode,p?.id,guide?.poolId,!!v.source,...route.map(key)].join('/');
     if(this.markerKey!==rev){
       this.markerKey=rev;this.pins=[];this.markers.replaceChildren();
 
-      if(v.source&&(tool==='build'||tool==='lamp'))this.mark('co-hub','建造中心',v.center,.15);
+      if(v.source&&(tool==='build'||placing))this.mark('co-hub','建造中心',v.center,.15);
       if(!field||tool==='road')this.mark('co-stop','站台',v.grid.center(v.station),.63);
       if(!v.source&&!field){
         const anchor=v.survey.map(t=>v.grid.cell(t)).sort((a,b)=>a.center.z-b.center.z)[0];
@@ -358,9 +413,10 @@ export class CoastHud {
         this.mark('co-source','泉眼',v.grid.center(v.source),1.53);
       }
       if(road){
-        if(road.clear)this.mark('co-stop','待拆填',v.grid.center(road.clear),.45);
+        if(road.clear)this.mark('co-stop',field?'待拆填':'路障',v.grid.center(road.clear),.45);
         for(const t of road.remaining)this.mark('co-dot','',v.grid.center(t),.09);
       }
+      for(const t of route)this.mark('co-dot co-stroke','',v.grid.center(t),.1);
       const markPools=tool==='bucket'&&v.pools.filter(q=>!q.source).length>1;
       for(const current of v.pools){
         if(markPools&&!current.source){

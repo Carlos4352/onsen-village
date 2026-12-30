@@ -2,8 +2,9 @@ import {defaultLens,horizontalFov,lensKeys,lensRanges,sanitizeLens,type CoastLen
 import type {LookState} from '../adapters/input/coastLook';
 import {icon} from './coastIcons';
 
-const titles:Record<LensKey,string>={
-  fov:'垂直视野 FOV',eye:'第一人称眼高',distance:'远景视距',shoulder:'越肩后距',look:'转向灵敏度',
+const controls=lensKeys.filter(key=>key!=='shoulder');
+const titles:Record<typeof controls[number],string>={
+  fov:'垂直视野 FOV',eye:'第一人称眼高',distance:'远景视距',look:'转向灵敏度',
 };
 const labels:Record<LookState,string>={
   ready:'点击画面转头 · WASD 移动',locking:'正在接管视角…',locked:'按住 Alt / ⌘ 操作界面',
@@ -18,7 +19,6 @@ export class CoastCameraPanel {
   private lockText:HTMLElement;
   private trigger:HTMLButtonElement;
   private fields=new Map<LensKey,{input:HTMLInputElement;out:HTMLOutputElement}>();
-  private mode:'first'|'shoulder'|'map'='first';
   constructor(private root:HTMLElement,private values:CoastLens,change:(lens:CoastLens)=>boolean,preview=false){
     const dock=root.querySelector<HTMLElement>('.co-cameras')!;
     dock.insertAdjacentHTML('beforeend',
@@ -32,7 +32,7 @@ export class CoastCameraPanel {
     this.panel.innerHTML=`
       <div class="co-head"><b>镜头调节</b><button type="button" data-act="lens" aria-label="收起镜头调节">${icon('close')}</button></div>
       <div class="co-projection"></div>
-      ${lensKeys.map(key=>{
+      ${controls.map(key=>{
         const {min,max,step}=lensRanges[key];
         return '<label><span>'+titles[key]+'</span><output></output><input type="range" aria-label="'+titles[key]+'" data-lens-key="'+key+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
       }).join('')}
@@ -45,16 +45,16 @@ export class CoastCameraPanel {
       link.title='在独立场景比较镜头，试镜岛的施工不会改动你的进度';
       this.panel.append(link);
     }else{
-      this.panel.querySelector('p')!.textContent='仅保存镜头 · V 切换视角 · C 收起';
+      this.panel.querySelector('p')!.textContent='仅保存镜头 · M 切换视角 · C 收起';
     }
     root.append(this.panel);
     this.readout=this.panel.querySelector('.co-projection')!;
     const update=(lens:CoastLens)=>{
       this.values=lens;
-      this.panel.querySelector('p')!.textContent=change(lens)?'已保存到本机 · V 切换现场视角':'本次生效 · 浏览器存储不可用';
+      this.panel.querySelector('p')!.textContent=change(lens)?'已保存到本机 · M 切换视角':'本次生效 · 浏览器存储不可用';
       this.draw();
     };
-    for(const key of lensKeys){
+    for(const key of controls){
       const input=this.panel.querySelector<HTMLInputElement>('[data-lens-key="'+key+'"]')!;
       this.fields.set(key,{input,out:input.parentElement!.querySelector('output')!});
       input.oninput=()=>update(sanitizeLens({...this.values,[key]:input.valueAsNumber}));
@@ -73,8 +73,7 @@ export class CoastCameraPanel {
     this.trigger.setAttribute('aria-expanded',String(open));
     if(open)this.draw();
   }
-  camera(mode:typeof this.mode){
-    this.mode=mode;
+  camera(mode:'first'|'map'){
     this.trigger.hidden=this.lockText.hidden=mode==='map';
     if(this.open)this.draw();
   }
@@ -84,11 +83,10 @@ export class CoastCameraPanel {
   }
   draw(){
     const fov=this.values.fov,aspect=window.innerWidth/Math.max(1,window.innerHeight);
-    this.readout.textContent=(this.mode==='shoulder'?'越肩':'第一人称')+'　水平视野 '+horizontalFov(fov,aspect).toFixed(1)+'°';
+    this.readout.textContent='第一人称　水平视野 '+horizontalFov(fov,aspect).toFixed(1)+'°';
     for(const [key,{input,out}] of this.fields){
       const n=this.values[key],value=valueText(key,n);
       input.value=String(n);out.value=value;input.setAttribute('aria-valuetext',value);
-      input.parentElement!.hidden=key==='shoulder'&&this.mode!=='shoulder';
     }
     for(const el of this.panel.querySelectorAll<HTMLButtonElement>('[data-angle]')){
       el.setAttribute('aria-pressed',String(Number(el.dataset.angle)===fov));

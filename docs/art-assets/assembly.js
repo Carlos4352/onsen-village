@@ -11,7 +11,7 @@ import { same, tangent } from '../../src/domain/tilemap.ts'
 // terrain, water volume and GLB loader. No player session or local storage.
 export async function createAssembly(read) {
   const kit = new CoastAssets()
-  const ids = ['ground', 'bank_straight', 'bank_concave', 'bank_convex', 'bank_ladder', 'bank_steps']
+  const ids = ['ground', 'bank_straight', 'bank_concave', 'bank_convex', 'bank_ladder', 'bank_steps', 'c01', 'c02', 'c03', 'c14']
   await kit.load(ids, id => read(coastModelUrl(id, '../../')))
   return mode => {
     const game = new Coast(coastConfig, 1), tile = { i: 69, j: 0 }

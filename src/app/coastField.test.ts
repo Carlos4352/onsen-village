@@ -17,9 +17,10 @@ function open(){
   return s;
 }
 
-it('starts at eye height unless an explicit camera or the dual grid is requested',()=>{
+it('潮见岛只用第一人称与俯视，旧越肩链接回到第一人称',()=>{
   expect(startMode(new URLSearchParams())).toBe('first');
-  expect(startMode(new URLSearchParams('view=shoulder'))).toBe('shoulder');
+  expect(startMode(new URLSearchParams('view=shoulder'))).toBe('first');
+  expect(startMode(new URLSearchParams('view=shoulder&grid=1'))).toBe('map');
   expect(startMode(new URLSearchParams('view=map'))).toBe('map');
   expect(startMode(new URLSearchParams('dual=1'))).toBe('map');
 });

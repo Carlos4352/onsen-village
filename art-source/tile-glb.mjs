@@ -88,7 +88,7 @@ export function write(id,mesh,maps,turn=0){
   const images=maps.map((map,i)=>({name:['底色','切线法线','遮蔽与粗糙度'][i],bufferView:append(map),mimeType:'image/png'}))
   const doc={asset:{version:'2.0',generator:'BOR · art-source/bake-tiles.mjs'},scenes:[{nodes:[0]}],scene:0,nodes,
     meshes:[{primitives:[primitive]}],materials:[{name:id==='ground'?'草皮与土层':'汤石与杉木',
-      pbrMetallicRoughness:{baseColorFactor:id==='ground'?[...new Color(0x829f57).toArray(),1]:undefined,
+      pbrMetallicRoughness:{baseColorFactor:id==='ground'?[...new Color(0x69b943).toArray(),1]:undefined,
         baseColorTexture:{index:0,texCoord:1},metallicRoughnessTexture:{index:2,texCoord:reliefUV},metallicFactor:0},
       normalTexture:{index:1,texCoord:reliefUV},occlusionTexture:{index:2,texCoord:reliefUV}}],
     samplers:[{wrapS:10497,wrapT:10497,magFilter:9729,minFilter:9987}],

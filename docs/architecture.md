@@ -18,15 +18,17 @@
 |`ports/coastLens.ts`、`adapters/persistence/coastLens.ts`|现场镜头的范围、默认值、读写与校验。设置独立于地图，键为 `bor-onsen-field-camera-v1`。无设置或格式无效时逐项回退。|
 |`app/coastCameraScene.ts`、`app/coastWaterScene.ts`|按参数动态载入。`cameraScene(coastConfig)` 从双客共浴开始，暂停并展开 C 面板。`waterScene(coastConfig)` 从两池缺水、玩家已提满桶开始。都用地图 1 的独立会话执行正常指令。`?preview=first` 直接创建同图新局。|
 |`adapters/input/coastLook.ts`、`ui/coastCameraPanel.ts`|原生锁鼠与转向、镜头读数及预设。C 面板只上报参数，运行入口同步投影和本地偏好。|
-|`adapters/renderer/coastCamera.ts`|两种现场镜头和俯视投影。现场用 `aimAtGround(pose)` 共享地面交点，`frameField(camera, pose, obstacles)` 在此基础上计算越肩偏移和避障。|
+|`adapters/renderer/coastCamera.ts`|第一人称用 `aimAtGround(pose)` 拾取地面，俯视投影与平移换算共用 `mapTilt`。旧越肩参数仅供底层兼容。|
 |`adapters/renderer/coastAttendant.ts`、`coastMotion.ts`|店主、八种工具、手持和越肩避让由 `CoastAttendant` 持有。`CoastMotion` 装配店主、灵客、列车及泉水表现。`sprayVisibility` 只影响越肩镜头与店主之间的喷流和蒸汽。|
-|`app/coastRuntime.ts`，`ui/coastHud.ts`|装配输入、状态提示、固定步进时钟、本地存档、三种镜头。命令通过 Session 执行。|
+|`app/coastRuntime.ts`，`ui/coastHud.ts`|装配输入、状态提示、固定步进时钟、本地存档、两种镜头。命令通过 Session 执行。|
 |`adapters/renderer/coast*.ts`|渲染来源为模拟快照，地表和岸石在拓扑变化时重建，水位和灵客每帧采样，模型和材质由资源库缓存。|
 |`adapters/renderer/coastDual.ts`|读取 GLB 四角权重和中线，按照 `dualTiles` 的扇区顺序重组地表批次。`build(tiles, paint, previous?, seed=0)` 按不可变快照更新位置、UV1 和颜色。游戏传入地图编号，旧调用仍可用。池格增减时由调用方释放被替换的几何。`edge(mesh,tile,side)` 返回该格按边序排列的实际采样点。|
 |`adapters/renderer/coastModelUrl.ts`、`vite.config.ts`|Vite 按每件 GLB 计算 SHA-256 前 12 位。游戏和工坊调用 `coastModelUrl('ground')`，开发图鉴原件与实拼传第二个参数 `'../../'`。文件名和模型 ID 不变，内容变化时请求参数 `v` 随之更新。|
-|`adapters/renderer/coastAssets.ts`，`docs/art-assets/assembly.js`|游戏用 `await kit.load()`。开发库用 `load(ids, read)` 注入已缓存的模型场景，仅加载六件地块资源。试拼调用独立的 `Coast` 和原有 `CoastTerrain`，不操作玩家会话或存档。|
+|`adapters/renderer/coastAssets.ts`，`docs/art-assets/assembly.js`|游戏用 `await kit.load()` 加载 28 件 GLB，同时至多读取 4 件。开发库用 `load(ids, read)` 注入六件地块与四件地表植被，试拼使用独立的 `Coast` 与 `CoastTerrain`。`kit.has(id)` 查询可用模板。`Batch.herb()` 放置 C01–C03、C14 实例，`drawDecoration()` 复用 B03 与 G01–G10。未加载低模的制作上下文可生成原件，运行版两档共用成品。装饰 ID、四向旋转和存档格式不变。|
 |`adapters/renderer/coastMasonry.ts`|由 `Surface.bank(geometry,piece)` 消费岸件 `_SWEEP`。局部 UV0 读法线和遮蔽粗糙度，米制 UV1 读底色。变形后重算法线、切线。土壁、铺装只依照快照处理可视高差及避让。|
-|`adapters/renderer/coastExcavation.ts`|`digProfile(tile,paint,seed)` 只在高差处确定轮廓，`cutPoint` 用同一轮廓调整两侧顶点。`ExcavationWalls.add(points,lo,hi,turf)` 接收坑底边线，`geometry()` 按连接顺序铺土壁。对角相接的坑由 `TurfBridges` 补齐顶面。|
+|`adapters/renderer/coastExcavation.ts`|`digProfile(tile,paint,seed)` 只在高差处确定轮廓，`cutPoint` 用同一轮廓调整两侧顶点。`ExcavationWalls.add(points,lo,hi,turf,top?)` 接收坑底边线与可选上沿索引。`geometry(ground?)` 沿共用截面生成三段圆边和土壁，保留旧调用方式。`coastDual.ts` 按扇区实际面积限制拐角位移，`TurfBridges` 补齐对角草面。|
+|`adapters/renderer/coastVerge.ts`|`LawnDetail` 读取同一份路板轮廓，按世界距离写草地过渡色并放置三叶草。只修改表现层的正常草皮。拆路和回填随地面重建，不引入新的地块类型。|
+|`docs/art-assets/archive/collection.js` 与 `archive/bake/`|`createCollection(kit)` 用共享渲染器建立单件、D09–D13 开挖案例与 E01 固定时刻样本。`capture.mjs --source` 导出制作源，默认采集游戏成品。`install.mjs` 将 20 件烘焙模型安装到 `public/assets/coast` 并同步 [预算表](art-assets/budget.json)。[拆解台](art-assets/study.html)和烘焙器均独立于游戏入口。|
 |`adapters/renderer/coastSea.ts`|按全岛 `trace` 外环裁空海面，按到岸距离着色。地块库仅分土地、挖土、温泉池和道路，开放边界的专用外观单独制作。|
 |`art-source/bake-tiles.mjs`|读取母件导出的草地 GLB 及领域扫掠函数，生成六个含内嵌 PBR 图集的 GLB。更换岸件时同步提供 `_SWEEP`，重新烘焙并按[接口规范](3d-asset-list.md)复验。|
 |`app/gridLab.ts`，`app/dualLab.ts`|通过 `?mode=grid&seed=1` 读取网格生成回调及地块 GLB。第五步用同一份领域规则做临时试铺，无存档写入。|
@@ -35,9 +37,11 @@
 
 **视图兼容**　`Coast.snapshot().dualTiles` 为只读派生结果，按主顶点编号索引。渲染按地形版次更新，游戏时钟、付费和水量变化不会触发对偶网格重建。试铺和游戏均不将扇区、掩码、颜色或调试线写入存档。选中、道路、入浴、入口判定与池面积沿用主格。
 
+**并行接入**　[低模与地面交接](art-assets/garden-handoff.md)说明了资产版本、存档标识与脚本分工。构建用 `public/assets/coast/`，高模制作源留在 `art-source/` 和庭园生成代码中。新增的制作源不进入游戏默认加载清单。
+
 ## 平行版本 · 叠翠岛
 
-本节模块路径相对于 `square/src/`。方格版的代码、数据和测试独立存放，完整目录边界和合并步骤见[双岛交接](../square/README.md)。原版 `src/` 保留 Tri → Quad 算法，两边的 `QuadGrid` 只在各自的运行时中使用。新增功能按目标岛选择目录，同名模块不自动同步。
+本节模块路径相对于 `square/src/`。方格版的代码、数据和测试独立存放，完整目录边界和合并步骤见[双岛交接](../square/README.md)。原版 `src/` 保留 Tri → Quad 算法，两边的 `QuadGrid` 只在各自的运行时中使用。新增功能按目标岛选择目录，同名模块不自动同步。潮见岛的 M 仅切第一人称与俯视，9 搬移装饰，v3 回放保留 move 和 positionOnly。叠翠岛保留现场 V 切越肩和 9 修地形。两岛共用新版 ground、lamp、desk，方格运行时取 28 件中的 10 件。
 
 - 网页从 [square/index.html](../square/index.html) 进入，根入口的 `?mode=square` 兼容旧链接。统一分派在 [src/app/main.ts](../src/app/main.ts)，仅按需加载 `startSquare(root)`，保留站点前缀、查询参数和锚点。双击源码入口分别导向选岛页或方格离线文件。单文件读取 `onsen-edition` 选择默认岛，显式模式优先。三个预览场景均在潮见岛。方格默认俯视并显示主格，见[方格操作及验收](gameplay/square-island.md)。
 - `CoastConfig.layout='square'` 选用 `domain/squareIsland.ts` 的共享顶点、四邻接和边界。方格配置来自 `square/data/coast.json` 与 `square/data/balance.json`。原版沿用自己的配置和种子算法。`domain/squareRelief.ts` 用不可变快照统一 `height`、`faces`、`canStep`、`canCross` 和 `preview`。地表形状与开挖深度分开，抬高不会推进探泉进度。
@@ -50,7 +54,7 @@
 调用示例为 `const lens = loadLens()`，`const pose = {position, ...aim(position, target, lens.eye), lens}`，`frameField(camera, pose)`。旧的 `aim(from, to)`、`FieldPose` 参数缺省时沿用 1.48 米眼高和新默认镜头。创建 `CoastCameraState` 的调用方需传入 `lens: defaultLens` 或当前偏好。`CoastRenderer.pose` 更新相机与拾取，镜头变化不写入模拟、移动速度和施工距离。
 
 - **投影**　按 [Three.js 透视相机](https://threejs.org/docs/pages/PerspectiveCamera.html)的垂直角传入 `lens.fov`，水平读数由实际窗口宽高比换算。手持组在镜头空间补偿 X、Y 投影。雾密度为 `2 / distance`，远裁面为 `1.5 × distance`，俯视保持正交。店主默认眼高由模型测试对齐，镜头微调不缩放人物或地块。详见[同类游戏与度量口径](gameplay/camera-research.md)。
-- **准星和手持**　切换 V、改变 FOV、缩短后距时，先确定角色看向的地面点，再计算越肩镜头。调整眼高时以原地面点重新计算俯仰，抬头或超出俯仰范围时仍遵守角度上限。`motion.update(view, tool, position, yaw, first, time, alpha, pier, shoulderPitch?, shoulderCamera?)` 新增最后一个可选参数，越肩传实际相机供身体和工具各自避让，普通调用可省略。`motion.firstHand` 与 `buildAttendant` 旧导入保留。独立调用用 `attendant.update(view, tool, {position, yaw, first, time, sinceAction})`，释放时调用 `dispose()`。
+- **准星和手持**　第一人称使用屏幕中心射线，俯视沿用光标拾取。调整眼高时以原地面点重新计算俯仰，抬头或超出俯仰范围时仍遵守角度上限。`motion.update(view, tool, position, yaw, first, time, alpha, pier, shoulderPitch?, shoulderCamera?)` 新增最后一个可选参数，越肩传实际相机供身体和工具各自避让，普通调用可省略。`motion.firstHand` 与 `buildAttendant` 旧导入保留。独立调用用 `attendant.update(view, tool, {position, yaw, first, time, sinceAction})`，释放时调用 `dispose()`。
 - **鼠标**　`look.setField(true)` 选现场，`look.enter()` 从可信点击或按键进入。遵循 [Pointer Lock 的用户激活要求](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestPointerLock)，第一次点击只接管视角。Alt 和 Meta 按左右键分别计入，`look.setPanel(true)` 在面板打开时释放。面板和修饰键全部解除后才恢复。浏览器主动退出或失焦后等待下一次操作，不能循环抢锁。对同一释放的重复通知只消费一次。禁用锁定的容器退回画布内相对转向。俯视继续用指针坐标和右键平移。
 - **独立试玩**　`new CoastHud(root, backend, classic, seed, preview?)` 的最后一个参数由布尔值改为场景名。原 `true` 传 `'camera'`，原 `false` 省略。另可传 `'first'` 或 `'water'`。`CoastCameraPanel` 仍接收 `!!preview`。三种试玩跳过读档、自动保存、手动保存及换岛，镜头偏好照常保存。按「返回海岛」仅删去 `preview` 参数。复验先在原岛做一次操作，进试玩再刷新、返回，核对原岛指令及新视野。
 - **现场标注**　原先分开调用的 `position` 和 `positionGuests` 合并为 `hud.position(project, projectGuest, cameraPanel.bounds())`。`CoastVisitors.labels(projectGuest)` 按客人编号提供锚点，`layoutLabels` 在当前帧按实付、心愿、池号顺序排布。屏幕太挤时隐藏放不下的标注，累计值和账单仍可查。
@@ -58,8 +62,9 @@
 
 ## 露天 v3 的接口与兼容
 
-- 默认第一人称，越肩和第一人称共享地面准星与距离检查。运行入口维护模式，传入 `CoastCameraState.first` 与 `shoulder`。俯视时两者均为假。切换不写入回放。
-- `CoastAction` 保留原来的 `lamp` 工具名，接收 `decoration` 和四向 `turn`。木桶增加 `discard:true` 表示主动排出。所有指令先经 `CoastSession.perform(action, field)`，两种现场模式均传 true。悬停提示用 `reachError` 和 `decorationError` 只读查询。
+- `CoastMode` 只取 `first` 或 `map`，旧 `view=shoulder` 回落第一人称。M 切换，俯视固定下倾 45°，WASD 和右键只改变镜头平移量。模式、工具、搬移起点、路径预览不入档。切换时释放拖动、清除按键、助行与待确认操作。
+- `CoastAction` 保留原来的 `lamp` 工具名，接收 `decoration` 和四向 `turn`。木桶增加 `discard:true` 表示主动排出。读档或脚本布景后、接入玩家前调用 `session.setView('first')`，切换时传入新模式。正式输入经 `session.perform(action)`，第一人称校验距离，俯视只允许砌池、摆放和移动装饰、铺路及布置梯位。`mapRestriction` 供工具栏、数字键和命令检查共用。拆池、拆路、移除装饰与回填统一走 `erase`，只限第一人称。原第二参数只影响接入玩家前的布景距离检查。`inspect(tile)` 限第一人称近身，面板仅选工具。`reachError` 预览和 `perform` 执行共用 `forView`、`checkAction`。俯视的 `entry` 指令强制记录 `positionOnly:true`，只可固定和移动入口，保留木梯或石阶样式。旧 v3 无此字段时仍按原规则回放。
+- 新指令 `session.perform({tool:"move",from,tile,turn})` 在确认后一次校验并迁移原装饰，旧 v3 按原指令回放，键名不变。含 move 的新档需要新版程序。俯视拖动铺路在松开时逐格提交原 road 命令。
 - `waypoint(view, tool, position, focus?, road?, {hover, delivery, leavingSpring}?)` 最后一个参数可省略。`hover` 是当前准星地格，`delivery` 是上次成功送水的池 ID，`leavingSpring` 表示刚取完水还没移开视线。引导可返回 `poolId`，R 和 E 同步重取目标。现场 E 只移动，F 或左键重新拾取并通过会话做距离检查。抵达前拒绝提前落铲。推荐和助行不入档。
 - `CoastView.pools[].number` 随 `id` 生成，扩建沿用原号，合池沿用参与合并的第一口池。`constructionPreview(view, tile)` 提供建成总席位 `seats`、涉及各池的原席位合计 `previous` 与关联 `pool`，多池优先返回仍受保护的一口。原 `proposedSeats` 在保护中仍返回 `undefined`。`bucketPreview` 的 `liters` 为本次可取或可倒的升数，倒水另有桶余 `left` 和离入浴线还差的 `short`，无操作时返回 `undefined`。均为只读查询，不改变 v3 指令语义。
 - `CoastView` 新增池位、片区、接待计数、`events` 和 `receipts`。池的 `surfaceY` 统一驱动水面、泉口与角色入水高度。已挖地格的 `hot` 只公开玩家实际挖出的热土，`roadWork(view, focus)` 为手记、金点与准星返回同一施工池和待清理障碍。[程序拆分](gameplay/outdoor-code.md)给出最小调用示例、状态时序和扩展方式。[交接入口](gameplay/handoff.md)列出职责与回归场景。
@@ -191,14 +196,14 @@ docs/{experience,flows,architecture,art-direction}.md
 
 桌面 1080p 基线：常态 60 fps、低档 ≥30 fps；CPU 主线程 P95 <12 ms，GPU P95 <16 ms；首屏可交互 <8 s；JS 初始 gzip <2 MB（含 Three.js）；首场景显存目标 <512 MB。测试场景 8k tiles、100 灵客、2k 装饰实例、一池；两后端各跑 60 秒，记录设备/浏览器/分辨率。低档 DPR ≤1、关闭反射和软阴影、降低远景装饰，模拟 tick 不变。用 chunk mesh、实例化、LOD、视锥裁剪和显式 dispose 控预算。
 
-单测覆盖挖掘、池形、守恒与溢流、清洁、经济、距离、布局、存档回放和场景结算时点。Playwright 在生产构建执行真实键鼠操作。海岛验证半格木桶、三视角、双客接待、逐笔收费、清洁与读档。旧版独立验证 16 桶往返、远距拒绝、首单、清扫灵、引泉和读档。WebGPU 以画布实际配置为准，强制 WebGL 2 单独回归。性能指标属于后续压力测试目标。
+单测覆盖挖掘、池形、守恒与溢流、清洁、经济、距离、布局、存档回放和场景结算时点。Playwright 在生产构建执行真实键鼠操作。海岛验证半格木桶、双视角、双客接待、逐笔收费、清洁与读档。旧版独立验证 16 桶往返、远距拒绝、首单、清扫灵、引泉和读档。WebGPU 以画布实际配置为准，强制 WebGL 2 单独回归。性能指标属于后续压力测试目标。
 
 GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本地预览和仓库子路径加载。通过手动工作流 pages.yml 执行安装、测试、构建和发布，再用公开 URL 验证两种后端和刷新恢复。
 
 ### 单文件与发布版本
 
 - 首次安装依赖用 `npm ci`。执行 `npm run build:offline` 生成 `本地交付/海雾汤庭.html` 和 `本地交付/叠翠岛-方格版.html`。同时输出 `本地交付/双岛试玩/index.html` 和潮见岛、叠翠岛各自的 `index.html`，选岛页使用 `data-folders` 路由。任选一份双击打开或单独复制。保留 `?preview=first`、`?preview=water`、`?preview=camera`、`?mode=grid` 和 `?mode=classic`。本地文件的存档能力取决于浏览器，移动文件或切换站点后可能使用独立进度。
-- `npm run build` 保留 `dist/index.html` 的网页直达行为，双击时转到[开始游戏页](../开始游戏.html)。构建另产出 `dist/square/index.html`，网页从上一级公共资源目录加载 GLB，双击打开 `dist/square.html`。构建时给开始页加 `data-packaged` 标记，定位同目录的 `dist/onsen.html` 和 `dist/square.html`，源码选岛页则指向本地交付目录。两种单文件均由 [离线构建](../scripts/distribution.ts) 将现有入口、动态场景和样式内联，十个 GLB 以原始字节的 data URL 交给原加载器。网页版仍读取带内容版本的独立模型。
+- `npm run build` 保留 `dist/index.html` 的网页直达行为，双击时转到[开始游戏页](../开始游戏.html)。构建另产出 `dist/square/index.html`，网页从上一级公共资源目录加载 GLB，双击打开 `dist/square.html`。构建时给开始页加 `data-packaged` 标记，定位同目录的 `dist/onsen.html` 和 `dist/square.html`，源码选岛页则指向本地交付目录。两种单文件均由 [离线构建](../scripts/distribution.ts) 将现有入口、动态场景和样式内联，28 个 GLB 以原始字节的 data URL 交给原加载器。网页版仍读取带内容版本的独立模型。
 - `dist/version.json` 中的 `models` 以模型文件名为键，值为 SHA-256 前 12 位。`commit` 优先取有效 `GITHUB_SHA`，否则使用干净本地仓库的完整 HEAD。无法核实时写 `null`，单文件的 `onsen-commit` 元标记同步留空。复验时断网打开独立文件，对照网页在相同地图的两种后端、工坊与三个试玩场景。
 
 ## 6. 官方技术来源

@@ -50,17 +50,17 @@ export class CoastRenderer {
     this.renderer=new T.WebGPURenderer({canvas:this.canvas,antialias:!low,forceWebGL:webgl});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1:1.5));
     await this.renderer.init();this.resize();
-    this.scene.background=new T.Color(0x9ac8ce);
-    this.scene.fog=new T.FogExp2(0xa0c8cd,.026);
-    const sun=new T.DirectionalLight(0xffe2b0,2.52);
-    sun.position.set(-9,16,5);
-    const sky=new T.HemisphereLight(0xe0f7fd,0x857362,1.86);
+    this.scene.background=new T.Color(0xbce1df);
+    this.scene.fog=new T.FogExp2(0xc3ded5,.026);
+    const sun=new T.DirectionalLight(0xffe7bc,2.92);
+    sun.position.set(-10,14,6);
+    const sky=new T.HemisphereLight(0xd5f3ff,0xc09c87,1.74);
     if(!low){
       sun.castShadow=true;
       sun.target.position.set(this.grid.width*.5,0,this.grid.depth*.5);
       sun.position.add(sun.target.position);
       const shadow=sun.shadow;
-      shadow.mapSize.set(2048,2048);shadow.normalBias=.017;shadow.bias=-.00022;
+      shadow.mapSize.set(2048,2048);shadow.radius=2.25;shadow.normalBias=.017;shadow.bias=-.00022;
       const span=Math.hypot(this.grid.width,this.grid.depth)*.5+1;
       Object.assign(shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:.1,far:54});
       shadow.camera.updateProjectionMatrix();

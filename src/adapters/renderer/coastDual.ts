@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import {gap} from '../../domain/quadGrid';
+import {cross,gap,sub} from '../../domain/quadGrid';
 import {bindSquare,mapSquare,type Weights} from '../../domain/quadCage';
 import type {DualKind,DualTile} from '../../domain/dualGrid';
 import {key} from '../../domain/tilemap';
@@ -13,7 +13,7 @@ export type GroundPaint = {height:number;color:number;tint:number};
 // The outer two edges of every sector have zero influence, so its neighbours on
 // the other three corners of the primal face can choose a different module.
 const shoulders:Record<DualKind,readonly [number,number]>={
-  grass:[0,0], earth:[0,0], road:[0xb8a56d,.48], water:[0,0],
+  grass:[0,0], earth:[0,0], road:[0,0], water:[0,0],
   tip:[0x46735a,.9], bank:[0x407259,.88], inlet:[0x406451,.95], split:[0x5b7060,.9],
 };
 
@@ -114,6 +114,33 @@ export class DualGroundTemplate {
     return this.edges[side].map(i=>({x:p.getX(ids[i]),z:p.getZ(ids[i]),id:ids[i]}));
   }
 
+  // At a short, skew fan, a full corner displacement can invert a small
+  // triangle even if the contour looks smooth. The offsets in one sector
+  // all point along the same vector, so signed area varies linearly with
+  // their common scale. Keep at least 12% of the unbent area in every face.
+  private bendScale(tile:DualTile,profile:NonNullable<ReturnType<typeof digProfile>>){
+    if(!profile.separate.size&&!profile.shift.x&&!profile.shift.z)return 1;
+    let limit=1;
+    for(const {points,corner} of tile.sectors){
+      const shift=profile.separate.get(points)??profile.shift;
+      if(!shift.x&&!shift.z)continue;
+      const patch=this.patches[corner],base:Vec2[]=[],full:Vec2[]=[];
+      for(const [index,w] of patch.local){
+        const p=mapSquare(w,points),u=w[1]+w[2],v=w[2]+w[3];
+        base[index]=cutPoint(profile,points,p,u,v,0);
+        full[index]=cutPoint(profile,points,p,u,v);
+      }
+      const ids=patch.triangles;
+      for(let j=0;j<ids.length;j+=3){
+        const a=ids[j],b=ids[j+1],c=ids[j+2];
+        const area=(p:Vec2[])=>cross(sub(p[c],p[a]),sub(p[b],p[a]));
+        const before=area(base),after=area(full);
+        if(after<.12*before)limit=Math.min(limit,.88*before/(before-after));
+      }
+    }
+    return limit;
+  }
+
   /** Optionally reuse a previous mesh on the same grid. Paint maps are
    * immutable snapshots. The caller disposes any geometry that is replaced. */
   build(tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,previous?:T.BufferGeometry,seed=0){
@@ -146,8 +173,10 @@ export class DualGroundTemplate {
     }
     for(const levels of shared.values())for(const value of levels.values())value.sum.multiplyScalar(1/value.count);
     const color=new T.Color(),rim=new T.Color();
+    const meadow=new T.Color(0x37934b),straw=new T.Color(0x8fc450),shift=seed*.719;
     for(const tile of dirty) {
       const [hue,amount]=shoulders[tile.kind],profile=digProfile(tile,paint,seed);
+      const bend=profile?this.bendScale(tile,profile):1;
       rim.setHex(hue);
       for(const [i,sector] of tile.sectors.entries()){
         if(tile.states[i]==='pool')continue;
@@ -157,14 +186,24 @@ export class DualGroundTemplate {
         for(const [source,w] of this.patches[sector.corner].local){
           const index=ids[source];
           const rest=mapSquare(w,sector.points);
-          const {x,z}=profile?cutPoint(profile,sector.points,rest,w[1]+w[2],w[2]+w[3]):rest;
+          const {x,z}=profile?cutPoint(profile,sector.points,rest,w[1]+w[2],w[2]+w[3],bend):rest;
           pos.setXYZ(index,x,base.height,z);
           uv.setXY(index,x/1.35,z/1.35);
           color.setRGB(0,0,0);
           for(let j=0;j<4;j++){
             color.r+=shades[j].r*w[j];color.g+=shades[j].g*w[j];color.b+=shades[j].b*w[j];
           }
-          let shade=1+.047*Math.sin(x*1.56+z*.94)+.037*Math.sin(z*2.42-x*.65+Math.sin(x*2.1));
+          // Broad patches cross cell borders. Their phase never depends on
+          // the selected quad, the active camera or how many times we dig.
+          let shade=1+.034*Math.sin(x*1.56+z*.94)+.029*Math.sin(z*2.42-x*.65+Math.sin(x*2.1));
+          if(tile.states[i]!=='dug'){
+            const bands=.52*Math.sin(.86*x+.58*z+shift)+.32*Math.cos(z*1.77-.39*x)
+              +.16*Math.sin(3.54*x-.61*z+Math.sin(z*2.13));
+            const weight=T.MathUtils.smoothstep(bands,-.53,.54);
+            const green=T.MathUtils.smoothstep(color.g-color.r,0,.09);
+            color.lerp(meadow,.56*(1-weight)*green).lerp(straw,.52*weight**2*green);
+            shade*=.953+.133*bands;
+          }
           if(tile.states[i]==='dug')shade*=Math.max(.7,1+.18*base.height);
           if(profile&&base.height<profile.highest&&tile.states[i]==='dug'){
             // Only the floor receives contact darkening. Continue it across

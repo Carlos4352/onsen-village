@@ -9,15 +9,32 @@ import {frameMap} from '../../src/adapters/renderer/coastCamera';
 import {aim} from '../../src/app/coastField';
 import {defaultLens,lookRate} from '../../src/ports/coastLens';
 import type {Tile} from '../../src/domain/types';
+import {CoastSession,coastKey} from '../../src/application/coastSession';
+import {proposeRoad} from '../../src/domain/coast';
+import balance from '../../data/balance.json' with {type:'json'};
 import coast from '../../data/coast.json' with {type:'json'};
 
 const grid=new QuadGrid(1,coast.grid);
 const source={i:69,j:0},wrong={i:69,j:1},second={i:69,j:2},remote={i:10,j:0};
 const gate={i:20,j:3};
-function screens(page:Page){
+// Map mode starts at the player's feet. Build replayable excavation fixtures
+// with normal simulation commands for scenarios focused on map construction.
+async function preparedMap(page:Page,holes:Tile[]){
+  const game=new CoastSession({coast,balance},1);
+  for(const tile of [source,...holes]){
+    for(let i=0;i<(tile===source?4:2);i++)expect(game.perform({tool:'dig',tile}).ok).toBe(true);
+  }
+  expect(game.move(grid.width*.5,grid.depth*.512)).toBe(true);
+  await page.addInitScript(({key,payload})=>{
+    if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({schemaVersion:1,savedAt:new Date().toISOString(),payload}));
+  },{key:coastKey+'-1',payload:game.save()});
+}
+async function screens(page:Page){
+  const pos=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).payload.position,coastKey+'-1');
+  const pan={x:pos.x-grid.width*.5,z:pos.z-grid.depth*.512};
   const {width:w,height:h}=page.viewportSize()!;
   const cam=new OrthographicCamera(-1,1,1,-1,.06,150);
-  frameMap(cam,w/h,grid.width,grid.depth,1,{x:0,z:0});
+  frameMap(cam,w/h,grid.width,grid.depth,1,pan);
   const xy=(t:Tile):[number,number]=>{
     const {x,z}=grid.center(t),p=new Vector3(x,0,z).project(cam);
     return [(p.x+1)*w/2,(1-p.y)*h/2];
@@ -27,7 +44,7 @@ function screens(page:Page){
     await page.mouse.move(...xy(a));await page.mouse.down();await page.mouse.move(...xy(b));await page.mouse.up();
     await page.mouse.move(318,315);
   };
-  return {click,draw};
+  return {click,draw,cam};
 }
 function watchModels(page:Page){
   const assets=new Map<string,Response>();
@@ -69,7 +86,8 @@ async function start(page:Page,backend:string,view='map') {
   console.log('实际后端',rendered,'成功读取 GLB',modelIds.length);
   if(backend==='webgl2')expect(rendered).toBe('webgl2');
   await expect(page.locator('.co-game')).toHaveAttribute('data-backend',rendered);
-  await expect(page.locator('.co-title')).toHaveText('寻找泉眼');
+  await expect(page.locator('.co-game')).toHaveAttribute('data-view',view==='map'?'map':'first');
+  await expect(page.locator('.co-title')).toHaveText(view==='map'?/先回现场探泉|布置庭院/:'寻找泉眼');
   return errors;
 }
 async function mouseLock(page:Page,expected:boolean){
@@ -97,26 +115,35 @@ for(const backend of ['auto','webgl2'])test(backend+' · 真实选格、断路�
   },archived);
   const errors=await start(page,backend);
   await expect(page.locator('.co-toast')).toContainText('保留旧海岛存档');
-  const {click,draw}=screens(page);
   await page.screenshot({path:info.outputPath('island.png')});
   const canvas=page.locator('canvas.co-canvas');
   await expect(canvas).toHaveAttribute('data-grid','off');
   await expect(canvas).toHaveAttribute('data-dual-cells',String(grid.vertices.length));
   await page.keyboard.press('g');
   await expect(canvas).toHaveAttribute('data-grid','dual');
-  await click(wrong);
-  await expect(page.locator('.co-toast')).toContainText('土层烫手');
+  await page.keyboard.press('1');
+  await expect(page.locator('.co-toast')).toContainText('切到第一人称');
+  await expect(page.locator('[data-tool=dig]')).toBeHidden();
   await page.screenshot({path:info.outputPath('dual-excavation.png')});
   await page.keyboard.press('g');
   await expect(canvas).toHaveAttribute('data-grid','main');
   await page.keyboard.press('g');
   await expect(canvas).toHaveAttribute('data-grid','off');
-  await page.keyboard.press('5');await click(wrong);
-  await page.keyboard.press('1');await click(source,3);
+  await page.keyboard.press('m');
+  await expect(page.locator('.co-title')).toHaveText('寻找泉眼');
+  for(let i=0;i<grid.survey.length;i++){
+    await followGuide(page,true);await page.keyboard.press('f');
+    await expect(page.locator('.co-toast')).toContainText('已挖');
+    if((await page.locator('.co-waypoint').innerText()).includes('轰鸣处'))break;
+  }
+  await expect(page.locator('.co-waypoint')).toContainText('轰鸣处');
+  await page.keyboard.press('f');await page.keyboard.press('f');
   await expect(page.locator('.co-instruction')).toContainText('再挖 1 铲');
-  await click(source);
+  await page.keyboard.press('f');
   await expect(page.locator('.co-title')).toHaveText('砌第一座汤池');
   await page.screenshot({path:info.outputPath('discovery.png')});
+  await page.keyboard.press('m');
+  const {click,draw}=await screens(page);
   await page.keyboard.press('2');await click(source);
   await expect(page.locator('.co-level')).toContainText('483 升');
   await page.keyboard.press('4');await expect(page.locator('.co-dot').first()).toBeVisible();
@@ -125,13 +152,17 @@ for(const backend of ['auto','webgl2'])test(backend+' · 真实选格、断路�
   await expect(page.locator('.co-status')).toHaveText('待铺路');
   await expect(page.locator('.co-money')).toHaveText('240');
   await page.keyboard.press('Space');
-  const path=grid.stroke(grid.station,gate);
-  await draw(grid.station,path[1]);await draw(path[2],gate);
-  // The start of an isolated stroke is paved. Remove one tile and leave a physical gap.
+  // Trial digs can block the old hard-coded gate. Use the same dry approach as the gold markers.
+  const journal=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).payload,coastKey+'-1');
+  const {view}=CoastSession.restore({coast,balance},journal);
+  const path=proposeRoad(view,view.pools[0]);
+  expect(path.length).toBeGreaterThan(4);
+  await draw(grid.station,path[1]);await draw(path[3],path.at(-1)!);
+  // Keep one physical gap. Map mode cannot demolish an existing segment.
   await page.keyboard.press('5');
-  await click(path[2]);
+  await expect(page.locator('.co-toast')).toContainText('切到第一人称');
   await expect(page.locator('.co-status')).toHaveText('待铺路');
-  await page.keyboard.press('4');await draw(grid.station,gate);
+  await page.keyboard.press('4');await draw(grid.station,path.at(-1)!);
   await expect(page.locator('.co-status')).toHaveText('可入浴');
   await page.keyboard.press('Space');
   await expect(page.locator('.co-guest')).toContainText(/前往汤池|正在泡汤/,{timeout:17000});
@@ -141,7 +172,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 真实选格、断路�
   await expect(page.locator('.co-pause')).toHaveAttribute('aria-label','继续');
   const money=await page.locator('.co-money').innerText();
   console.log('泡汤后余额',money);
-  await page.keyboard.press('v');await expect(page.locator('.co-game')).toHaveAttribute('data-view','first');
+  await page.keyboard.press('m');await expect(page.locator('.co-game')).toHaveAttribute('data-view','first');
   await page.screenshot({path:info.outputPath('first-person.png')});
   await page.reload();await expect(page.locator('.co-money')).toHaveText(money,{timeout:23000});
   await expect(page.locator('.co-status')).toHaveText(/可入浴|已满座/);
@@ -152,25 +183,29 @@ for(const backend of ['auto','webgl2'])test(backend+' · 真实选格、断路�
 });
 
 test('提桶走到远池，扩岸不造水，移动入口与重载', async({page},info)=>{
+  const more={i:10,j:1};
+  await preparedMap(page,[remote,more]);
   const errors=await start(page,'webgl2');
-  const {click}=screens(page);
-  await click(source,4);
-  await click(remote,2);await page.keyboard.press('2');await click(remote);
+  const key=(k:string)=>page.keyboard.press(k);
+  const map=await screens(page);
+  await key('2');await map.click(remote);
   await expect(page.locator('.co-pool-name')).toHaveText('提水池');
-  await faster(page);await page.keyboard.press('3');
-  await click(source);await expect(page.locator('.co-bucket span')).toHaveText('500 / 500 升',{timeout:15000});
-  await click(remote);
+  await faster(page);await key('3');
+  await expect(page.locator('.co-toast')).toContainText('切到第一人称');
+  await key('m');await key('3');
+  await followGuide(page,true);await key('f');
+  await expect(page.locator('.co-bucket span')).toHaveText('500 / 500 升',{timeout:15000});
+  await followGuide(page,true);await key('f');
   await expect(page.locator('.co-level')).toHaveText('500 / 860 升',{timeout:15000});
   await expect(page.locator('.co-bucket span')).toHaveText('0 / 500 升');
-  const more={i:10,j:1};
-  await page.keyboard.press('1');await click(more,2);await page.keyboard.press('2');await click(more);
+  await key('m');const {click,cam}=await screens(page);
+  await key('2');await click(more);
   await expect(page.locator('.co-level')).toHaveText('500 / 1831 升');
   await page.keyboard.press('6');
   const marker=page.locator('.co-entry.current').first();
   await expect(marker).toBeVisible();
   const {width,height}=page.viewportSize()!;
-  const cam=new OrthographicCamera(-1,1,1,-1,.06,150);
-  frameMap(cam,width/height,grid.width,grid.depth,1,{x:0,z:0});
+
   // Click inside the pool face rather than the adjoining dry tile.
   const shape=grid.trace([remote,more]);
   if(!shape.ok)throw Error(shape.error);
@@ -180,13 +215,27 @@ test('提桶走到远池，扩岸不造水，移动入口与重载', async({page
   await page.mouse.click((p.x+1)*width*.5,(1-p.y)*height*.5);
   await expect(page.locator('.co-toast')).toContainText('木梯已固定');
   await page.mouse.click((p.x+1)*width*.5,(1-p.y)*height*.5);
-  await expect(page.locator('.co-toast')).toContainText('石阶已固定');
+  await expect(page.locator('.co-toast')).toContainText('入口已固定在这里');
+  const saved=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).payload,coastKey+'-1');
+  const last=saved.actions.at(-1).action;
+  expect(last).toMatchObject({tool:'entry',positionOnly:true});
+  // Only a player standing at the pool can toggle the style or remove a tile.
+  const session=CoastSession.restore({coast,balance},saved);
+  expect(session.view.pools[0].entry).toBe('ladder');
+  const at=grid.center(landing.dry);
+  expect(session.move(at.x,at.z)).toBe(true);
+  session.setView('first');
+  expect(session.perform({tool:'entry',tile:last.tile,side:last.side}).ok).toBe(true);
+  expect(session.view.pools[0].entry).toBe('steps');
+  const beside=grid.adjacent(more).map(t=>grid.center(t));
+  expect(beside.some(t=>session.move(t.x,t.z))).toBe(true);
+  expect(session.perform({tool:'erase',tile:more}).ok).toBe(true);
+  expect(session.view.pools[0]).toMatchObject({volume:500,capacity:860});
   await expect(page.locator('.co-entry').first()).toBeVisible();
   await page.screenshot({path:info.outputPath('remote.png')});
   await page.reload();await expect(page.locator('.co-level')).toHaveText('500 / 1831 升',{timeout:25000});
-  await page.keyboard.press('5');await click(more);
-  await expect(page.locator('.co-toast')).toContainText('再点一次');
-  await click(more);await expect(page.locator('.co-level')).toHaveText('500 / 860 升');
+  await key('5');await expect(page.locator('.co-toast')).toContainText('切到第一人称');
+  await click(more);await expect(page.locator('.co-level')).toHaveText('500 / 1831 升');
   expect(errors).toEqual([]);
 });
 
@@ -255,15 +304,14 @@ test('对偶工坊切换不同价数、岛边与分离岸段，试铺不修改�
 });
 
 for(const backend of ['auto','webgl2'])test(backend+' · 庭院摆设、扩池共浴、心愿和逐客结账',async({page},info)=>{
+  await preparedMap(page,[wrong,second]);
   const errors=await start(page,backend);
-  const {click,draw}=screens(page);
+  const {click,draw}=await screens(page);
   const press=(key:string)=>page.keyboard.press(key);
   await press('Space');
-  await click(source,4);
   await press('2');await click(source);
   await expect(page.locator('.co-seats')).toContainText('小池');
   for(const tile of [wrong,second]){
-    await press('1');await click(tile,2);
     await press('2');await click(tile);
   }
   await expect(page.locator('.co-seats')).toContainText('大池　0 / 2 席');
@@ -274,21 +322,22 @@ for(const backend of ['auto','webgl2'])test(backend+' · 庭院摆设、扩池�
   await expect(catalog).toHaveCount(11);
   const garden=grid.cells.filter(c=>c.center.z>grid.depth*.55&&c.center.z<grid.depth*.8&&
     Math.abs(c.center.x-grid.width*.5)<grid.width*.32);
-  expect(garden.length).toBeGreaterThanOrEqual(11);
+  expect(garden.length).toBeGreaterThanOrEqual(12);
   await press('q');
   for(let i=0;i<11;i++){
-    const item=catalog.nth(i);
+    if(i)await press('7');
+    const item=catalog.nth(i),name=await item.innerText();
     await item.click();
     await click(garden[i].id);
-    await expect(page.locator('.co-toast')).toHaveText((await item.innerText())+'已安放');
+    await expect(page.locator('.co-toast')).toHaveText(name+'已安放');
   }
-  await click(source);
+  await press('7');await catalog.first().click();await click(source);
   await expect(page.locator('.co-toast')).toContainText('池里不能放置');
   await page.screenshot({path:info.outputPath('garden.png')});
-  await press('5');await click(garden[0].id);
-  await expect(page.locator('.co-toast')).toHaveText('已恢复地面');
+  await press('9');await click(garden[0].id);await click(garden[11].id);
+  await expect(page.locator('.co-toast')).toHaveText('石灯已移动');
   await press('7');await page.locator('[data-decoration="lamp"]').click();await click(garden[0].id);
-  await press('8');
+  await expect(page.locator('.co-toast')).toHaveText('石灯已安放');
   await faster(page);await press('Space');
   await expect(page.locator('.co-wish').first()).toContainText(/想泡(繁华|幽静|临海)的(大池|小池)/);
   await expect(page.locator('.co-seats')).toContainText('2 / 2 席 · 2 位入浴',{timeout:55000});
@@ -311,7 +360,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 庭院摆设、扩池�
   await expect(ledger).toHaveCount(2);
   const log=await page.evaluate(()=>JSON.parse(localStorage.getItem('bor-onsen-coast-v3-1')!).payload.actions);
   expect(log.filter((entry:{action:{tool:string;turn:number}})=>entry.action.tool==='lamp'&&entry.action.turn===1)).toHaveLength(12);
-  await press('7');await click(garden[1].id);
+  await press('7');await catalog.first().click();await click(garden[1].id);
   await expect(page.locator('.co-toast')).toContainText('已有路或装饰');
   expect(errors).toEqual([]);
 });
@@ -334,7 +383,7 @@ async function followGuide(page:Page,assist=false){
   await expect(page.locator('.co-hint')).not.toContainText('距离过远');
 }
 
-for(const backend of ['auto','webgl2'])test(backend+' · 第一人称探泉、越肩接力、提水铺路与营业播报',async({page},info)=>{
+for(const backend of ['auto','webgl2'])test(backend+' · 第一人称探泉、固定第一人称、提水铺路与营业播报',async({page},info)=>{
   const errors=await start(page,backend,'');
   const press=(key:string)=>page.keyboard.press(key);
   const hud=page.locator('.co-game');
@@ -350,9 +399,9 @@ for(const backend of ['auto','webgl2'])test(backend+' · 第一人称探泉、�
   }
   await expect(page.locator('.co-waypoint')).toContainText('轰鸣处');
   await press('v');
-  await expect(hud).toHaveAttribute('data-view','shoulder');
-  await page.screenshot({path:info.outputPath('shoulder-dig.png')});
-  // A locked click uses the shoulder crosshair without a right drag.
+  await expect(hud).toHaveAttribute('data-view','first');
+  await page.screenshot({path:info.outputPath('first-dig.png')});
+  // A locked click uses the first-person crosshair without a right drag.
   await mouseLock(page,true);
   await page.mouse.down();await page.mouse.up();
   await expect(page.locator('.co-instruction')).toContainText('再挖 2 铲');
@@ -544,21 +593,21 @@ for(const backend of ['auto','webgl2'])test(backend+' · 无按键转头、临�
   await field('distance').press('End');await expect(field('distance')).toHaveValue('120');
   await field('look').press('Home');await expect(field('look')).toHaveValue('20');
   await press('v');
-  await expect(field('shoulder')).toBeVisible();
-  await field('shoulder').press('End');await expect(field('shoulder')).toHaveValue('2.6');
+  await expect(hud).toHaveAttribute('data-view','first');
+  await expect(field('shoulder')).toHaveCount(0);
   await panel.locator('[data-angle="69"]').click();
-  await expect(projection).toHaveText(/越肩.*101\.4°/);
+  await expect(projection).toHaveText(/第一人称.*101\.4°/);
   await page.screenshot({path:info.outputPath('lens.png')});
   await panel.locator('.co-lens-footer [data-act=lens]').click();
   await mouseLock(page,true);await expect(panel).toBeHidden();
   await press('m');await mouseLock(page,false);
   await expect(page.locator('.co-lens-toggle')).toBeHidden();
   await press('m');await mouseLock(page,true);
-  await expect(hud).toHaveAttribute('data-view','shoulder');
+  await expect(hud).toHaveAttribute('data-view','first');
   await press('c');await mouseLock(page,false);
   await page.reload();await expect(hud).toBeVisible({timeout:30000});
   await press('c');
-  for(const [key,n] of Object.entries({fov:'69',eye:'1.1',distance:'120',look:'20',shoulder:'2.6'}))
+  for(const [key,n] of Object.entries({fov:'69',eye:'1.1',distance:'120',look:'20'}))
     await expect(field(key)).toHaveValue(n);
   await panel.locator('[data-reset]').click();
   await page.setViewportSize({width:1280,height:800});
@@ -615,8 +664,9 @@ for(const backend of ['auto','webgl2'])test(backend+' · 池畔试镜只带回�
   await press('c');await mouseLock(page,true);
   await press('r');await press('f');
   await expect(page.locator('.co-bucket span')).toHaveText('500 / 500 升');
-  await page.screenshot({path:info.outputPath('shoulder-pail.png')});
-  await press('v');await press('r');
+  await press('m');await expect(hud).toHaveAttribute('data-view','map');
+  await page.screenshot({path:info.outputPath('map-pail.png')});
+  await press('m');await expect(hud).toHaveAttribute('data-view','first');await press('r');
   await page.screenshot({path:info.outputPath('first-pail.png')});
   await press('f');
   await expect(page.locator('.co-level')).toHaveText('1538 / 1538 升');
@@ -689,7 +739,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 双池搬水，选右�
   await expect(page.locator('.co-toast')).toContainText('距离过远');
   await expect(bucket).toHaveText('500 / 500 升');
   await expect(volume).toHaveText('0 / 714 升');
-  if(backend==='webgl2')await press('v');
+  await press('v');await expect(page.locator('.co-game')).toHaveAttribute('data-view','first');
   await press('r');
   await expect(name).toHaveText('2 号提水池');
   await press('e');
@@ -763,7 +813,8 @@ for(const backend of ['auto','webgl2'])test(backend+' · 初次开张独立新�
   await expect(page.locator('.co-instruction')).toContainText('接待第一位灵客');
   await expect(page.locator('.co-funds')).toBeVisible();
   await expect(page.locator('.co-money')).toHaveText('240');
-  await expect(hint).toContainText('按 E 走近探泉区');
+  await expect(hint).toContainText('距离过远，请先走近');
+  await expect(page.locator('.co-instruction')).toContainText('按 E 走近');
   await page.screenshot({path:info.outputPath('first-visit.png')});
   await press('Space');
   await page.mouse.click(683,384);await mouseLock(page,true);
@@ -827,7 +878,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 付款后可刷洗，�
   const title=page.locator('.co-title'),help=page.locator('.co-instruction'),hint=page.locator('.co-hint');
   await press('c');await mouseLock(page,true);
   await press('5');
-  await expect(hint).toContainText('等灵客回站再改岸');
+  await expect(hint).toContainText('有灵客使用这座池，等它回站再改岸');
   await expect(help).toContainText('菜单暂停迎客');
   await page.keyboard.down('Alt');await mouseLock(page,false);
   await page.locator('[data-act=menu]').click();
@@ -858,26 +909,26 @@ for(const backend of ['auto','webgl2'])test(backend+' · 付款后可刷洗，�
   expect(errors).toEqual([]);
 });
 
-for(const backend of ['auto','webgl2'])test(backend+' · 双客气泡避让、眼高和视野保持准星、汤旗后方收镜',async({page},info)=>{
+for(const backend of ['auto','webgl2'])test(backend+' · 双客气泡避让、眼高和视野保持准星、汤旗旁旧越肩键不改视角',async({page},info)=>{
   const errors=await start(page,backend,'shoulder');
   const press=(k:string)=>page.keyboard.press(k);
   await page.goto(page.url()+'&preview=camera');
   const hud=page.locator('.co-game'),hint=page.locator('.co-hint');
   await expect(hud).toHaveAttribute('data-preview','camera',{timeout:30000});
   const range=(key:string)=>page.locator('[data-lens-key='+key+']');
-  await expect(hud).toHaveAttribute('data-view','shoulder');
+  await expect(hud).toHaveAttribute('data-view','first');
   await range('eye').press('Home');
-  await range('shoulder').press('End');
+  await press('v');await expect(hud).toHaveAttribute('data-view','first');
   await range('fov').press('Home');
   await expect(range('eye')).toHaveValue('1.1');
-  await expect(range('shoulder')).toHaveValue('2.6');
+  await expect(range('shoulder')).toHaveCount(0);
   await expect(range('fov')).toHaveValue('45');
   await expect(page.locator('.co-wish:visible')).toHaveCount(2);
   await checkLabels(page);
   await press('c');await mouseLock(page,true);
-  // Neither a V toggle nor changing eye height should require pressing R again.
+  // Neither the old V shortcut nor changing eye height should require pressing R again.
   await expect(hint).toContainText('取泉水 500 升');
-  await page.screenshot({path:info.outputPath('garden-low-shoulder.png')});
+  await page.screenshot({path:info.outputPath('garden-low-first.png')});
   await press('v');
   await expect(hint).toContainText('取泉水 500 升');
   await checkLabels(page);
@@ -887,22 +938,24 @@ for(const backend of ['auto','webgl2'])test(backend+' · 双客气泡避让、�
   await page.screenshot({path:info.outputPath('garden-high-first.png')});
   await press('v');await press('c');await range('eye').press('Home');await range('fov').focus();
   await page.locator('[data-angle="64"]').click();
-  await page.mouse.move(683,384);await press('c');await mouseLock(page,true);
+  // Leave room on the left for both relative turns without exiting the viewport.
+  await page.mouse.move(873,384);await press('c');await mouseLock(page,true);
   await press('r');await press('1');
   // From the trial garden, E toward (48,1) stops on the dry cell (45,3).
   // Turn with the flag behind the right shoulder and inspect the ground.
-  await page.mouse.move(537,286);
+  await page.mouse.move(727,286);
   await expect(hint).toContainText('距离过远');
   await press('e');
   await expect(hint).toContainText('1.58 ㎡',{timeout:10000});
-  await page.mouse.move(-93,165);
+  await page.mouse.move(97,165);
   await expect(hint).toContainText('距离过远');
-  await page.screenshot({path:info.outputPath('garden-flag-shoulder.png')});
+  await page.screenshot({path:info.outputPath('garden-flag-before-v.png')});
   await press('v');
   await expect(hint).toContainText('距离过远');
   await page.screenshot({path:info.outputPath('garden-flag-first.png')});
   await press('e');await expect(hint).toContainText('草地',{timeout:10000});
   await press('f');await expect(page.locator('.co-toast')).toContainText('已挖 0.25 米');
-  await press('v');await press('f');await expect(page.locator('.co-toast')).toContainText('已挖 0.50 米');
+  await press('v');await expect(hud).toHaveAttribute('data-view','first');
+  await press('f');await expect(page.locator('.co-toast')).toContainText('已挖 0.50 米');
   expect(errors).toEqual([]);
 });

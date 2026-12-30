@@ -16,8 +16,10 @@ import {entrances,fitBanks,type Landing} from './quadFit';
 
 export const tools = ['dig','build','bucket','road','erase','entry','lamp','brush'] as const;
 export type CoastTool = typeof tools[number];
+type ToolAction={tool:CoastTool;tile:Tile;side?:number;decoration?:DecorationId;turn?:number;discard?:boolean;positionOnly?:true};
 export type CoastAction =
-  | { tool:CoastTool; tile:Tile; side?:number; decoration?:DecorationId; turn?:number; discard?:boolean }
+  | { tool:'move'; from:Tile; tile:Tile; turn:number }
+  | ToolAction
   | { tool:'service' };
 type PlacedDecoration=Tile & {decoration:DecorationId;turn:number};
 type ActionResult = Result<string,string>;
@@ -136,7 +138,6 @@ export class Coast {
   }
   // Normal digging never creates a spring, no matter how many nearby tiles hit bedrock.
   private dig(t:Tile):ActionResult {
-    if(this.discovered!==undefined&&same(t,this.source))return err('泉眼已打开，选择砌池或取水');
     const b=this.config.balance;
     const result=this.land.dig(t,b.terrain.digRateM3PerMinute);
     if(!result.ok) return err('挖到基岩了，换一格或回填');
@@ -159,21 +160,27 @@ export class Coast {
     return '已挖 '+(-h).toFixed(2)+' 米 · '+(this.discovered===undefined?hint:
       h<=-b.water.poolTargetDepthM?'可砌池':'继续挖至 '+b.water.poolTargetDepthM+' 米');
   }
-  private reshape(t:Tile,remove?:Pool):ActionResult {
-    const b=this.config.balance;
+  private shapePlan(t:Tile,remove?:Pool):Result<{joined:Pool[];cells:Tile[];shape?:Footprint},string> {
     const joined=remove?[remove]:adjoining(this.grid,this.pools,t);
     if(joined.some(p=>this.guests.uses(p.bath.id)))return err('有灵客使用这座池，等它回站再改岸');
     const cells=joined.flatMap(p=>p.shape.cells).filter(x=>!same(x,t));
     if(!remove)cells.push(t);
     const trace=cells.length?this.grid.trace(cells):undefined;
     if(trace&&!trace.ok)return err(trace.error==='PINCH'?'两岸只在一点接触，先补齐相邻一格':'会拆成两座池，请从末端逐格拆');
+    return ok({joined,cells,shape:trace?.value});
+  }
+  private reshape(t:Tile,remove?:Pool):ActionResult {
+    const b=this.config.balance;
+    const plan=this.shapePlan(t,remove);
+    if(!plan.ok)return plan;
+    const {joined,cells,shape}=plan.value;
     const total=(read:(p:BathState)=>number)=>joined.reduce((n,p)=>n+read(p.bath),0);
     const liters=total(p=>p.volumeL);
     const quality=liters?total(p=>p.volumeL*p.quality)/liters:b.spring.quality;
     const first=joined[0];
     this.pools=this.pools.filter(p=>!joined.includes(p));
-    if(trace) {
-      const shape=trace.value,capacityL=Math.floor(shape.areaM2*b.water.poolTargetDepthM*1000);
+    if(shape) {
+      const capacityL=Math.floor(shape.areaM2*b.water.poolTargetDepthM*1000);
       // Keep the visible number together with the id across expansion and replay.
       const number=first?.number??this.nextId++;
       const bath:BathState={id:'bath-'+number,vertices:shape.outer.vertices,
@@ -197,14 +204,22 @@ export class Coast {
     if(this.discovered===undefined)return err('先在探泉区挖出泉眼');
     return this.water.transfer(same(t,this.source)||!!p&&this.onSource(p),p?.bath);
   }
-  private setEntry(p:Pool,t:Tile,side?:number):ActionResult {
+  private entryPlan(p:Pool,t:Tile,side?:number,positionOnly=false):Result<Landing,string> {
     if(this.guests.uses(p.bath.id))return err('入口使用中，等灵客回站再改');
     const candidate=side===undefined?undefined:this.grid.cell(t).sides[side];
     const edge=entrances(this.grid,p.shape).find(e=>candidate&&same(e.water,t)&&same(e.dry,candidate));
     if(!edge)return err('这里放不下完整梯槽，请换一边或向外扩池');
+    if(positionOnly&&p.pinned===edge.id)return err('入口已固定在这里，选另一侧移动 · M 回现场调整样式');
     if(this.lamps.has(key(edge.dry))||this.land.heightAt(edge.dry)!==0)
-      return err('先移走装饰或回填入口前的坑');
-    if(p.pinned===edge.id&&p.type==='steps') {p.pinned=undefined;p.type='ladder';}
+      return err('请移走装饰，或在第一人称下回填入口前的坑');
+    return ok(edge);
+  }
+  private setEntry(p:Pool,t:Tile,side?:number,positionOnly=false):ActionResult {
+    const plan=this.entryPlan(p,t,side,positionOnly);
+    if(!plan.ok)return plan;
+    const edge=plan.value;
+    if(positionOnly)p.pinned=edge.id;
+    else if(p.pinned===edge.id&&p.type==='steps') {p.pinned=undefined;p.type='ladder';}
     else {
       p.type=edge.id===p.door?.id&&p.type==='ladder'?'steps':'ladder';
       p.pinned=edge.id;
@@ -213,14 +228,62 @@ export class Coast {
     return ok(!p.pinned?'恢复自动选岸':(p.type==='steps'?'石阶':'木梯')+'已固定，铺路到入口前一格');
   }
 
-  decorationError(t:Tile):string|undefined {
+  decorationError(t:Tile,from?:Tile):string|undefined {
     if(!t||!this.grid.contains(t))return '请选择岛上的地格';
+    if(from&&(!this.grid.contains(from)||!this.lamps.has(key(from))))return '原处没有可移动的装饰';
     if(same(t,this.grid.station))return '这里是车站，请留出通道';
     if(this.discovered===undefined)return '先找到泉眼，避免盖住泉脉';
     if(this.at(t))return '池里不能放置装饰';
-    if(this.lamps.has(key(t))||this.roads.has(key(t)))return '此处已有路或装饰，先用拆填工具移除';
-    if(this.land.heightAt(t)!==0)return '坑上不能放置，先回填';
+    if((this.lamps.has(key(t))&&(!from||!same(from,t)))||this.roads.has(key(t)))return '此处已有路或装饰，请换一格或在第一人称下拆除';
+    if(this.land.heightAt(t)!==0)return '坑上不能放置，请在第一人称下回填';
     if(this.pools.some(p=>p.door&&same(p.door.dry,t)))return '入口前要留出通道';
+  }
+
+  // The crosshair and the actual tool share target checks. The bucket has
+  // its own measured quote, and furniture uses decorationError.
+  workError(action:ToolAction):string|undefined {
+    const error=this.targetError(action);
+    if(error)return error;
+    const {tool,tile}=action;
+    const pool=this.at(tile);
+    const plan=tool==='build'?this.shapePlan(tile):
+      tool==='erase'&&pool?this.shapePlan(tile,pool):
+      tool==='entry'&&pool?this.entryPlan(pool,tile,action.side,action.positionOnly):undefined;
+    return plan&&!plan.ok?plan.error:undefined;
+  }
+  private targetError(action:ToolAction):string|undefined {
+    const {tool,tile:t}=action;
+    if(tool==='bucket'||tool==='lamp')return;
+    const p=this.at(t),k=key(t);
+    if(same(t,this.grid.station))return '这里是车站，从旁边一格起铺';
+    if(tool==='erase'){
+      if(p)return;
+      if(this.guests.blocks(t))return '灵客还要沿原路回站，稍后再拆';
+      if(same(t,this.source)&&this.discovered!==undefined)return '已打开的泉眼会保留';
+      if(!this.lamps.has(k)&&!this.roads.has(k)&&this.land.heightAt(t)===0)return '这里已经是平地';
+      return;
+    }
+    if(tool==='brush'){
+      if(!p)return '请点需要清理的池子';
+      if(p.bath.guestIds.length)return '等灵客出浴再清理';
+      if(!p.bath.dirtyLoad&&!p.bath.solidWaste)return '池子很干净';
+      return;
+    }
+    if(tool==='entry')return p?undefined:'点池子靠外岸的一侧选择入口';
+    if(p)return '已有池子，扩建需先挖旁边的地格';
+    if(this.lamps.has(k)||this.roads.has(k))return '此处已有路或装饰，请换一格或在第一人称下拆除';
+    if(tool==='dig'){
+      if(this.discovered!==undefined&&same(t,this.source))return '泉眼已打开，选择砌池或取水';
+      const terrain=this.config.balance.terrain;
+      if(this.land.heightAt(t)!-terrain.digRateM3PerMinute<terrain.bedrockHeightM-1e-9)return '挖到基岩了，换一格或回填';
+      return;
+    }
+    if(this.discovered===undefined)return '先找到泉眼，避免盖住泉脉';
+    if(tool==='build'){
+      if(this.land.heightAt(t)! > -this.config.balance.water.poolTargetDepthM)return '这里太浅，继续挖到半米';
+      return;
+    }
+    if(this.land.heightAt(t)!==0)return '坑上不能放置，请在第一人称下回填';
   }
 
   act(action:CoastAction):ActionResult {
@@ -232,7 +295,8 @@ export class Coast {
   private apply(action:CoastAction):ActionResult {
     if(!action||typeof action!=='object')return err('工具无效');
     if('discard' in action&&(action.tool!=='bucket'||typeof action.discard!=='boolean'))return err('倒空木桶指令无效');
-    if(action.tool!=='lamp'&&('decoration' in action||'turn' in action))return err('请使用装饰工具');
+    if('positionOnly' in action&&(action.tool!=='entry'||action.positionOnly!==true))return err('梯位指令无效');
+    if(action.tool!=='lamp'&&('decoration' in action||action.tool!=='move'&&'turn' in action))return err('请使用装饰工具');
     if(action.tool==='service') {
       this.open=!this.open;
       return ok(this.open?'恢复迎客':'暂停接新客，站台灵客会继续等候');
@@ -240,6 +304,18 @@ export class Coast {
     const {tool,tile}=action;
     if(!tile||!this.grid.contains(tile))return err('请选择岛上的地格');
     const t={i:tile.i,j:tile.j},k=key(t),p=this.at(t);
+    if(tool==='move'){
+      const {from,turn}=action;
+      if(!from||!Number.isInteger(turn)||turn<0||turn>3)return err('搬移位置或朝向无效');
+      const reason=this.decorationError(t,from);
+      if(reason)return err(reason);
+      // Keep the original occupied until both ends are valid. Recompute routes once.
+      const {decoration}=this.lamps.get(key(from))!;
+      this.lamps.delete(key(from));
+      this.lamps.set(k,{...t,decoration,turn});
+      this.changed();
+      return ok(decorations[decoration][0]+'已移动');
+    }
     if(tool==='lamp'){
       const {decoration='lamp',turn=0}=action;
       if(!isDecoration(decoration)||!Number.isInteger(turn)||turn<0||turn>3)return err('装饰种类或朝向无效');
@@ -249,33 +325,22 @@ export class Coast {
       return ok(decorations[decoration][0]+'已安放');
     }
     if(tool==='bucket')return this.bucket(t,p,action.discard===true);
-    if(same(t,this.grid.station))return err('这里是车站，从旁边一格起铺');
+    const reason=this.targetError(action);
+    if(reason)return err(reason);
     if(tool==='erase') {
       if(p)return this.reshape(t,p);
-      if(this.guests.blocks(t))return err('灵客还要沿原路回站，稍后再拆');
-      if(same(t,this.source)&&this.discovered!==undefined)return err('已打开的泉眼会保留');
       if(!this.lamps.delete(k)&&!this.roads.delete(k)&&
         !this.land.restore(t,-this.config.balance.terrain.bedrockHeightM).ok)return err('这里已经是平地');
       this.changed(t);return ok('已恢复地面');
     }
-    if(tool==='brush'){
-      if(!p)return err('请点需要清理的池子');
-      if(p.bath.guestIds.length)return err('等灵客出浴再清理');
-      if(!p.bath.dirtyLoad&&!p.bath.solidWaste)return err('池子很干净');
+    if(tool==='brush'&&p){
       cleanBath(p.bath,this.config.coast.cleanPerAction);
       p.bath.quality=Math.min(this.config.balance.spring.quality,p.bath.quality);
       return ok('已清理 · 水质 '+Math.floor(p.bath.quality));
     }
-    if(tool==='entry')return p?this.setEntry(p,t,action.side):err('点池子靠外岸的一侧选择入口');
-    if(p)return err('已有池子，扩建需先挖旁边的地格');
-    if(this.lamps.has(k)||this.roads.has(k))return err('此处已有路或装饰，先用拆填工具移除');
+    if(tool==='entry'&&p)return this.setEntry(p,t,action.side,action.positionOnly);
     if(tool==='dig')return this.dig(t);
-    if(this.discovered===undefined)return err('先找到泉眼，避免盖住泉脉');
-    if(tool==='build'){
-      if(this.land.heightAt(t)! > -this.config.balance.water.poolTargetDepthM)return err('这里太浅，继续挖到半米');
-      return this.reshape(t);
-    }
-    if(this.land.heightAt(t)!==0)return err('坑上不能放置，先回填');
+    if(tool==='build')return this.reshape(t);
     if(tool==='road') {
       const isolated=this.pools.filter(pool=>!pool.route);
       this.roads.set(k,t);this.changed(t);

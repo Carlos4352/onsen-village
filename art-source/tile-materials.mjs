@@ -34,6 +34,28 @@ function noise(x,y,n,m=n) {
   return lerp(lerp(sample(ix,iy),sample(ix+1,iy),fx),lerp(sample(ix,iy+1),sample(ix+1,iy+1),fx),fy)
 }
 
+// Leaf impressions wrap in texel space, including leaves straddling a corner.
+// Stagger the small fans within a larger clump. Keep the relief low enough
+// that an oblique view reads brushed turf instead of gravel.
+function turfMarks(n) {
+  const strokes=new Float32Array(n*n)
+  let state=5813
+  const rnd=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
+  for(let i=0;i<190;i++){
+    const x=n*rnd(),y=n*rnd(),az=rnd()*Math.PI*2,len=3.3+5.1*rnd()
+    const tint=(i%5===0?-1:1)*(.33+.67*rnd())
+    for(let j=0;j<(i%4===0?3:2);j++){
+      const a=az+j*1.32,c=Math.cos(a),s=Math.sin(a)
+      for(let dy=-9;dy<10;dy++)for(let dx=-9;dx<10;dx++){
+        const u=(c*dx+s*dy)/len,v=(c*dy-s*dx)/len
+        const r=(u-.53)**2*4+v*v*16
+        if(r<1)strokes[wrap(Math.floor(y)+dy,n)*n+wrap(Math.floor(x)+dx,n)]=smooth((1-r)*2)*tint
+      }
+    }
+  }
+  return strokes
+}
+
 // Inside distance of a filleted slab. The chipped outline is used by the
 // normal, occlusion and polish bakes together, independent of colour UVs.
 function inset(x,y,w,h,r) {
@@ -52,6 +74,7 @@ function block(x,y,ends,h,r) {
 export function bake(kind) {
   const grass=kind==='ground',wood=kind==='ladder'
   const n=grass?256:512
+  const leaves=grass?turfMarks(n):null
   const height=new Float32Array(n*n),colour=Buffer.alloc(n*n*3)
   const normal=Buffer.alloc(colour.length),orm=Buffer.alloc(colour.length)
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){
@@ -63,9 +86,10 @@ export function bake(kind) {
     if(grass) {
       // Turf is a single periodic field. Neither the cell boundary nor the
       // texture boundary should have a bevel, colour ramp or baked shadow.
-      relief=.11*grain+.048*flake+.022*fine
-      roughness=.96
-      tone=224+5*broad+7*cloud+10*grain+8*flake+5*fine
+      const ink=leaves[index]
+      relief=.094*grain+.047*flake+.019*fine+.041*ink
+      roughness=.947-.057*ink
+      tone=229+6*broad+7*cloud+4*grain+3*flake+2*fine+21*ink
     } else {
       let distance,width
       const vein=Math.exp(-Math.abs(noise(u+.018*grain,v+.01*cloud,7,12))*25)
@@ -106,8 +130,8 @@ export function bake(kind) {
       occ-=roll*.18+joint*.50
     }
     height[index]=relief
-    colour[k]=byte(tone);colour[k+1]=byte(tone+(grass?3:0))
-    colour[k+2]=byte(tone+(grass?-3:2)+cloud*3)
+    colour[k]=byte(tone+(grass?11*leaves[index]:0));colour[k+1]=byte(tone+(grass?3:0))
+    colour[k+2]=byte(tone+(grass?-2-12*leaves[index]:2)+cloud*3)
     orm[k]=byte(occ*255);orm[k+1]=byte((roughness+.05*broad+.026*grain-.11*roll)*255)
     orm[k+2]=0
   }

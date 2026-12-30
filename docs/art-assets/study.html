@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>潮见岛 · 庭园与地面拆解台</title>
+  <link rel="stylesheet" href="./study.css">
+  <script defer src="./study.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#compare">
+    <svg viewBox="0 0 48 48" width="42" height="42" fill="none" aria-hidden="true">
+      <circle cx="24" cy="24" r="23" fill="#ce5938"/>
+      <g stroke="#fff6de" stroke-width="2.25" stroke-linecap="round">
+        <path d="M14 24c-12 6 0 13 10 13s22-7 10-13M16 29q8 4 16 0M17 15c4 3-5 5 0 10M24 10c4 5-6 8 0 14M31 15c4 3-5 5 0 10"/>
+      </g>
+    </svg>
+    <span>温泉乡<small>潮见岛 · 美术拆解台</small></span>
+  </a>
+  <nav aria-label="美术拆解">
+    <a href="#compare">实机对照</a><a href="#models">模型</a><a href="#maps">烘焙贴图</a>
+    <a href="#sample">取色</a><a href="#guide">教程</a>
+  </nav>
+  <a class="game" href="../../?seed=1" target="_blank" rel="noopener">进入潮见岛 ↗</a>
+</header>
+<main>
+  <section id="compare">
+    <div class="heading">
+      <div><small>01　/　地图 1　·　基线 85741c2</small><h1>潮见岛的庭园</h1></div>
+      <div class="switch" id="view" role="group" aria-label="选择同机位对照">
+        <button value="garden" aria-pressed="true">庭园</button>
+        <button value="paving" aria-pressed="false">石路</button>
+        <button value="pool" aria-pressed="false">池畔</button>
+        <button value="dig" aria-pressed="false">开挖</button>
+        <button value="game" aria-pressed="false">实机</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div>
+        <div id="wipe" class="board" style="--cut:34%">
+          <img id="after" alt="调整后的潮见岛" src="./study-shots/after-garden.jpg">
+          <img id="before" alt="调整前的潮见岛" src="./study-shots/before-garden.jpg">
+          <div id="divider" aria-hidden="true"><b>‹　›</b></div>
+          <input type="range" min="0" max="100" value="34" aria-label="调整前画面所占百分比">
+        </div>
+        <div class="caption"><b>左 · 12 月 26 日版</b><span>拖动分界线或用方向键</span><b>右 · 本次实装</b></div>
+      </div>
+      <aside class="notes">
+        <small>观察笔记　/　地图 1</small>
+        <h2 id="focus"></h2><p id="what"></p>
+        <div class="swatches" id="paint"></div>
+        <p class="sub">色票为温泉乡的设计输入。实机颜色还受光照、雾和贴图影响。</p>
+        <a class="next" href="#models" id="inspect">查看对应模型 →</a>
+      </aside>
+    </div>
+    <footer>Chrome · WebGPU · 1920 × 1080　　庭园、石路和池畔由游戏渲染器在地图 1 的第 93 个模拟时刻拍摄。开挖展示连续土壁，前后使用相同机位。实机页保留游戏界面。夜间灯光只在模型页预览。</footer>
+    <div class="strip">
+      <a href="#models" data-asset="C05"><img src="./study-shots/after-C05-laurel.jpg" data-shot="after-C05-laurel" alt="离岛阔叶树"><span>C05　阔叶树</span></a>
+      <a href="#models" data-asset="C04"><img src="./study-shots/after-C04-plum.jpg" data-shot="after-C04-plum" alt="离岛粉花树"><span>C04　粉花树</span></a>
+      <a href="#models" data-asset="G05"><img src="./study-shots/after-basin.jpg" data-shot="after-basin" alt="新手水钵"><span>G05　手水钵</span></a>
+    </div>
+  </section>
+
+  <section id="sample" hidden>
+    <div class="heading">
+      <div><small>04　/　画面分析</small><h1>框一块，读明暗</h1></div>
+      <div class="switch" id="filter" role="group" aria-label="截图显示方式">
+        <button value="color" aria-pressed="true">原色</button><button value="mono" aria-pressed="false">灰度</button>
+        <button value="steps" aria-pressed="false">三档明暗</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div>
+        <div class="board" id="drop">
+          <div class="blank"><b>把参考截图拖到这里</b><p>也可以选择一张本机图片</p>
+            <div class="examples"><button class="secondary" id="example">试量海松与绣球</button>
+              <button class="secondary" id="example-pool">试量池水与石壁</button></div></div>
+          <div id="image-wrap" hidden><canvas aria-label="按住拖动框选区域，单击取色"></canvas><div id="rect"></div></div>
+        </div>
+        <div class="caption"><span id="resolution" role="status">PNG、JPEG 或 WebP，只在本页内存处理。</span>
+          <span><button id="zoom" disabled>放大选框</button>　<button id="full" disabled>恢复全图</button></span></div>
+        <dialog id="closeup" aria-label="局部放大">
+          <form method="dialog"><strong id="cropTitle"></strong><button autofocus>关闭 ×</button></form>
+          <canvas aria-label="选区放大图"></canvas><p>显示当前明暗模式，放大仅供看轮廓，测量仍使用原选区。</p>
+        </dialog>
+      </div>
+      <aside class="notes">
+        <label class="next file">选择本机截图<input id="file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <p class="sub">拖框看局部，单击看像素。只用获准查看的画面，避开文字和界面。</p>
+        <div id="regions" aria-label="练习选框" hidden></div>
+        <p id="area" aria-live="polite">尚未选图</p>
+        <details id="precise" hidden>
+          <summary>精确输入选框</summary>
+          <form id="coords">
+            <label>左 X<input type="number" name="x" min="0" required></label>
+            <label>上 Y<input type="number" name="y" min="0" required></label>
+            <label>宽<input type="number" name="w" min="1" required></label>
+            <label>高<input type="number" name="h" min="1" required></label>
+            <button type="submit" class="secondary">测量选框</button>
+          </form>
+          <p class="sub">从左上角 (0, 0) 起算，输入测量图上的像素坐标。</p>
+        </details>
+        <div id="readout" class="swatches"></div>
+        <p id="pixel" class="sub">切换显示方式不会改变原图采样。</p>
+        <label for="memo">观察笔记</label>
+        <textarea rows="2" id="memo" placeholder="例如，背光面偏蓝绿，叶尖偏暖。"></textarea>
+        <button type="button" class="secondary" id="record" disabled>保存测量记录</button>
+        <button type="button" class="link" id="forget" disabled>清空图片和笔记</button>
+      </aside>
+    </div>
+    <footer>明度 L* 从 0 到 100。色样取第 10、50、90 百分位所在整数明度档的平均色。保存的 JSON 只含尺寸、框选位置、统计和笔记。</footer>
+  </section>
+
+  <section id="models" hidden>
+    <div class="heading">
+      <div><small>02　/　游戏同源网格</small><h1>看低模与烘焙</h1></div>
+      <div class="switch" id="surface" role="group" aria-label="模型显示方式">
+        <button value="lit" aria-pressed="true">日照</button><button value="night" aria-pressed="false">夜灯</button><button value="base" aria-pressed="false">底色</button>
+        <button value="silhouette" aria-pressed="false">剪影</button><button value="wire" aria-pressed="false">线框</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div>
+        <div class="board" id="turntable"><p class="blank" role="status">正在准备模型…</p></div>
+        <div class="caption"><span id="backend">拖动旋转 · 滚轮缩放</span><button id="overview" hidden>看整岛</button><button id="reset" disabled>复位镜头</button></div>
+        <div id="layers" hidden class="switch" role="group" aria-label="查看庭园分层">
+          <button value="grass" aria-pressed="false">土边</button><button value="road" aria-pressed="false">加路板</button>
+          <button value="plants" aria-pressed="false">加草叶</button><button value="full" aria-pressed="true">完整庭园</button>
+        </div>
+        <p id="lighting" class="caption"></p>
+      </div>
+      <aside class="notes">
+        <label for="model">选择原创资产</label>
+        <select id="model" disabled></select>
+        <div id="sourceView" class="switch" role="group" aria-label="查看制作阶段" hidden>
+          <button value="source" aria-pressed="false">高模</button>
+          <button value="smooth" aria-pressed="false">软边低模</button>
+          <button value="baked" aria-pressed="true">烘焙成品</button>
+        </div>
+        <p id="explain"></p>
+        <dl id="detail"></dl>
+        <button id="assetMaps" class="link" hidden>查看这件的法线贴图 →</button>
+        <button class="next" id="one" disabled>导出当前 GLB</button>
+        <p class="sub" id="export-status" role="status">按原尺寸导出模型。</p>
+      </aside>
+    </div>
+    <footer>B、C、G 组可切换高模和成品，软边预览只关闭法线贴图。A 组与烘焙成品导出原始 GLB，D、E 组按当前程序生成。参考截图不会进入模型、材质或导出文件。<a href="?backend=webgl2#models">切换 WebGL 2</a> · <a href="?#models">自动选择后端</a></footer>
+  </section>
+
+  <section id="maps" hidden>
+    <div class="heading">
+      <div><small>03　/　游戏内嵌贴图</small><h1>查看烘焙通道</h1></div>
+      <div class="switch" id="sheet" role="group" aria-label="地块材质">
+        <button value="ground" aria-pressed="true">草地</button><button value="bank_straight" aria-pressed="false">岸石与路板</button>
+        <button value="bank_ladder" aria-pressed="false">木梯</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div>
+        <div class="board" id="tex"><canvas width="1024" height="1024" aria-label="项目 GLB 中的图像"></canvas><p class="blank" id="tex-error" hidden></p></div>
+        <div class="caption"><span id="texinfo"></span><button id="repeat">平铺 3 × 3</button><button id="save-map">保存原始 PNG</button></div>
+      </div>
+      <aside class="notes">
+        <label for="baked-sheet">模型与地面材质</label>
+        <select id="baked-sheet" aria-label="按单件读取原始贴图"></select>
+        <div id="channel" role="group" aria-label="贴图通道">
+          <button value="tint" aria-pressed="true">底色与染色</button>
+          <button value="base" aria-pressed="false">原始底色</button>
+          <button value="normal" aria-pressed="false">切线法线</button>
+          <button value="orm" aria-pressed="false">ORM</button>
+          <button value="r" aria-pressed="false">R 遮蔽</button>
+          <button value="g" aria-pressed="false">G 粗糙度</button>
+          <button value="b" aria-pressed="false">B 金属度</button>
+          <button value="emissive" aria-pressed="false" hidden>自发光</button>
+        </div>
+        <h2 id="map-name"></h2>
+        <p id="map-note"></p>
+        <p class="sub" id="map-channel"></p>
+        <a class="next" id="layer-link" href="#models" data-asset="E01">看地面逐层叠加 →</a>
+      </aside>
+    </div>
+    <footer>直接读取自包含 GLB 里的原始图像。底色预览按线性乘色后转回 sRGB。地面连续性还依赖变形后的 UV1 和共边法线。保存按钮按当前通道导出其所属的原始 PNG。</footer>
+  </section>
+
+  <section id="guide" hidden>
+    <div class="heading"><div><small>05　/　跟做练习</small><h1>沿着石路，拆开一片草地</h1></div></div>
+    <article class="guide">
+      <div><h2>① 辨认地块</h2><p><a href="https://www.taptap.cn/moment/883068440976294788" target="_blank" rel="noopener">《星布谷地》路面实装图</a>能看到铺面和印花的差别。<a href="https://yuetian.me/blog/2026/petitmaker/#" target="_blank" rel="noopener">PetitMaker 的观察记录</a>解释了物件格和地形格如何错开半格。这是玩家记录，原作网格面数和着色器尚无公开证据。</p></div>
+      <div><h2>② 先做连续的草皮</h2><p>打开<a href="#models" data-asset="A01">A01 线框原件</a>，切到线框。每边 13 点，12 × 12 个四边面导出为 288 个三角面。再看 <a href="#models" data-asset="D08">D08 连片草皮</a>。操作格和画面过渡分开处理，先跟<a href="https://www.bilibili.com/video/BV11vmdBXEZs/" target="_blank" rel="noopener">中文双网格入门</a>理解四角，再推广到项目的三至六扇区。</p></div>
+      <div><h2>③ 铺上世界坐标纹理</h2><p>打开<a href="#maps">地面材质</a>，选择草地的原始底色，试平铺 3 × 3。变形只改变几何外形。把最终的 X 和 Z 除以 1.35 米作为 UV1，贴图不会随格子伸缩。原理见 Epic 的 <a href="https://dev.epicgames.com/documentation/unreal-engine/texturing?application_version=4.27&amp;lang=zh-CN" target="_blank" rel="noopener">WorldAlignedTexture 和 HeightLerp</a>。</p></div>
+      <div><h2>④ 长出草土边界</h2><p>点<a href="#models" data-asset="E01">E01 庭园</a>，从「土边」依次点到「完整庭园」。本项目按石板实际外轮廓算距离，加入两组空间扰动，沿一半混合权重的位置放短簇草。可以对照<a href="https://www.blog.radiator.debacle.us/2013/09/hacking-blend-transition-masks-into.html" target="_blank" rel="noopener">草土遮罩实例</a>学习如何打破一条直线。</p></div>
+      <div><h2>⑤ 在四条坑沿做圆弧</h2><p>打开<a href="#models" data-asset="D12">三格连挖</a>，低机位看草根怎样过渡到土壁。切换「线框」能看到顶面、30°、60° 和立壁四排顶点。再看 <a href="#models" data-asset="D13">五格错层</a>，弧宽靠近交点逐渐收窄。回填会移除此处的土壁。</p></div>
+      <div><h2>⑥ 把面数留给剪影</h2><p>打开<a href="#models" data-asset="C05">阔叶树</a>，转到侧面，依次点高模、软边低模和烘焙成品。先看叶团轮廓，再关掉法线看哪些亮暗由贴图补回。点「查看这件的法线贴图」可直接取出原始 PNG。<a href="https://docs.blender.org/manual/zh-hans/5.3/render/cycles/baking.html" target="_blank" rel="noopener">Blender 烘焙手册</a>解释选中物到活动物的投射方法。</p></div>
+      <div><h2>⑦ 灯光单独验收</h2><p>第二张参考图里，日夜屋顶明度中位数为 59、43，门洞为 9、67。<a href="https://www.chuapp.com/article/291801.html" target="_blank" rel="noopener">主创访谈</a>谈到逐时段调灯。切到 E01 试「夜灯」，查看蓝色环境光里能否读出暖灯、石阶和草丛。这是独立的审样灯光。</p></div>
+    </article>
+    <h2 class="est-title">负荷点和三角面分开看</h2>
+    <p><a href="https://petitcatalog.com/guides/area-load" target="_blank" rel="noopener">Petit Catalog</a> 记录的区域上限为 10,000 点，冷杉 200 点、李树 400 点、花和灌木 75 点。过半家具各为 100 点。<a href="https://gamewith.jp/petitplanet/590415" target="_blank" rel="noopener">GameWith</a> 也记录了区域上限。负荷点衡量摆放容量，无法由此得知原作网格面数。下表统计温泉乡实际 GLB，每个编号取一件，含配件。</p>
+    <div class="estimates" id="budget"></div>
+    <details><summary>参考图的几何复杂度如何估算</summary>
+    <p>以下按轮廓估算直接建模的成本。实际交付使用上方的烘焙预算。屏幕看不出隐藏面、叶片透明度和 LOD。卡片与纯几何两种方案相差很大。</p>
+    <div class="estimates" id="estimates"></div></details>
+    <details><summary>在本机复测两张参考图</summary><p>打开「取色」，拖入原始 845 × 1063 或 735 × 1054 图，会显示预设区域。若图片已被裁切或缩放，请重新框选。明度按 sRGB 转线性再算 L*。不上传、不存图片。</p><div class="estimates" id="readings"></div></details>
+    <footer id="more">工程内另有 <a href="./style-study.md">完整教程</a> 和 <a href="./index.html">美术资产库</a>。</footer>
+  </section>
+</main>
+</body>
+</html>

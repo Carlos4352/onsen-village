@@ -3,8 +3,10 @@ import {roadWork,type CoastTool,type CoastView} from '../domain/coast';
 import {gap,sub} from '../domain/quadGrid';
 import {same} from '../domain/tilemap';
 import type {Tile,Vec2} from '../domain/types';
+import type {CoastMode} from '../application/coastSession';
 
-export type CoastMode='first'|'shoulder'|'map';
+export type {CoastMode};
+export type GardenMode='idle'|'catalog'|'place'|'select'|'move';
 export type Waypoint={label:string;point:Vec2;poolId?:string};
 export const previewTitles={camera:'池畔试镜',water:'双池搬水',first:'初次开张'} as const;
 export type Preview=keyof typeof previewTitles;
@@ -17,7 +19,7 @@ export function poolName(v:CoastView,p:Pool){
 export function startMode(params:URLSearchParams):CoastMode {
   const name=params.get('view');
   if(name==='map'||params.get('dual')==='1'||params.get('grid')==='1')return 'map';
-  return name==='shoulder'?'shoulder':'first';
+  return 'first';
 }
 export function aim(from:Vec2,to:Vec2,eye=defaultLens.eye){
   const d=sub(to,from);

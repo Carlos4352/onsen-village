@@ -26,6 +26,19 @@ it('美术资产均已登记，索引与源码、模型文件一致', () => {
   expect(readFileSync('docs/art-assets/README.md', 'utf8').replaceAll('\r\n', '\n'), hint).toBe(markdown)
 })
 
+it('制作目录只登记海岛与工坊，兼容入口代码单独核对', () => {
+  const books = entries.filter(e => e.localSet && e.file?.endsWith('.blend'))
+  expect(books.map(e => e.file?.split('/').pop()?.slice(0, 2))).toEqual(['00', '01', '02', '03', '04', '05'])
+  expect(entries.some(e => e.mode === '旧版经营' || e.id === 'edition.classic')).toBe(false)
+  expect(entries.some(e => e.id === 'visitor' || e.id === 'light')).toBe(false)
+  const runtime = entries.flatMap(e => e.model ? [e.model] : [])
+  expect(runtime).toHaveLength(28)
+  expect(runtime.filter(id => /^g\d+$/.test(id)).sort()).toEqual(
+    Array.from({ length: 10 }, (_, i) => 'g' + String(i + 1).padStart(2, '0')))
+  expect(runtime).not.toContain('lamp_high')
+  expect(runtime).not.toContain('desk_high')
+})
+
 it('新文件和内联图标进入待登记区，不能自动视为已接入', () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-'))
   try {
@@ -37,7 +50,9 @@ it('新文件和内联图标进入待登记区，不能自动视为已接入', (
     writeFileSync(join(root, 'public/assets/coast/fern-lod1.glb'), '')
     const path = join(root, icons)
     writeFileSync(path, readFileSync(path, 'utf8').replace(/const icons\s*=\s*\{/, "const icons={fern:'M0 0',"))
-    const { markdown, pending } = catalog(root)
+    rmSync(join(root, 'src/ui/hud.ts'))
+    const { markdown, pending, errors } = catalog(root)
+    expect(errors).toContain('兼容入口缺少 src/ui/hud.ts')
     expect(pending).toEqual(expect.arrayContaining(['icons fern', 'src/adapters/renderer/water.wgsl',
       'square/src/adapters/renderer/terrace-water.wgsl',
       '内联 Shader src/adapters/renderer/coastSea.ts',
@@ -59,6 +74,7 @@ it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安�
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
   try {
     for (const path of ['src', 'square/src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'art-source/ground-template.blend',
+      'art-source/lamp-high.glb', 'art-source/desk-high.glb',
       'art-source/quad_template.py', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
       cpSync(path, join(root, path), { recursive: true })
     const clean = catalog(root)
@@ -68,7 +84,8 @@ it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安�
     const library = join(root, 'art-source/outputs/onsen-20261226')
     mkdirSync(library, { recursive: true })
     writeFileSync(join(library, 'README.md'), '')
-    for (const file of ['bake-tiles.mjs', 'tile-glb.mjs', 'tile-materials.mjs']) rmSync(join(root, 'art-source', file))
+    for (const file of ['bake-tiles.mjs', 'tile-glb.mjs', 'tile-materials.mjs', 'lamp-high.glb', 'desk-high.glb'])
+      rmSync(join(root, 'art-source', file))
     rmSync(join(root, 'public/assets/coast/moss-lod1.glb'))
     const { errors } = catalog(root)
     expect(errors).toContain('加载器缺少 public/assets/coast/moss-lod1.glb')
@@ -76,6 +93,8 @@ it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安�
     expect(errors).toContain('bake_tiles 缺少文件 art-source/bake-tiles.mjs')
     expect(errors).toContain('tile_glb 缺少文件 art-source/tile-glb.mjs')
     expect(errors).toContain('tile_materials 缺少文件 art-source/tile-materials.mjs')
+    expect(errors).toContain('lamp_high 缺少文件 art-source/lamp-high.glb')
+    expect(errors).toContain('desk_high 缺少文件 art-source/desk-high.glb')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

@@ -7,29 +7,32 @@
 ## 怎么找
 
 - **查 Blender 模型**　见[本地美术源库](#本地美术源库)。离线图鉴按编号显示缩略图、用途和根对象名，对照表列出分册、挂点及可选顶点组。
-- **按名字或路径查**　打开[分类索引](README.md)，按 Ctrl+F 搜“木桶”、`pail`、`icon.bucket`、`coastMotion.ts` 或“未接入”。文件链接指向实物，带行号的链接指向代码或制作需求。
+- **按名字或路径查**　打开[分类索引](README.md)，按 Ctrl+F 搜“木桶”、`pail`、`icon.bucket`、`coastMotion.ts` 或“桶内水面”。文件链接指向实物，带行号的链接指向代码或制作需求。
 - **按外观查**　在仓库根目录用 Node 22 执行 `npm ci`、`npm run dev`，在终端给出的地址后加 `/docs/art-assets/index.html`。选分类、入口和状态，点条目查看使用条件。拖动 GLB 可旋转，滚轮缩放。加 `?backend=webgl2` 可切换兼容预览。该页面依赖 Vite 开发服，不随游戏打包。
-- **看实机**　默认海雾汤庭（潮见岛）用 `/?seed=1`，V 切换第一人称和越肩，C 调视野，M 进俯视，G 查看对偶格。工坊用 `/?mode=grid&seed=1&step=dual`，旧版经营用 `/?mode=classic`。原始模型预览使用独立灯光，不含地格变形、场景比例、程序动画和游戏状态。
+- **看实机**　默认海雾汤庭（潮见岛）用 `/?seed=1`，V 切换第一人称和越肩，C 调视野，M 进俯视，G 查看对偶格。工坊用 `/?mode=grid&seed=1&step=dual`。原始模型预览使用独立灯光，不含地格变形、场景比例、程序动画和游戏状态。
 - **看角色和道具**　用 `/?preview=camera` 打开有灵客、石岸、纸灯、竹篱和木桶的同一机位。按 V 看越肩，按 C 收起面板后可以走动。要复现固定画面，刷新后点「恢复默认」。试镜只保存镜头偏好。
 - **看地面**　打开 `/docs/art-assets/index.html?model=ground&fit=grass` 并压低镜头，检查是否出现网格状亮边或阴影。把 `fit` 改为 `soil`、`trench` 或 `tier`，依次检查单坑斜边、连坑转角和不同开挖深度的衔接。
 - **看实拼**　选草地或任一池岸、入口模型，切换“连片草地”“单格土坑”“转弯连坑”“错层开挖”“窄口木梯”“同口石阶”“连池与石路”。用 `/docs/art-assets/index.html?model=bank_ladder&fit=ladder` 可直达窄口，末尾加 `&backend=webgl2` 可强制兼容后端。预览使用独立的地图 1，按真实指令施工，复用游戏地形和池水，省去人物、蒸汽与界面，不读写进度。拖动检查侧缝，滚轮放大查看板底和入水口。
-- **找缺件**　筛选“未实装清单”看计划，筛选“占位”看临时替代，筛选“未接入”看已有但未使用的资产。程序造型也可以已接入，例如铲子可用但独立精模待补。一个条目可代表一组变体。
+- **找缺件**　筛选“未实装清单”看计划，筛选“占位”看临时替代，存在尚未使用的资产时，状态列表才会出现“未接入”。程序造型也可以已接入，例如铲子可用但独立精模待补。一个条目可代表一组变体。
 
-图鉴的 B01、B12 对应现用苔灵和独立光环，B05、B06 记录旧店主与工具。制作新资产时以[角色与布景规范](standard.md#角色与布景)中的当前比例和挂点为准。
+基础图鉴的 B01、B12 对应现用苔灵和独立光环。B05 店主、B06 长柄铲、B07 桶内水面均对应 [coastAttendant.ts](../../src/adapters/renderer/coastAttendant.ts)。基础库 E01 第 09 层展示店主握铲。补充库 E01 只看庭园布置，未导出人物。制作新资产时以[角色与布景规范](standard.md#角色与布景)中的当前比例和挂点为准。
 
 ## 本地美术源库
 
-游戏和 GitHub Pages 使用 `public/assets/coast/` 中的十个 GLB。工坊读取同一草地，开发图鉴的原件与实拼共用游戏的[模型地址](../../src/adapters/renderer/coastModelUrl.ts)。地址中的 `v` 对应[模型版本表](README.md#glb-规格)。同名换件后重新构建，核对实际请求和版本表。
+游戏和 GitHub Pages 使用 `public/assets/coast/` 中的 28 个 GLB。工坊读取同一 A01 的 GrassRest 四角权重，A07 只供编辑。开发图鉴的原件与实拼共用游戏的[模型地址](../../src/adapters/renderer/coastModelUrl.ts)。地址中的 `v` 对应[模型版本表](README.md#glb-规格)。表中另有两份仅用于重烘焙的高模 `lamp_high` 和 `desk_high`。同名换件后重新构建，核对实际请求和版本表。
 
-- 本地模型库位于 `art-source/outputs/onsen-20261226/`，在该目录打开 `index.html` 查离线图鉴，`model-index.xlsx` 查对照表，`README.md` 查总文件、六个分册和资产分类的用法。美术库页面在检测到图鉴时提供入口。
+- **现用庭园**　打开 `本地交付/潮见岛庭园拆解台.html` 查看高模、软边低模和成品，或在开发服务中打开[拆解台](study.html)。`本地交付/潮见岛庭园低模/` 独立收录 33 项。用 `00-garden-all.blend` 查看总览，用 02、03、04、05 分册看灯具与接待檐、植被、地形、庭园快照，用 `07-garden.blend` 查 G01–G10。可导入的 20 件游戏 GLB 与 52 张提取贴图集中在 `本地交付/潮见岛低模与贴图.zip`。面数和烘焙方法见[风格研究](style-study.md)。
+- **基础库**　A–E 的 49 项位于 `art-source/outputs/onsen-20261226/`，在该目录打开 `index.html` 查离线图鉴，`model-index.xlsx` 查对照表，`README.md` 查总文件、五个分册和资产分类的用法。美术库页面在检测到图鉴时提供入口。
 - 仓库已包含 A07 草地母件、导出脚本及三份烘焙脚本。按[重建步骤](../3d-asset-list.md#05重建地块与烘焙)可独立重建 A01–A06，无需安装离线模型库。
 - 运行 `node --experimental-strip-types docs/art-assets/sync.ts --check` 校验登记。每次都检查草地母件、导出和烘焙脚本、运行模型、代码与图标。离线模型库按需安装，检测到任一登记文件就检查整套资料。
 
 ## 核对 Blender 分册
 
+下列脚本只核对 12 月 26 日基础库的 00–05 册。补充库另按[庭园归档步骤](style-study.md#打包与归档)核对。遇到 B03、B04、C01–C07 等重号时，现行庭园模型以 [budget.json](budget.json) 和游戏 GLB 为准。
+
 在配有源库及 `tests/blender_library.py` 的美术工作区执行本节检查。
 
-在项目根目录用 Blender 4.2 或 5.3 执行下列命令。脚本会核对 7 张表、离线图鉴、总文件和 6 个分册中的根对象、挂点、顶点组、三角面数、实景集合、资产分类和内嵌贴图。检查时不会保存文件。
+在项目根目录用 Blender 4.2 或 5.3 执行下列命令。脚本会核对 7 张表、离线图鉴、总文件和 5 个分册中的根对象、挂点、顶点组、三角面数、实景集合、资产分类和内嵌贴图。检查时不会保存文件。
 
 ```sh
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python tests/blender_library.py
@@ -40,10 +43,10 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 |需求|从哪里改|使用示例与边界|
 |---|---|---|
 |模型和内嵌材质|[加载库](../../src/adapters/renderer/coastAssets.ts) · [拼接规范](../3d-asset-list.md)|先 `await kit.load()`。灵客用 `createMoss(kit, 地图编号, 来客编号)`，静态重复件用 `batch.model('lamp', x, y, z)` 后 `batch.build(root)`。实例共享几何、材质和贴图，统一由库释放。|
-|地格与岸件|[四角模板](../../src/adapters/renderer/coastDual.ts) · [场景拼装](../../src/adapters/renderer/coastTerrain.ts)|地面读 `_CAGE_WEIGHT`，直岸和角岸按 `piece.part` 选件，通过 [Surface](../../src/adapters/renderer/coastMasonry.ts) 读取 `_SWEEP`。梯、阶保留刚体尺寸。插口和断面改动先看拼接规范。|
-|角色与动作|[店主与工具](../../src/adapters/renderer/coastAttendant.ts) · [苔灵与水效](../../src/adapters/renderer/coastMotion.ts) · [旧版](../../src/adapters/renderer/motion.ts)|灵客的轨迹、上下车、漂浮由代码驱动。模型统计中动画片段为零时也可以有动作。|
+|地格与岸件|[四角模板](../../src/adapters/renderer/coastDual.ts) · [场景拼装](../../src/adapters/renderer/coastTerrain.ts)|地面读 `_CAGE_WEIGHT`，直岸和角岸按 `piece.part` 选件，通过 [Surface](../../src/adapters/renderer/coastMasonry.ts) 读取 `_SWEEP`。实拼时凹凸岸取各自几何，共用直岸材质。梯、阶保留刚体尺寸。插口和断面改动先看拼接规范。|
+|角色与动作|[店主与工具](../../src/adapters/renderer/coastAttendant.ts) · [苔灵与水效](../../src/adapters/renderer/coastMotion.ts)|灵客的轨迹、上下车、漂浮由代码驱动。模型统计中动画片段为零时也可以有动作。|
 |海岛 UI|[面板](../../src/ui/coastHud.ts) · [图标](../../src/ui/coastIcons.ts) · [样式](../../src/ui/coast.css)|`icon('bucket')` 输出内联 SVG，使用 24×24 坐标和 currentColor，按钮保留中文标签。工具键与现有 `tools` 对齐。|
-|旧版与工坊 UI|[旧版 HUD](../../src/ui/hud.ts) · [主格](../../src/app/gridLab.ts) · [对偶格](../../src/app/dualLab.ts)|旧版图标有系统字符，字体随设备变化。工坊使用动态 SVG。共用加载样式和旧版方向标见 [style.css](../../src/app/style.css)。|
+|工坊 UI|[主格](../../src/app/gridLab.ts) · [对偶格](../../src/app/dualLab.ts)|工坊使用动态 SVG。共用加载样式见 [style.css](../../src/app/style.css)。|
 |制作与导出|[Blender 母件](../../art-source/ground-template.blend) · [导出脚本](../../art-source/quad_template.py)|备份源文件后照[导出步骤](../3d-asset-list.md)用 Blender 4.2 导出，检查权重、中线和边界。运行[地块烘焙入口](../../art-source/bake-tiles.mjs)打包地表和五件岸件。LOD1 是轻量件的命名。|
 
 ## Shader
@@ -57,7 +60,6 @@ blender --background --factory-startup --disable-autoexec --python-exit-code 1 -
 |远海|[ocean](../../src/adapters/renderer/coastSea.ts)|MeshBasicMaterial 读取到岸距离生成的 DataTexture，改 palette 和分带距离。|
 |喷柱、蒸汽、波圈|[CoastMotion](../../src/adapters/renderer/coastMotion.ts)|曲线管与标准材质、CanvasTexture 与 SpriteMaterial、圆环与基础材质。|
 |选区、网格线、光雾|[CoastRenderer](../../src/adapters/renderer/coastRenderer.ts)|MeshBasicMaterial、LineBasicMaterial、方向光、半球光和指数雾。低档关闭阴影。|
-|旧版庭院|[OnsenRenderer](../../src/adapters/renderer/index.ts)|共享 mats，池水克隆后按水质和水量更新，动画另由 SceneMotion 驱动。|
 
 新增着色逻辑优先使用两后端均可用的 Three.js 材质或 TSL。渲染只消费模拟快照，不在 Shader 或 UI 推算水量、经营结果。修改材质、贴图或动画后，分别验证默认后端和强制 WebGL 2。
 
@@ -106,7 +108,7 @@ node --experimental-strip-types --watch-path=public --watch-path=art-source --wa
 
 ### 自动检查的边界
 
-- 递归查 `public/` 和 `art-source/`，查 `src/ui/`、`src/adapters/renderer/` 的非测试文件和 `src/` 下常用的模型、贴图、字体、样式、Shader、工坊和图标文件。跳过隐藏路径、Markdown、缓存和 Blender 备份。具体匹配见 [catalog.ts](catalog.ts)。
+- 递归查 `public/` 和 `art-source/`，查 `src/ui/`、`src/adapters/renderer/` 的非测试文件和 `src/` 下常用的模型、贴图、字体、样式、Shader、工坊和图标文件。跳过隐藏路径、Markdown、缓存和 Blender 备份。兼容入口专用的两个渲染模块和两个 HUD 文件按精确路径单独检查。具体匹配见 [catalog.ts](catalog.ts)。
 - 解析静态 `modelIds`、`icons`、`tools`，核对登记、文件和代码定位，提示含 `three/tsl`、节点材质或常见自定义 Shader 标识的文件。已有文件内新增函数、材质、图标调用或动态路径仍需作者登记和核对。定位片段只检查文本是否存在。
 - 现有模型的原创声明来自[制作规范](../3d-asset-list.md)。地表可编辑母件、五件池岸与入口的生成源码及地块材质烘焙脚本均在库。灯、接待檐、苔灵和桶四件的源工程路径、作者和逐件授权记录仍需补齐。项目源码一栏指仓库中的实现出处。系统字体和字符由设备提供。
 - **验收记录**　改动交付时附负责人、日期、版本、截图与设备信息。执行 `npm run typecheck`、`npm test`、`npm run build`、`npm run test:e2e`。按[操作与复验](../coast.md)核对实际画布后端和资源请求，按[美术方向](../art-direction.md)另验画质，按[架构目标](../architecture.md)另验性能。

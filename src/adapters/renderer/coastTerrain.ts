@@ -6,6 +6,7 @@ import {key,same,variation} from '../../domain/tilemap';
 import {drawDecoration} from './garden';
 import {Batch,CoastAssets,clearInstances} from './coastAssets';
 import {DualGroundTemplate,TurfBridges,type GroundPaint} from './coastDual';
+import {LawnDetail} from './coastVerge';
 import {ExcavationWalls} from './coastExcavation';
 import {Surface,pavedPath,roundedCorner} from './coastMasonry';
 import type {Tile,Vec2} from '../../domain/types';
@@ -22,6 +23,7 @@ export class CoastTerrain {
   private grass:T.MeshStandardMaterial;
   private turf?:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
   private readonly template:DualGroundTemplate;
+  private readonly lawn=new LawnDetail();
   private revision=-1;
   constructor(private kit:CoastAssets){
     const paint=kit.parts('ground')[0].material as T.MeshStandardMaterial;
@@ -64,13 +66,15 @@ export class CoastTerrain {
       const ring=p.flatMap((at,i)=>roundedCorner(p[(i+n-1)%n],at,p[(i+1)%n],.22,5));
       ring.forEach((a,i)=>mark(a,ring[(i+1)%ring.length]));
     }
+    const occupiedTiles=new Set(view.lamps.map(key));
     const paths=new Map(view.roads.map(t=>[key(t),t]));
     const height=(id:string)=>filled.has(id)?-.5:holes.get(id)??-.04;
     for(const q of view.grid.cells) {
-      const k=key(q.id),color=holes.has(k)?0x956041:survey.has(k)?0xc3a151:0x829e51;
+      const k=key(q.id),color=holes.has(k)?0x956041:survey.has(k)?0xe0ac44:0x5db247;
       if(!filled.has(k))paint.set(k,{height:height(k),color,tint:1});
     }
     const bridges=new TurfBridges(),walls=new ExcavationWalls();
+    this.lawn.restore(this.turf?.geometry);
     const mesh=this.template.build(view.dualTiles,paint,this.turf?.geometry,view.seed);
     for(const q of view.grid.cells) {
       const k=key(q.id),y=height(k),salt=variation(view.seed,k);
@@ -84,8 +88,9 @@ export class CoastTerrain {
           if(s&&!pool){
             const side=view.grid.cell(s).sides.indexOf(q.id);
             const edge=this.template.edge(mesh,s,side).reverse();
-            bridges.join(mesh,this.template.edge(mesh,q.id,i),edge);
-            walls.add(edge,below,y,!digging);
+            const top=this.template.edge(mesh,q.id,i);
+            bridges.join(mesh,top,edge);
+            walls.add(edge,below,y,!digging,top);
           }else{
             const cut=Math.max(below,y-.12);
             if(cut>below)terrain.wall([a,b],below,cut,0x372d2c,0x85583c);
@@ -100,17 +105,25 @@ export class CoastTerrain {
         if(same(q.id,view.station))batch.draw(kit.ring,0xffebae,x,.048,z,.62,.62,.62,0,0,Math.PI/2);
       } else if(!digging&&!pool&&!survey.has(k)&&!q.indices.some(i=>view.dualTiles[i].poolMask)){
         const rng=(n:number)=>variation(salt,String(n))/4294967296;
-        for(let i=0;i<3+salt%4;i++){
+        // Group flecks into small patches with breathing space in between.
+        // Fewer stems grow in the shadow of a placed ornament.
+        const occupied=occupiedTiles.has(k);
+        const count=occupied?1:2+salt%4;
+        for(let i=0;i<count;i++){
           const p=mapSquare(bindSquare(rng(i*3)*.84+.08,rng(i*3+1)*.82+.09),q.points);
-          const size=.052+.082*rng(i*3+2),turn=6.28*rng(i+33);
-          batch.draw(kit.tuft,i%2?0x7b9946:0xa2b95d,p.x,y,p.z,size,size,size,turn);
-          if(i===0&&salt%3===0){
-            batch.draw(kit.bar,0x678038,p.x,y+.045,p.z,.009,.09,.009);
-            batch.draw(kit.blossom,salt%2?0xffedbc:0xf3cf72,p.x,y+.09,p.z,.115,.11,.115,turn);
+          const size=.47+.58*rng(i*3+2),turn=6.28*rng(i+33);
+          const tint=i%2?0xf5e889:0xd1efa2;
+          const kind=i===0&&!occupied&&salt%4===0?(salt%8?'cream':'gold'):i%2?'tuft':'clover';
+          const s=kind==='tuft'?size*.91:size;
+          batch.herb(kind,kind==='cream'||kind==='gold'?0xffffff:tint,p.x,y,p.z,s,s,s,turn);
+          if(i===1&&!occupied&&salt%3===0){
+            const q2=mapSquare(bindSquare(rng(i*3)*.73+.11,rng(i*3+1)*.73+.19),q.points);
+            batch.herb('tuft',0xfde6a0,q2.x,y,q2.z,.57,.61,.62,turn+1.82);
           }
         }
       }
     }
+    this.lawn.apply(mesh,view,paving.footprints,batch);
     for(const patch of view.dualTiles){
       for(const [i,sector] of patch.sectors.entries()){
         if(patch.states[i]!=='pool')continue;
@@ -135,7 +148,7 @@ export class CoastTerrain {
         } else banks.bank(kit.parts(ribbons[p.part])[0].geometry,p);
       }
     }
-    const cut=walls.geometry();
+    const cut=walls.geometry(mesh);
     if(cut)this.surfaces.add(new T.Mesh(cut,this.grass));
     const bridge=bridges.geometry();
     if(bridge)this.surfaces.add(new T.Mesh(bridge,this.grass));

@@ -13,6 +13,19 @@ export interface CoastSave {
   position:Vec2;
 }
 export const coastKey='bor-onsen-coast-v3';
+export type CoastMode='first'|'map';
+export function mapRestriction(tool:CoastAction['tool']|'inspect'){
+  switch(tool){
+    case 'dig':return '切到第一人称，走近后挖掘';
+    case 'bucket':return '切到第一人称，走近后使用木桶';
+    case 'erase':return '按 M 切到第一人称，走近后拆除或回填';
+    case 'brush':return '切到第一人称，走近后清理';
+    case 'inspect':return '切到第一人称，走近后查看';
+    case 'service':return '切到第一人称后调整迎客状态';
+    case 'build':case 'entry':case 'lamp':case 'move':case 'road':return;
+    default:return '俯视只能建造、移动和铺路';
+  }
+}
 const distance=(a:Vec2,b:Vec2)=>Math.hypot(a.x-b.x,a.z-b.z);
 
 function walkable(view:CoastView){
@@ -21,7 +34,7 @@ function walkable(view:CoastView){
   return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t));
 }
 
-// E and the overhead bucket share this walk. Only the overhead bucket acts on arrival.
+// Walking never queues an action at the destination.
 export function approach(view:CoastView,from:Vec2,target:Tile,range:number) {
   const {grid}=view, start=grid.at(from),goal=grid.center(target);
   if(!start)return;
@@ -53,6 +66,10 @@ export class CoastSession {
   private allowed:ReturnType<typeof walkable>;
   private current:CoastView;
   private location:Vec2;
+  private playerMode?:CoastMode;
+  // Bind after restoring the journal or composing a scene. Once live, even
+  // legacy callers cannot opt out of the current camera's permissions.
+  setView(mode:CoastMode){this.playerMode=mode;return mode;}
   get view(){return this.current;}
   get position(){return this.location;}
   get reach(){return this.sim.config.balance.player.interactionRangeM;}
@@ -78,21 +95,59 @@ export class CoastSession {
     }
   }
   move(x:number,z:number) {
+    if(this.playerMode==='map')return false;
     const next={x,z};
     if(!this.allowed(this.current.grid.at(next)))return false;
     this.location=next;
     return true;
   }
-  decorationError(tile:Tile){return this.sim.decorationError(tile);}
-  reachError(action:CoastAction,field=false):string|undefined {
+  decorationError(tile:Tile,from?:Tile){
+    const at=this.view.grid.at(this.location);
+    if(tile&&at&&same(tile,at))return '请给店主留出站位';
+    return this.sim.decorationError(tile,from);
+  }
+  tooFar(tile:Tile){return distance(this.location,this.current.grid.center(tile))>this.reach+1e-6;}
+  inspect(tile:Tile){
+    if(this.playerMode!=='first'||!this.view.grid.contains(tile)||this.tooFar(tile))return;
+    const pool=this.view.pools.find(p=>p.shape.cells.some(t=>same(t,tile)));
+    if(pool)return {kind:'pool',pool} as const;
+    if(this.view.source&&same(tile,this.view.source))return {kind:'spring'} as const;
+    const item=this.view.lamps.find(t=>same(t,tile));
+    if(item)return {kind:'item',item} as const;
+  }
+  // Record the intended placement so replay never cycles a stair into a
+  // ladder or unpins it just because the camera is absent from the journal.
+  private forView(action:CoastAction):CoastAction {
+    return this.playerMode==='map'&&action?.tool==='entry'?
+      {...action,positionOnly:true}:action;
+  }
+  reachError(action:CoastAction,checkSetupDistance=false):string|undefined {
+    return this.checkAction(this.forView(action),checkSetupDistance);
+  }
+  private checkAction(action:CoastAction,checkSetupDistance:boolean):string|undefined {
     if(!action||typeof action!=='object')return '工具无效';
+    if(this.playerMode==='map'){
+      const reason=mapRestriction(action.tool);
+      if(reason)return reason;
+    }
     if(action.tool==='service')return;
     if(!action.tile||!this.current.grid.contains(action.tile))return '请选择岛上的地格';
+    if(action.tool==='move'&&(!action.from||!this.view.grid.contains(action.from)))return '请选择要移动的装饰';
+    const field=this.playerMode?this.playerMode==='first':checkSetupDistance;
     if((field||action.tool==='bucket')&&
-      distance(this.location,this.current.grid.center(action.tile))>this.reach+1e-6)return '距离过远，请先走近';
+      (this.tooFar(action.tile)||action.tool==='move'&&this.tooFar(action.from)))return '距离过远，请先走近';
+    if(this.playerMode){
+      if(action.tool==='lamp'||action.tool==='move')return this.decorationError(action.tile,action.tool==='move'?action.from:undefined);
+      if(action.tool==='build'){
+        const at=this.view.grid.at(this.location);
+        if(at&&same(action.tile,at))return '请先离开施工格';
+      }
+      return this.sim.workError(action);
+    }
   }
-  perform(action:CoastAction,field=false) {
-    const reason=this.reachError(action,field);
+  perform(input:CoastAction,checkSetupDistance=false) {
+    const action=this.forView(input);
+    const reason=this.checkAction(action,checkSetupDistance);
     if(reason)return err(reason);
     const result=this.sim.act(action);
     if(result.ok){
@@ -115,7 +170,7 @@ export class CoastSession {
     if(save.bucketCapacity!==session.view.bucketCapacity)throw Error('木桶容量不匹配，无法重放此档');
     for(const record of save.actions) {
       if(!record||!Number.isSafeInteger(record.tick)||record.tick<session.sim.tick||record.tick>save.tick||
-        !record.action||!(record.action.tool==='service'||tools.includes(record.action.tool)))
+        !record.action||!(record.action.tool==='service'||record.action.tool==='move'||tools.includes(record.action.tool)))
         throw Error('存档指令顺序或工具无效');
       while(session.sim.tick<record.tick) session.sim.step();
       // Movement was already authorised when the action entered the journal.

@@ -59,7 +59,7 @@ export async function startGridLab(root:HTMLElement) {
         <div class="lab-controls"><label>横向 u<input data-u type="range" min="0" max="100" value="35"><b data-ulabel></b></label>
         <label>纵向 v<input data-v type="range" min="0" max="100" value="65"><b data-vlabel></b></label></div>
         <div class="lab-values"></div>
-        <p>拖动滑块，看红点在两块地表上的对应位置。灰点来自 Blender 母件，四组权重之和为 1。</p>
+        <p>拖动滑块，看红点在两块地表上的对应位置。灰点取自海岛运行模型 A01 的 GrassRest，四角权重之和为 1。</p>
         <hr><h2 data-area></h2><div class="lab-edges"></div><p data-fit></p>
       </aside>
     </section>
@@ -118,6 +118,7 @@ export async function startGridLab(root:HTMLElement) {
     if(dual)url.searchParams.set('step','dual');else url.searchParams.delete('step');
     if(url.href!==location.href)history.replaceState(null,'',url);
     url.searchParams.delete('mode');url.searchParams.delete('step');
+    url.searchParams.delete('preview');
     if(dual)url.searchParams.set('dual','1');else url.searchParams.delete('dual');
     find<HTMLAnchorElement>('[data-game]').href=url.href;
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===step)));

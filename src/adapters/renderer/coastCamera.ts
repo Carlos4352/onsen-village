@@ -2,11 +2,12 @@ import type {OrthographicCamera,PerspectiveCamera} from 'three/webgpu';
 import {defaultLens,type CoastLens} from '../../ports/coastLens';
 import type {Vec2} from '../../domain/types';
 
+export const mapTilt=Math.PI/4;
 export function frameMap(camera:OrthographicCamera,aspect:number,width:number,depth:number,zoom:number,pan:Vec2) {
   const half=Math.max(depth*.555, (width+1.1)/(aspect*1.74))/zoom;
   camera.top=half;camera.bottom=-half;camera.right=half*aspect;camera.left=-half*aspect;
   const x=width*.5+pan.x,z=depth*.512+pan.z;
-  camera.position.set(x,23.4,z+18.77);
+  camera.position.set(x,23.4,z+23.4/Math.tan(mapTilt));
   camera.lookAt(x,0,z);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
 }

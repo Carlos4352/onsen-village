@@ -1,11 +1,12 @@
 import {createHash} from 'node:crypto';
 import {coastModelUrl} from '../src/adapters/renderer/coastModelUrl';
-import {readFileSync,readdirSync} from 'node:fs';
+import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
 import {expect,it,vi} from 'vitest';
 import {BufferGeometry,Quaternion,Vector3} from 'three';
-import {Box3,Group,Mesh,MeshStandardMaterial,BoxGeometry} from 'three/webgpu';
+import {Box3,Group,Mesh,MeshStandardMaterial,BoxGeometry,InstancedMesh} from 'three/webgpu';
 import {CoastAssets,modelIds} from '../src/adapters/renderer/coastAssets';
+import {Scenery} from '../src/adapters/renderer/coastSea';
 import {createMoss} from '../src/adapters/renderer/coastMotion';
 import {mapSquare,type Weights} from '../src/domain/quadCage';
 import {QuadGrid,cross,dot,gap,normal,sub} from '../src/domain/quadGrid';
@@ -15,13 +16,17 @@ import {key,same,tangent} from '../src/domain/tilemap';
 import {DualGroundTemplate} from '../src/adapters/renderer/coastDual';
 import {Surface,pavedPath,roundedCorner} from '../src/adapters/renderer/coastMasonry';
 import coast from '../data/coast.json';
+import budget from '../docs/art-assets/budget.json';
 import {readTile,groundSource,bankSource} from './coastTile';
 const folder='public/assets/coast/';
 const section=[[-.32,-.5],[0,-.5],[0,-.12],[.025,-.065],[.015,0],[-.30,0],[-.33,-.045],[-.32,-.12]];
-const required=['ground','bank_concave','bank_convex','bank_straight','bank_ladder','bank_steps','moss','pail','lamp','desk'];
+const baked=['lamp','desk','c01','c02','c03','c04','c05','c06','c07','c14',
+ 'g01','g02','g03','g04','g05','g06','g07','g08','g09','g10'];
+const required=['ground','bank_concave','bank_convex','bank_straight','bank_ladder','bank_steps','moss','pail',...baked];
 it('ships the complete set of original game assets',()=>{
- expect(readdirSync(folder)).toEqual(expect.arrayContaining(required.map(n=>n+'-lod1.glb')));
+ expect(readdirSync(folder).filter(n=>n.endsWith('.glb')).sort()).toEqual(required.map(n=>n+'-lod1.glb').sort());
  expect([...modelIds].sort()).toEqual([...required].sort());
+ expect(budget.map(b=>b.key).sort()).toEqual([...baked].sort());
 });
 
 it('游戏、工坊与图鉴在子路径下按每件 GLB 的实际内容选择同一版本',()=>{
@@ -33,6 +38,176 @@ it('游戏、工坊与图鉴在子路径下按每件 GLB 的实际内容选择�
    expect(new URL(coastModelUrl(id),site).href).toBe(url);
    expect(new URL(coastModelUrl(id,'../../'),site+'docs/art-assets/index.html').href).toBe(url);
  }
+});
+
+// Count the mounted scene. Each occurrence of a shared mesh costs another draw.
+function readModel(path:string){
+ const bytes=readFileSync(path),end=20+bytes.readUInt32LE(12),doc=JSON.parse(bytes.toString('utf8',20,end));
+ const meshes:number[]=[];
+ function visit(i:number){
+   const node=doc.nodes[i];
+   if(node.mesh!==undefined)meshes.push(node.mesh);
+   node.children?.forEach(visit);
+ }
+ doc.scenes[doc.scene??0].nodes.forEach(visit);
+ const primitives=meshes.flatMap(i=>doc.meshes[i].primitives);
+ const vertices=primitives.reduce((sum,p)=>sum+doc.accessors[p.attributes.POSITION].count,0);
+ const triangles=primitives.reduce((sum,p)=>sum+doc.accessors[p.indices??p.attributes.POSITION].count/3,0);
+ return {doc,bytes,bin:bytes.subarray(end+8),primitives,vertices,triangles};
+}
+
+// Measure the shipped mesh, never an intermediate reduced authoring variant.
+const trees=[['c04','plum'],['c05','laurel'],['c06','fir'],['g01','pine']] as const;
+it.each(trees)('%s 保留高模树根位置与树冠范围', (key,plant)=>{
+ const kit=new CoastAssets();
+ try{
+   const high=kit.foliage(plant),a=high.boundingBox!;
+   const {doc,bin,primitives,triangles}=readModel(folder+key+'-lod1.glb');
+   expect(triangles).toBeLessThan(high.index!.count/(plant==='fir'?3:6));
+   const bounds=new Box3(),point=new Vector3();
+   for(const node of doc.nodes)expect(node.matrix||node.scale||node.rotation||node.translation).toBeUndefined();
+   for(const p of primitives){
+     const pos=doc.accessors[p.attributes.POSITION],view=doc.bufferViews[pos.bufferView];
+     const offset=(view.byteOffset??0)+(pos.byteOffset??0);
+     for(let i=0;i<pos.count;i++){
+       const start=offset+i*(view.byteStride??12);
+       bounds.expandByPoint(point.set(bin.readFloatLE(start),bin.readFloatLE(start+4),bin.readFloatLE(start+8)));
+     }
+   }
+   expect(bounds.min.y).toBeCloseTo(a.min.y,5);
+   for(const axis of ['x','y','z'] as const){
+     const span=a.max[axis]-a.min[axis];
+     expect(Math.abs((bounds.max[axis]-bounds.min[axis])/span-1),axis).toBeLessThan(.1);
+     expect(Math.abs(a.min[axis]-bounds.min[axis]),axis).toBeLessThan(span*.1);
+   }
+ }finally{kit.dispose();}
+});
+
+function checkBakedGeometry({doc,bin,primitives}:ReturnType<typeof readModel>){
+ const data=(id:number,type:string,size:number)=>{
+   const a=doc.accessors[id],v=doc.bufferViews[a.bufferView],index=type==='SCALAR';
+   expect(a.type).toBe(type);
+   expect(index?[5121,5123,5125]:[5126]).toContain(a.componentType);
+   const bytes=a.componentType===5121?1:a.componentType===5123?2:4;
+   const start=a.byteOffset??0,stride=v.byteStride??size*bytes;
+   expect(a.count).toBeGreaterThan(0);
+   expect(start+(a.count-1)*stride+size*bytes).toBeLessThanOrEqual(v.byteLength);
+   return Array.from({length:a.count},(_,i)=>Array.from({length:size},(_,j)=>{
+     const offset=(v.byteOffset??0)+start+i*stride+j*bytes;
+     return index?bin.readUIntLE(offset,bytes):bin.readFloatLE(offset);
+   }));
+ };
+ for(const p of primitives){
+   expect(p.mode??4).toBe(4);
+   expect(doc.materials[p.material]).toBeDefined();
+   const a=p.attributes,points=data(a.POSITION,'VEC3',3),uv=data(a.TEXCOORD_0,'VEC2',2);
+   const n=data(a.NORMAL,'VEC3',3),t=data(a.TANGENT,'VEC4',4),indices=data(p.indices,'SCALAR',1).flat();
+   expect([n,t,uv].every(arr=>arr.length===points.length)).toBe(true);
+   expect([...points,...uv,...n,...t].every(v=>v.every(Number.isFinite))).toBe(true);
+   expect(uv.every(v=>v.every(x=>x>=0&&x<=1))).toBe(true);
+   expect(indices.length%3).toBe(0);
+   expect(indices.every(i=>i<points.length)).toBe(true);
+   const normals=n.map(v=>new Vector3().fromArray(v)),pos=points.map(v=>new Vector3().fromArray(v));
+   for(const [i,N] of normals.entries()){
+     const T=new Vector3().fromArray(t[i]);
+     if(Math.abs(N.length()-1)>1e-5||Math.abs(T.length()-1)>1e-5||Math.abs(T.dot(N))>1e-5||Math.abs(t[i][3])!==1)
+       throw Error('切线框架异常，顶点 '+i);
+   }
+   for(let i=0;i<indices.length;i+=3){
+     const [a,b,c]=indices.slice(i,i+3);
+     const face=pos[b].clone().sub(pos[a]).cross(pos[c].clone().sub(pos[a]));
+     if(face.lengthSq()<1e-20||face.dot(normals[a].clone().add(normals[b]).add(normals[c]))<=0)
+       throw Error('三角面退化或翻转 '+i/3);
+     const det=(uv[b][0]-uv[a][0])*(uv[c][1]-uv[a][1])-(uv[c][0]-uv[a][0])*(uv[b][1]-uv[a][1]);
+     if(![a,b,c].every(k=>t[k][3]===Math.sign(det)))throw Error('UV 退化或切线手性不符 '+i/3);
+   }
+ }
+}
+
+// Decode non-interlaced RGB normal maps, including PNG's Sub filter on foliage.
+function hasRelief(png:Buffer,width:number,height:number){
+ expect([png[24],png[25],png[28]]).toEqual([8,2,0]);
+ const chunks:Buffer[]=[];
+ for(let i=8;i<png.length;i+=12+png.readUInt32BE(i)){
+   if(png.toString('ascii',i+4,i+8)==='IDAT')chunks.push(png.subarray(i+8,i+8+png.readUInt32BE(i)));
+ }
+ const data=inflateSync(Buffer.concat(chunks)),stride=3*width+1;
+ expect(data.length).toBe(stride*height);
+ for(let row=0;row<data.length;row+=stride){
+   const filter=data[row];
+   if(filter>4)throw Error('法线 PNG 行过滤类型无效');
+   for(let i=row+1;i<row+stride;i++){
+     const left=i>row+3?data[i-3]:0,up=row?data[i-stride]:0,corner=row&&i>row+3?data[i-stride-3]:0;
+     if(filter===1)data[i]+=left;
+     if(filter===2)data[i]+=up;
+     if(filter===3)data[i]+=(left+up)>>1;
+     if(filter===4){
+       const a=Math.abs(up-corner),b=Math.abs(left-corner),c=Math.abs(left+up-2*corner);
+       data[i]+=a<=b&&a<=c?left:b<=c?up:corner;
+     }
+     if((i-row)%3===0&&data[i]>128&&Math.hypot(data[i-2]-128,data[i-1]-128)>2)return true;
+   }
+ }
+ return false;
+}
+
+it.each(baked)('%s 的整件面数、顶点、UV0、切线及内嵌贴图与预算一致',key=>{
+ const id=key==='lamp'?'B03':key==='desk'?'B04':key.toUpperCase();
+ const model=readModel(folder+key+'-lod1.glb'),{doc,bin,bytes,triangles,vertices}=model;
+ const record=budget.find(b=>b.key===key)!;
+ expect(doc.asset.version).toBe('2.0');
+ expect(triangles).toBeGreaterThan(0);
+ expect(triangles).toBeLessThan(1000);
+ expect(triangles).toBeLessThan(record.source);
+ // Only the two original props are tracked. Check local garden captures when installed.
+ if(id.startsWith('B'))expect(record.source).toBe(readModel('art-source/'+key+'-high.glb').triangles);
+ else if(existsSync('本地交付/庭园源件/'+id+'.glb'))
+   expect(record.source).toBe(readModel('本地交付/庭园源件/'+id+'.glb').triangles);
+ checkBakedGeometry(model);
+ const images=new Set<number>(),maps=[];
+ for(const m of doc.materials){
+   const p=m.pbrMetallicRoughness;
+   expect(m.normalTexture?.scale??1).toBeGreaterThan(0);
+   for(const [name,slot] of Object.entries({base:p.baseColorTexture,normal:m.normalTexture,
+     orm:p.metallicRoughnessTexture,emissive:m.emissiveTexture})){
+     if(!slot&&!['base','normal'].includes(name))continue;
+     expect(slot?.texCoord??0).toBe(0);
+     const image=doc.textures[slot.index].source;
+     if(images.has(image))continue;
+     images.add(image);
+     const img=doc.images[image],view=doc.bufferViews[img.bufferView],offset=view.byteOffset??0;
+     expect(img.mimeType).toBe('image/png');
+     const png=bin.subarray(offset,offset+view.byteLength);
+     expect(png.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+     const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
+     if(name==='normal')expect(hasRelief(png,width,height)).toBe(true);
+     maps.push({name,width,height});
+   }
+ }
+ expect(images.size).toBe(doc.images.length);
+ expect(maps.map(m=>m.name)).toEqual(expect.arrayContaining(['base','normal']));
+ const version=createHash('sha256').update(bytes).digest('hex').slice(0,12);
+ expect(record).toMatchObject({id,key,triangles,vertices,materials:doc.materials.length,bytes:bytes.length,version,maps});
+});
+
+it('离岛预算包括实景中的六块玄武岩',async()=>{
+ const kit=new CoastAssets();
+ await kit.load(['c04','c05','c06','c07','desk','lamp'],async()=>new Mesh(new BoxGeometry(),new MeshStandardMaterial()));
+ const sea=new Scenery(kit,new QuadGrid(1,coast.grid),true);
+ try{
+   let islands=0,stones=0;
+   sea.root.traverse(o=>{
+     if(!(o instanceof InstancedMesh))return;
+     if(o.geometry===kit.parts('c07')[0].geometry)islands+=o.count;
+     if(o.geometry===kit.stone)stones+=o.count;
+   });
+   const base=readModel(folder+'c07-lod1.glb').triangles,rock=kit.stone.index!.count/3;
+   expect(islands).toBeGreaterThan(0);
+   expect(stones).toBe(6*islands);
+   expect(rock).toBe(76);
+   expect(base).toBeLessThan(540);
+   expect(base+stones/islands*rock).toBeLessThan(1000);
+ }finally{sea.dispose();kit.dispose();}
 });
 
 it('loads B01 once, shares the GLB across guests and keeps B12 independent above the leaves',async()=>{

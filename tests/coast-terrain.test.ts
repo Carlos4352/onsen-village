@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import type {BufferGeometry} from 'three';
+import {Vector3,type BufferGeometry} from 'three';
 import {InstancedMesh,Mesh,MeshStandardMaterial} from 'three/webgpu';
 import coast from '../data/coast.json';
 import {coastConfig} from '../src/content/load';
@@ -126,31 +126,99 @@ it('keeps the irregular opening stable while digging deeper and restores the ori
   inspectOpening(opening);
   expect(step(-1)).toBe(mesh);
   expect(rim(tile)).toEqual(opening);
-  const walls=new ExcavationWalls();
+  const walls=new ExcavationWalls(),edges=[];
   for(const [i,s] of grid.cell(tile).sides.entries()){
     const side=grid.cell(s!).sides.indexOf(grid.cell(tile).id);
     const a=kit.edge(mesh,tile,i).reverse(),b=kit.edge(mesh,s!,side);
     expect(Math.max(...a.map((p,j)=>gap(p,b[j])))).toBeLessThan(1e-6);
-    walls.add(a,-1,-.04,true);
+    edges.push({floor:a,top:b});
+    walls.add(a,-1,-.04,true,b);
   }
-  const wall=walls.geometry()!,pos=wall.getAttribute('position'),uv=wall.getAttribute('uv1');
+  const wall=walls.geometry(mesh)!,pos=wall.getAttribute('position'),uv=wall.getAttribute('uv1');
   const rows=pos.count/(4*13),normal=wall.getAttribute('normal');
+  expect(Number.isInteger(rows)).toBe(true);
+  const xz=(i:number)=>({x:pos.getX(i),z:pos.getZ(i)});
+  const at=(g:BufferGeometry,name:string,i:number)=>new Vector3().fromBufferAttribute(g.getAttribute(name),i);
+  // Wall strips are ordered by connected runs. Match each to its original two ground edges.
+  const visited=new Set();
   for(let i=0;i<pos.count;i+=rows){
+    const j=i/rows%13,first=xz(i-j*rows),last=i+rows-1;
+    const edge=edges.find(e=>gap(first,e.floor[0])<1e-6)!;
+    visited.add(edge);
+    const {top,floor}=edge;
+    expect(at(wall,'position',last).distanceTo(at(mesh,'position',floor[j].id))).toBeLessThan(1e-6);
+    for(const name of ['position','color','normal'])
+      expect(at(wall,name,i).distanceTo(at(mesh,name,top[j].id)),name).toBeLessThan(1e-6);
     expect(pos.getY(i)).toBeCloseTo(-.04,6);
-    expect(pos.getY(i+rows-1)).toBe(-1);
-    for(let j=i+1;j<i+rows;j++)if(!(pos.getY(j)<pos.getY(j-1)))throw Error('土层相交');
-    if(i/rows%13!==12)continue;
-    const next=(i+rows)%pos.count,phase=uv.getX(i)-uv.getX(next);
-    expect(phase).toBeCloseTo(Math.round(phase),5);
-    expect(normal.getX(i)).toBeCloseTo(normal.getX(next),5);
-    expect(normal.getZ(i)).toBeCloseTo(normal.getZ(next),5);
+    expect(pos.getY(last)).toBe(-1);
+    for(let k=i+1;k<=last;k++)if(!(pos.getY(k)<pos.getY(k-1)))throw Error('土层相交');
+    // The turf actually curves into the cut. A flat wall with painted normals cannot pass.
+    let end=i+1;
+    while(end<last&&normal.getY(end)>1e-5)end++;
+    expect(end-i).toBeGreaterThanOrEqual(3);
+    expect(normal.getY(end)).toBeCloseTo(0,5);
+    const width=gap(xz(i),xz(end)),depth=pos.getY(i)-pos.getY(end);
+    expect(width).toBeGreaterThan(.001);
+    expect(depth).toBeGreaterThan(.01);
+    const along=sub(floor[Math.min(j+1,12)],floor[Math.max(j-1,0)]);
+    for(let k=i+1;k<=end;k++){
+      const move=sub(xz(k),xz(i)),N=at(wall,'normal',k);
+      expect(dot(move,{x:along.z,z:-along.x})).toBeGreaterThan(0);
+      expect(N.length()).toBeCloseTo(1,5);
+      expect(N.y).toBeLessThan(normal.getY(k-1));
+      expect(dot(move,N)).toBeGreaterThan(0);
+      const u=gap(xz(k),xz(i))/width,v=(pos.getY(k)-pos.getY(end))/depth;
+      expect(u*u+v*v).toBeCloseTo(1,3);
+    }
+    if(j!==12)continue;
+    const next=(i+rows)%pos.count;
+    for(let k=0;k<rows;k++){
+      const phase=uv.getX(i+k)-uv.getX(next+k);
+      expect(phase).toBeCloseTo(Math.round(phase),5);
+      expect(uv.getY(i+k)).toBeCloseTo(uv.getY(next+k),5);
+      for(const name of ['position','normal','color'])
+        expect(at(wall,name,i+k).distanceTo(at(wall,name,next+k))).toBeLessThan(1e-6);
+    }
   }
+  expect(visited.size).toBe(4);
   expect(build(new Map(),mesh)).toBe(mesh);
   for(const name of ['position','color','normal','uv1','tangent']){
     const a=mesh.getAttribute(name).array,b=original.getAttribute(name).array;
     expect(a.every((x,i)=>x===b[i]),name).toBe(true);
   }
   wall.dispose();mesh.dispose();original.dispose();
+});
+
+it('错层 T 口的三条土壁在每一段高差上都有两条反向边紧贴',()=>{
+  const walls=new ExcavationWalls();
+  const arm=(x:number,z:number,dx:number,dz:number)=>Array.from({length:13},(_,i)=>({x:x+i*dx/12,z:z+i*dz/12}));
+  walls.add(arm(-1,0,1,0),-.25,-.04,true);
+  walls.add(arm(0,0,1,0),-1,-.04,true);
+  walls.add(arm(0,-1,0,1),-1,-.25,false);
+  const g=walls.geometry()!,p=g.getAttribute('position'),indices=g.index!;
+  try{
+    // Collect exposed triangle edges, not just coincident unattached vertices.
+    const boundary=new Map<string,[number,number]>();
+    for(let i=0;i<indices.count;i+=3){
+      for(let j=0;j<3;j++){
+        const a=indices.getX(i+j),b=indices.getX(i+(j+1)%3);
+        const key=Math.min(a,b)+'/'+Math.max(a,b);
+        if(!boundary.delete(key))boundary.set(key,[a,b]);
+      }
+    }
+    const atT=(i:number)=>Math.hypot(p.getX(i),p.getZ(i))<1e-6;
+    const seam=[...boundary.values()].filter(([a,b])=>atT(a)&&atT(b)).map(([a,b])=>[p.getY(a),p.getY(b)]);
+    const heights=[...new Set(seam.flat())].sort((a,b)=>a-b);
+    expect(heights[0]).toBe(-1);
+    expect(heights).toContain(-.25);
+    expect(heights.at(-1)).toBeCloseTo(-.04,6);
+    // Row spacings differ on shallow and deep walls. Every interval still needs a mate.
+    for(let i=1;i<heights.length;i++){
+      const y=(heights[i-1]+heights[i])/2;
+      const directions=seam.filter(([a,b])=>(a-y)*(b-y)<0).map(([a,b])=>Math.sign(b-a));
+      expect(directions.sort(),String(y)).toEqual([-1,1]);
+    }
+  }finally{g.dispose();}
 });
 
 it('keeps diagonal tips separate and preserves total area at asymmetric, stepped and open junctions',()=>{
