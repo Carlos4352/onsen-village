@@ -15,18 +15,18 @@ export interface CoastSave {
 export const coastKey='bor-onsen-coast-v3';
 const distance=(a:Vec2,b:Vec2)=>Math.hypot(a.x-b.x,a.z-b.z);
 
-function walkable(view:CoastView){
+export function walkable(view:CoastView,reserved?:ReadonlySet<string>){
   const blocked=new Set([...view.lamps,...view.pools.flatMap(p=>p.shape.cells),
     ...view.holes.filter(p=>p.height<-.5)].map(key));
-  return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t));
+  return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t))&&!reserved?.has(key(t));
 }
 
 // E and the overhead bucket share this walk. Only the overhead bucket acts on arrival.
-export function approach(view:CoastView,from:Vec2,target:Tile,range:number) {
+export function approach(view:CoastView,from:Vec2,target:Tile,range:number,reserved?:ReadonlySet<string>) {
   const {grid}=view, start=grid.at(from),goal=grid.center(target);
   if(!start)return;
   if(distance(from,goal)<=range)return [];
-  const allowed=walkable(view), queue=[start];
+  const allowed=walkable(view,reserved), queue=[start];
   const back=new Map<string,Tile|null>([[key(start),null]]);
   for(const t of queue) {
     if(distance(grid.center(t),goal)<=range) {

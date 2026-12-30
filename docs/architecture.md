@@ -2,7 +2,7 @@
 
 ## 当前入口与独立存档
 
-[四个手作工位](gameplay/workshop-3d/README.md)单独启动，用来试固定镜头和实物点选。[程序拆分](gameplay/workshop-3d/systems.md)写明接入步骤。当前样板不读写岛上存档，也不随游戏打包。
+[池畔手作](gameplay/workshop-3d/systems.md)用 `?preview=workshop` 进入。`app/main.ts` 只在这个入口加载 `workshopRuntime.ts`。玩家在潮见岛上走动，进工位换相机，场景和物件不换。试玩自己开一局，既不读写经营存档，也不改镜头偏好。独立美术图册复用相同的模型和规则，概念图只随图册交付。
 
 双击根目录的 `index.html` 打开潮见岛开始页。网页主入口仍进入海雾汤庭的潮见岛，默认露天地图以 [不规则四边网格](quad-tilemap.md) 为准。[操作与复验](coast.md) 和 [模型接口](3d-asset-list.md) 分别定义新版的玩法、资源约定。后文第 1 至 4 节里固定泉位、1 米方格、首日前台开门、16 桶、雇工和管网均属于 `?mode=classic`。第 5 节质量目标继续适用。
 
@@ -16,7 +16,10 @@
 |`domain/coastHospitality.ts`、`coastWater.ts`|纯函数生成心愿、比较候选池、计算席位、寻找空位和结账。`bucketCapacity` 管容量，`bucketPreview(view, tile)` 与 `CoastWater.transfer` 共用实收、可取量计算。只需方向时仍可用 `bucketIntent`。|
 |`domain/decorations.ts`、`adapters/renderer/garden/`|稳定资源编号、中文目录和绘制注册表。操作记录只含编号和方向，替换模型无需重写旧命令。|
 |`app/coastField.ts`、`ui/coastActivity.ts`、`ui/coastVisitors.ts`、`ui/coastLabels.ts`|`waypoint` 提供现场方向，`poolName` 统一池号。营业播报和账单读快照。`labelSlot` 依次避让准星、面板、人物及已占位置。|
-|`application/coastSession.ts`|统一现场距离检查、角色行走、回放已授权命令，提供只读视图。|
+|`application/coastSession.ts`|统一现场距离检查、角色行走和指令回放。`walkable(view, reserved?)` 和 `approach(view, from, target, range, reserved?)` 可传入临时禁行格的键集合。原调用不传，行为不变。|
+|`app/workshopScene.ts`、`application/workshopFloor.ts`|`workshopScene()` 用地图 1 的现有双客场景摆路和庭院。`trialPlaces` 定四个位置、朝向。`WorkshopFloor` 根据这些坐标算占地、走法和能上手的一面。移动或拆除工位后需重建占地。|
+|`domain/workshop.ts`、`application/workshopSession.ts`|`new WorkshopSession(island, places, state?)` 管一次试玩。`enter(yaw)` 和 `perform(yaw, cmd)` 检查距离与朝向。`workAt` 只接受所在工位的动作，确认后从 `product` 取数量、做法和花费。`step()` 只在现场推进岛上时钟，按实际靠站事件长作物。|
+|`adapters/renderer/workshop/tables.ts`、`ui/workshopHud.ts`|`WorkshopTables` 负责实物、镜头、动画和射线。`CoastRenderer.props` 接它的 `root`，由挂载方释放。`render` 的工具可传 `null` 表示空手，末尾可传近景相机 `detail` 隐藏店主。旧调用不变。点击实物和界面共用 `perform`。|
 |`ports/coastLens.ts`、`adapters/persistence/coastLens.ts`|现场镜头的范围、默认值、读写与校验。设置独立于地图，键为 `bor-onsen-field-camera-v1`。无设置或格式无效时逐项回退。|
 |`app/coastCameraScene.ts`、`app/coastWaterScene.ts`|按参数动态载入。`cameraScene(coastConfig)` 从双客共浴开始，暂停并展开 C 面板。`waterScene(coastConfig)` 从两池缺水、玩家已提满桶开始。都用地图 1 的独立会话执行正常指令。`?preview=first` 直接创建同图新局。|
 |`adapters/input/coastLook.ts`、`ui/coastCameraPanel.ts`|原生锁鼠与转向、镜头读数及预设。C 面板只上报参数，运行入口同步投影和本地偏好。|
@@ -195,9 +198,9 @@ GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本�
 
 ### 单文件与发布版本
 
-- 首次安装依赖用 `npm ci`。执行 `npm run build:offline` 只更新 `本地交付/海雾汤庭.html`。保留 `?preview=first`、`?preview=water`、`?preview=camera`、`?mode=grid` 和 `?mode=classic`。移动本地文件或切换站点后，浏览器可能使用独立进度。
+- 首次安装依赖用 `npm ci`。执行 `npm run build:offline` 更新 `本地交付/海雾汤庭.html` 和 `本地交付/池畔手作.html`。后者只多一个指定默认场景的 `onsen-preview` 标记，显式指定 `preview` 或 `mode` 时以网址为准。移动本地文件或切换站点后，浏览器可能使用独立进度。
 - `npm run build` 生成 `dist/index.html`。网页直达潮见岛，双击文件时转到[开始游戏页](../开始游戏.html)。打包后的开始页有 `data-packaged` 标记，使用同目录的 `onsen.html`。源码开始页使用本地交付目录。[离线构建](../scripts/distribution.ts)内嵌脚本、场景、样式和十个 GLB。网页版仍读取带内容版本的独立模型。
-- `dist/version.json` 中的 `models` 以模型文件名为键，值为 SHA-256 前 12 位。`commit` 优先取有效 `GITHUB_SHA`，否则使用干净本地仓库的完整 HEAD。无法核实时写 `null`，单文件的 `onsen-commit` 元标记同步留空。复验时断网打开独立文件，对照网页在相同地图的两种后端、工坊与三个试玩场景。
+- `dist/version.json` 中的 `models` 以模型文件名为键，值为 SHA-256 前 12 位。`commit` 优先取有效 `GITHUB_SHA`，否则使用干净本地仓库的完整 HEAD。无法核实时写 `null`，单文件的 `onsen-commit` 元标记同步留空。复验时断网打开独立文件，对照网页在相同地图的两种后端、工坊与四个试玩场景。
 
 ## 6. 官方技术来源
 

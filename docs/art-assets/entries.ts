@@ -74,11 +74,11 @@ function plan(id: string, name: string, use: string, status: Entry['status'] = '
     refs: [['docs/3d-asset-list.md', id]] }
 }
 
-// 交接用的图和机位样板单独登记，不进入运行时 GLB 加载清单。
+// 概念图只在图册里看。图册和池畔手作试玩共用下面这套程序模型。
 const workshop = 'docs/gameplay/workshop-3d/'
-const preview = workshop + 'preview/'
+const tables = renderer + 'workshop/'
 const handoff = '手作工位交接'
-const sandbox = '独立样板'
+const trial = '池畔手作试玩'
 function concept(key: string, name: string, use: string): Entry {
   return {
     group: handoff, id: 'workshop.concept.' + key, name, mode: '概念图', status: '未接入', use,
@@ -207,16 +207,21 @@ export const entries: Entry[] = [
   plan('channel', '水渠', '暂无海岛地表水路。', '暂缓'),
   plan('fall', '瀑布', '不随泉柱或池岸交付。', '暂缓'),
 
+  code(handoff, 'workshop.entry', '池畔手作入口茶杯', '开始游戏.html', 'href="./?preview=workshop"', '开始页第四个试玩入口。', '启动页'),
+  code(handoff, 'workshop.yard', '摊前与入浴路', 'src/app/workshopScene.ts', 'export const trialPlaces', '地图 1 摆四处工位，用庭院原件和短路连接药圃与摊位。', trial),
+  code(handoff, 'workshop.hud', '备货单与工位指引', 'src/ui/workshopHud.ts', 'export function workshopHud', '显示库存、工位名称、备货进度和实物操作提示。', trial),
+  code(handoff, 'workshop.controls', '手作操作', 'src/ui/workshopControls.ts', 'export function controls', '图册和试玩共用的操作、材料和反馈文字。', trial),
+  code(handoff, 'workshop.style', '手作提示与近景布局', 'src/ui/workshop.css', '.ws-frame{', '调整画幅，给可操作物件留出空间。', trial),
   concept('garden', '两畦药圃', '看成熟作物剪影、前侧木牌和收获篮位置。'),
   concept('dango', '炉架与团子串', '看竹签伸出、三碟酱和刷毛分件。'),
   concept('tea', '煮茶分杯', '看壶嘴落点、双杯水位和握柄。'),
   concept('herbs', '调香案与药包', '看三味、研磨、试香与扎包的关系。'),
-  code(handoff, 'workshop.garden', '药圃与试拍庭院', preview + 'garden.ts', 'export function garden(', '两畦、三种作物、木牌、篮及环境程序几何。', sandbox, '未接入'),
-  code(handoff, 'workshop.dango', '团子摊试拍', preview + 'dango.ts', 'export function dango(', '串、炉架、酱碟和翻串动作。', sandbox, '未接入'),
-  code(handoff, 'workshop.tea', '茶摊试拍', preview + 'tea.ts', 'export function tea(', '提梁壶、杯、茶水和倾壶动作。', sandbox, '未接入'),
-  code(handoff, 'workshop.herbs', '调香案与台面试拍', preview + 'props.ts', 'export function herbs(', '共用木案和料碟、研钵、试杯、袋口和束绳。', sandbox, '未接入'),
-  code(handoff, 'workshop.camera', '工位取景与拾取', preview + 'stage.ts', 'export const cameras', '固定视角、切镜和实物点选。', sandbox, '未接入'),
-  code(handoff, 'workshop.album', '手作交接图册', workshop + 'index.html', '<title>潮见岛', '参考图、标注和工位试操作，与海岛存档分开。', sandbox, '未接入'),
+  code(handoff, 'workshop.garden', '药圃与试拍庭院', tables + 'garden.ts', 'export function garden(', '两畦、三种作物、木牌、篮及环境程序几何。', trial),
+  code(handoff, 'workshop.dango', '团子摊试拍', tables + 'dango.ts', 'export function dango(', '串、炉架、酱碟和翻串动作。', trial),
+  code(handoff, 'workshop.tea', '茶摊试拍', tables + 'tea.ts', 'export function tea(', '提梁壶、杯、茶水和倾壶动作。', trial),
+  code(handoff, 'workshop.herbs', '调香案与台面试拍', tables + 'props.ts', 'export function herbs(', '共用木案和料碟、研钵、试杯、袋口和束绳。', trial),
+  code(handoff, 'workshop.camera', '工位取景与拾取', tables + 'tables.ts', 'export const cameras', '固定视角、切镜和实物点选。', trial),
+  code(handoff, 'workshop.album', '手作交接图册', workshop + 'index.html', '<title>潮见岛', '参考图、标注和工位试操作，与海岛存档分开。', '独立图册', '制作工具'),
 
   pausedSquare('terrace_scene', '台地场景与共享模型', '从站点公共目录加载模型，独立相机、海面、场景装配和批次。', 'square/src/adapters/renderer/coastRenderer.ts'),
   pausedSquare('terrace_shore', '方格坑口与池岸', '按实际挖深、半格形状和台地高度定位草皮、石岸与梯槽。', 'square/src/adapters/renderer/coastTerrain.ts'),

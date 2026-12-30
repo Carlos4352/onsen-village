@@ -1,11 +1,14 @@
 import './style.css';
 import '../ui/hud.css';
-const mode = new URLSearchParams(location.search).get('mode');
+const query = new URLSearchParams(location.search);
+const mode = query.get('mode');
+const preview = query.get('preview') ?? (!mode && document.querySelector<HTMLMetaElement>('meta[name="onsen-preview"]')?.content);
 const root = document.querySelector<HTMLElement>('#app')!;
 
 async function launch() {
   if (mode === 'grid') return (await import('./gridLab')).startGridLab(root);
   if (mode === 'classic') return (await import('./runtime')).start(root);
+  if (preview === 'workshop') return (await import('./workshopRuntime')).startWorkshop(root);
   // Old island links fall through to the coast with their seed and preview intact.
   return (await import('./coastRuntime')).startCoast(root);
 }

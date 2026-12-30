@@ -10,7 +10,7 @@
 
 [模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [旧版经营](#旧版经营) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-138 条登记，含 10 个海岛加载 ID、16 个 SVG 定义。已接入 86 · 未接入 12 · 占位 1 · 制作工具 16 · 待制作 6 · 暂缓 17。
+143 条登记，含 10 个海岛加载 ID、16 个 SVG 定义。已接入 96 · 未接入 6 · 占位 1 · 制作工具 17 · 待制作 6 · 暂缓 17。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
 
@@ -44,8 +44,8 @@
 | 水面波圈 `foam` | 海岛 | 已接入 | 泉上砌池且有水后显示，跟随液面。 | [coastMotion.ts L90](../../src/adapters/renderer/coastMotion.ts#L90) | 项目源码 |
 | 动作光圈与工具摆动 `impact` | 海岛 | 已接入 | 操作后观察淡出的金环、挥铲和倾桶。 | [coastMotion.ts L135](../../src/adapters/renderer/coastMotion.ts#L135) | 项目源码 |
 | 灵客行动 `travel` | 海岛 | 已接入 | 按实际路径、候客、入池与付款回程阶段驱动。 | [coastMotion.ts L46](../../src/adapters/renderer/coastMotion.ts#L46) | 项目源码 |
-| 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L55](../../src/adapters/renderer/coastRenderer.ts#L55) | 项目源码 |
-| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L152](../../src/adapters/renderer/coastRenderer.ts#L152) | 项目源码 |
+| 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L57](../../src/adapters/renderer/coastRenderer.ts#L57) | 项目源码 |
+| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L154](../../src/adapters/renderer/coastRenderer.ts#L154) | 项目源码 |
 | 第一人称与越肩镜头 `field_camera` | 海岛 | 已接入 | 共享地面交点，切换 V 校验角色眼高、工具和准星。 | [coastCamera.ts L65](../../src/adapters/renderer/coastCamera.ts#L65) | 项目源码 |
 | 俯视镜头构图 `camera` | 海岛 | 已接入 | 调整正交取景和缩放，检查全岛边界。 | [coastCamera.ts L5](../../src/adapters/renderer/coastCamera.ts#L5) | 项目源码 |
 
@@ -87,7 +87,7 @@
 | 头顶气泡和池号避让 `labels` | 海岛 | 已接入 | 先排付款和心愿，再排池号。避开准星与界面面板。 | [coastLabels.ts L23](../../src/ui/coastLabels.ts#L23) | 项目源码 |
 | 庭院装饰目录 `gardenMenu` | 海岛 | 已接入 | 7 选择装饰，Q 旋转。 | [coastGarden.ts L6](../../src/ui/coastGarden.ts#L6) | 项目源码 |
 | 公共字体与加载页 `base` | 共用 | 已接入 | 使用系统中文字体回退，不分发字体文件。 | [style.css L1](../../src/app/style.css#L1) | 项目源码 |
-| 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L177](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L177) | 项目源码 |
+| 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L181](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L181) | 项目源码 |
 | 海岛操作面板与手记 `hud` | 海岛 | 已接入 | 工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。 | [coastHud.ts L74](../../src/ui/coastHud.ts#L74) | 项目源码 |
 | 海岛界面样式 `coast_style` | 海岛 | 已接入 | 改 .co- 系列选择器，检查俯视和第一人称。 | [coast.css L1](../../src/ui/coast.css#L1) | 项目源码 |
 | 主格工坊示意图 `grid` | 工坊 | 已接入 | 第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。 | [gridLab.ts L74](../../src/app/gridLab.ts#L74) | 项目源码 |
@@ -178,16 +178,21 @@
 
 | 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
 |---|---|---|---|---|---|
+| 池畔手作入口茶杯 `workshop.entry` | 启动页 | 已接入 | 开始页第四个试玩入口。 | [开始游戏.html L278](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L278) | 项目源码 |
+| 摊前与入浴路 `workshop.yard` | 池畔手作试玩 | 已接入 | 地图 1 摆四处工位，用庭院原件和短路连接药圃与摊位。 | [workshopScene.ts L8](../../src/app/workshopScene.ts#L8) | 项目源码 |
+| 备货单与工位指引 `workshop.hud` | 池畔手作试玩 | 已接入 | 显示库存、工位名称、备货进度和实物操作提示。 | [workshopHud.ts L10](../../src/ui/workshopHud.ts#L10) | 项目源码 |
+| 手作操作 `workshop.controls` | 池畔手作试玩 | 已接入 | 图册和试玩共用的操作、材料和反馈文字。 | [workshopControls.ts L14](../../src/ui/workshopControls.ts#L14) | 项目源码 |
+| 手作提示与近景布局 `workshop.style` | 池畔手作试玩 | 已接入 | 调整画幅，给可操作物件留出空间。 | [workshop.css L51](../../src/ui/workshop.css#L51) | 项目源码 |
 | 两畦药圃 `workshop.concept.garden` | 概念图 | 未接入 | 看成熟作物剪影、前侧木牌和收获篮位置。 | [garden.png](../../docs/gameplay/workshop-3d/concepts/garden.png) · [prompts.md L14](../../docs/gameplay/workshop-3d/concepts/prompts.md#L14) | BOR 原创 · 内置 ImageGen |
 | 炉架与团子串 `workshop.concept.dango` | 概念图 | 未接入 | 看竹签伸出、三碟酱和刷毛分件。 | [dango.png](../../docs/gameplay/workshop-3d/concepts/dango.png) · [prompts.md L20](../../docs/gameplay/workshop-3d/concepts/prompts.md#L20) | BOR 原创 · 内置 ImageGen |
 | 煮茶分杯 `workshop.concept.tea` | 概念图 | 未接入 | 看壶嘴落点、双杯水位和握柄。 | [tea.png](../../docs/gameplay/workshop-3d/concepts/tea.png) · [prompts.md L26](../../docs/gameplay/workshop-3d/concepts/prompts.md#L26) | BOR 原创 · 内置 ImageGen |
 | 调香案与药包 `workshop.concept.herbs` | 概念图 | 未接入 | 看三味、研磨、试香与扎包的关系。 | [herbs.png](../../docs/gameplay/workshop-3d/concepts/herbs.png) · [prompts.md L32](../../docs/gameplay/workshop-3d/concepts/prompts.md#L32) | BOR 原创 · 内置 ImageGen |
-| 药圃与试拍庭院 `workshop.garden` | 独立样板 | 未接入 | 两畦、三种作物、木牌、篮及环境程序几何。 | [garden.ts L362](../../docs/gameplay/workshop-3d/preview/garden.ts#L362) | 项目源码 |
-| 团子摊试拍 `workshop.dango` | 独立样板 | 未接入 | 串、炉架、酱碟和翻串动作。 | [dango.ts L198](../../docs/gameplay/workshop-3d/preview/dango.ts#L198) | 项目源码 |
-| 茶摊试拍 `workshop.tea` | 独立样板 | 未接入 | 提梁壶、杯、茶水和倾壶动作。 | [tea.ts L297](../../docs/gameplay/workshop-3d/preview/tea.ts#L297) | 项目源码 |
-| 调香案与台面试拍 `workshop.herbs` | 独立样板 | 未接入 | 共用木案和料碟、研钵、试杯、袋口和束绳。 | [props.ts L188](../../docs/gameplay/workshop-3d/preview/props.ts#L188) | 项目源码 |
-| 工位取景与拾取 `workshop.camera` | 独立样板 | 未接入 | 固定视角、切镜和实物点选。 | [stage.ts L9](../../docs/gameplay/workshop-3d/preview/stage.ts#L9) | 项目源码 |
-| 手作交接图册 `workshop.album` | 独立样板 | 未接入 | 参考图、标注和工位试操作，与海岛存档分开。 | [index.html L7](../../docs/gameplay/workshop-3d/index.html#L7) | 项目源码 |
+| 药圃与试拍庭院 `workshop.garden` | 池畔手作试玩 | 已接入 | 两畦、三种作物、木牌、篮及环境程序几何。 | [garden.ts L362](../../src/adapters/renderer/workshop/garden.ts#L362) | 项目源码 |
+| 团子摊试拍 `workshop.dango` | 池畔手作试玩 | 已接入 | 串、炉架、酱碟和翻串动作。 | [dango.ts L198](../../src/adapters/renderer/workshop/dango.ts#L198) | 项目源码 |
+| 茶摊试拍 `workshop.tea` | 池畔手作试玩 | 已接入 | 提梁壶、杯、茶水和倾壶动作。 | [tea.ts L297](../../src/adapters/renderer/workshop/tea.ts#L297) | 项目源码 |
+| 调香案与台面试拍 `workshop.herbs` | 池畔手作试玩 | 已接入 | 共用木案和料碟、研钵、试杯、袋口和束绳。 | [props.ts L200](../../src/adapters/renderer/workshop/props.ts#L200) | 项目源码 |
+| 工位取景与拾取 `workshop.camera` | 池畔手作试玩 | 已接入 | 固定视角、切镜和实物点选。 | [tables.ts L8](../../src/adapters/renderer/workshop/tables.ts#L8) | 项目源码 |
+| 手作交接图册 `workshop.album` | 独立图册 | 制作工具 | 参考图、标注和工位试操作，与海岛存档分开。 | [index.html L7](../../docs/gameplay/workshop-3d/index.html#L7) | 项目源码 |
 
 ## 叠翠岛归档
 

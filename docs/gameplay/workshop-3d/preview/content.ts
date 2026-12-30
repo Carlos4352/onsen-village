@@ -1,3 +1,4 @@
+import {html} from './commands.ts'
 import garden from '../concepts/garden.png'
 import dango from '../concepts/dango.png'
 import tea from '../concepts/tea.png'
@@ -45,7 +46,7 @@ export const csvHeaders=['编号','工位','交给美术做什么','数量和做
 export const idGroup=(row:string[])=>row[0].slice(0,2)
 export const csv=(rows:string[][])=>'\ufeff'+[csvHeaders,...rows.map(r=>[r[0],groups[idGroup(r)],...r.slice(1)])].map(
   r=>r.map(v=>'"'+v.replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n'
-export const html=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+export {html}
 // 离线版不依赖 GitHub 路径。只解析本次交接文档实际使用的标题、段落、列表和表格。
 export function typeset(source:string) {
   const inline=(t:string)=>html(t).replace(/\[([^\]]+)\]\([^)]+\)/g,'$1')

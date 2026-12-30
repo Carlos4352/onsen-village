@@ -21,6 +21,8 @@ export interface CoastCameraState {
 export class CoastRenderer {
   private renderer!:T.WebGPURenderer;
   private scene=new T.Scene();
+  // 试玩可挂载独立的实物。调用方负责释放自己的资源。
+  readonly props=new T.Group();
   private map=new T.OrthographicCamera(-1,1,1,-1,.06,150);
   private fp=new T.PerspectiveCamera(defaultLens.fov,1,.045,150);
   private camera:T.Camera=this.map;
@@ -72,7 +74,7 @@ export class CoastRenderer {
     this.motion=new CoastMotion(this.kit);this.fp.add(this.motion.firstHand);
     this.environment=new Scenery(this.kit,this.grid,low);
     this.terrain=new CoastTerrain(this.kit);
-    this.scene.add(this.environment.root,this.terrain.root,this.motion.root);
+    this.scene.add(this.environment.root,this.terrain.root,this.motion.root,this.props);
     this.gridLines=new T.LineSegments(new T.BufferGeometry(),
       new T.LineBasicMaterial({color:0xe7e4ad,transparent:true,opacity:.23}));
     for(const {id,points:p} of this.grid.cells){
@@ -157,7 +159,7 @@ export class CoastRenderer {
     this.gridLines.material.color.setHex(enabled?0xb9fff7:0xe7e4ad);
     this.gridLines.material.opacity=enabled?.92:.23;
   }
-  render(v:CoastView,tool:CoastTool,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number){
+  render(v:CoastView,tool:CoastTool|null,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number,detail?:T.Camera){
     this.terrain.update(v);this.clock=time;
     if(this.outlineRevision!==v.revision){
       this.obstacles=v.lamps.filter(t=>blocksCamera(t.decoration))
@@ -197,7 +199,7 @@ export class CoastRenderer {
       this.hovered=undefined;
     }
     this.environment.setTrain(timetable(v.tick+alpha,this.rules.train).offset);
-    this.motion.update(v,tool,pose.position,Math.PI-pose.yaw,pose.first,time,alpha,this.environment.stationX,
+    this.motion.update(v,detail?null:tool,pose.position,Math.PI-pose.yaw,!!detail||pose.first,time,alpha,this.environment.stationX,
       pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined);
     const accent=this.blocked||tool==='erase'?0xfb7952:tool==='bucket'?0x56eeed:0xffdd78;
     if(hover&&this.hovered!==key(hover)){
@@ -228,7 +230,7 @@ export class CoastRenderer {
     this.edge.visible=!!hover;
     this.edge.material.color.setHex(this.hover.visible?0xffefac:accent);
     this.hover.material.color.setHex(accent);
-    this.renderer.render(this.scene,this.camera);
+    this.renderer.render(this.scene,detail??this.camera);
   }
   dispose(){
     clearInstances(this.preview);

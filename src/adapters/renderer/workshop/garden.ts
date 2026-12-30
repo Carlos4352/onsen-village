@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import type { State } from './model.ts'
+import type { State } from '../../../domain/workshop.ts'
 
 // 潮见岛手作镜头预演 · 原创程序网格。1 单位为 1 米，朝玩家的方向是 +Z。
 // 每个能点的部件单独合批，形态只取决于传进来的田畦状态。

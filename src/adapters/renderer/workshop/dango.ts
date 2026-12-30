@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import type { State } from './model.ts'
+import type { State } from '../../../domain/workshop.ts'
 
 // DG-01 至 DG-06。局部 +X 朝签柄，+Z 朝玩家。展示面略朝上，让烤痕朝镜头。
 type Point = [number, number, number]

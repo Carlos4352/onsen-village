@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { teaInfo, type State } from './model.ts'
+import { teaInfo, type State } from '../../../domain/workshop.ts'
 
 // 潮见岛茶摊，米制。釉色、竹节和月纹均在本地生成。各件按原尺寸摆放。
 type V3 = [number, number, number]
