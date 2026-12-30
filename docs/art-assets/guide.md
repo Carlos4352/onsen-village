@@ -4,6 +4,8 @@
 
 庭院装饰按[制作单](../gameplay/outdoor-art.md)与[程序拆分](../gameplay/outdoor-code.md)更新稳定标识及绘制注册表。
 
+种植、烤团子、煮茶和调汤先看[四个工位的近景](../gameplay/workshop-3d/README.md)。按[美术清单](../gameplay/workshop-3d/art.md)拆活动件，和[程序](../gameplay/workshop-3d/systems.md)一起试固定镜头。概念图和试拍模型都还没放进正式海岛。
+
 ## 怎么找
 
 叠翠岛暂停开发。旧条目在[叠翠岛归档](README.md#叠翠岛归档)里保留原编号，同步时不扫描 `square/`。要找旧入口插图，可以用 `git show f0392cb:开始游戏.html`。要查当时各条目的完整文件和行号，用 `git show f0392cb:docs/art-assets/README.md`。

@@ -29,7 +29,7 @@ it('美术资产均已登记，索引与源码、模型文件一致', () => {
 it('新文件和内联图标进入待登记区，不能自动视为已接入', () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-'))
   try {
-    for (const path of ['src', '开始游戏.html', 'art-source', 'public', 'docs/3d-asset-list.md'])
+    for (const path of ['src', '开始游戏.html', 'art-source', 'public', 'docs/3d-asset-list.md', 'docs/gameplay/workshop-3d'])
       cpSync(path, join(root, path), { recursive: true })
     writeFileSync(join(root, 'src/adapters/renderer/water.wgsl'), '')
     writeFileSync(join(root, 'src/adapters/renderer/coastSea.ts'), "\nimport 'three/tsl'\n", { flag: 'a' })
@@ -68,7 +68,7 @@ it('拒绝重复编号、过期的代码定位与缺失的文件', () => {
 it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安装就整组核对', () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
   try {
-    for (const path of ['src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'art-source/ground-template.blend',
+    for (const path of ['src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'docs/gameplay/workshop-3d', 'art-source/ground-template.blend',
       'art-source/quad_template.py', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
       cpSync(path, join(root, path), { recursive: true })
     // 单独检出主工程和保留旧方格版目录时，都应得到同一份索引。

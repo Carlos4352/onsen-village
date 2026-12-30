@@ -74,6 +74,19 @@ function plan(id: string, name: string, use: string, status: Entry['status'] = '
     refs: [['docs/3d-asset-list.md', id]] }
 }
 
+// 交接用的图和机位样板单独登记，不进入运行时 GLB 加载清单。
+const workshop = 'docs/gameplay/workshop-3d/'
+const preview = workshop + 'preview/'
+const handoff = '手作工位交接'
+const sandbox = '独立样板'
+function concept(key: string, name: string, use: string): Entry {
+  return {
+    group: handoff, id: 'workshop.concept.' + key, name, mode: '概念图', status: '未接入', use,
+    file: workshop + 'concepts/' + key + '.png', origin: 'BOR 原创 · 内置 ImageGen',
+    refs: [[workshop + 'concepts/prompts.md', '](' + key + '.png)']],
+  }
+}
+
 // 历史位置只用于找回原件。暂停期间，日常同步不要求检出方格版源码。
 function pausedSquare(id: string, name: string, use: string, path: string): Entry {
   return { group: '叠翠岛归档', id, name, mode: '叠翠岛', status: '暂缓', use, origin: '项目源码 · f0392cb:' + path }
@@ -193,6 +206,17 @@ export const entries: Entry[] = [
   plan('bank_dry_spillway', '溢口', '水路规则待定。', '暂缓'),
   plan('channel', '水渠', '暂无海岛地表水路。', '暂缓'),
   plan('fall', '瀑布', '不随泉柱或池岸交付。', '暂缓'),
+
+  concept('garden', '两畦药圃', '看成熟作物剪影、前侧木牌和收获篮位置。'),
+  concept('dango', '炉架与团子串', '看竹签伸出、三碟酱和刷毛分件。'),
+  concept('tea', '煮茶分杯', '看壶嘴落点、双杯水位和握柄。'),
+  concept('herbs', '调香案与药包', '看三味、研磨、试香与扎包的关系。'),
+  code(handoff, 'workshop.garden', '药圃与试拍庭院', preview + 'garden.ts', 'export function garden(', '两畦、三种作物、木牌、篮及环境程序几何。', sandbox, '未接入'),
+  code(handoff, 'workshop.dango', '团子摊试拍', preview + 'dango.ts', 'export function dango(', '串、炉架、酱碟和翻串动作。', sandbox, '未接入'),
+  code(handoff, 'workshop.tea', '茶摊试拍', preview + 'tea.ts', 'export function tea(', '提梁壶、杯、茶水和倾壶动作。', sandbox, '未接入'),
+  code(handoff, 'workshop.herbs', '调香案与台面试拍', preview + 'props.ts', 'export function herbs(', '共用木案和料碟、研钵、试杯、袋口和束绳。', sandbox, '未接入'),
+  code(handoff, 'workshop.camera', '工位取景与拾取', preview + 'stage.ts', 'export const cameras', '固定视角、切镜和实物点选。', sandbox, '未接入'),
+  code(handoff, 'workshop.album', '手作交接图册', workshop + 'index.html', '<title>潮见岛', '参考图、标注和工位试操作，与海岛存档分开。', sandbox, '未接入'),
 
   pausedSquare('terrace_scene', '台地场景与共享模型', '从站点公共目录加载模型，独立相机、海面、场景装配和批次。', 'square/src/adapters/renderer/coastRenderer.ts'),
   pausedSquare('terrace_shore', '方格坑口与池岸', '按实际挖深、半格形状和台地高度定位草皮、石岸与梯槽。', 'square/src/adapters/renderer/coastTerrain.ts'),

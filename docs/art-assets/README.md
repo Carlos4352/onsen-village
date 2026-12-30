@@ -8,9 +8,9 @@
 
 启动 `npm run dev` 后打开 `/docs/art-assets/index.html` 可筛选、旋转模型和预览图标。查 Shader 请看[材质与特效](#材质与特效)及[实现说明](guide.md#shader)。
 
-[模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [旧版经营](#旧版经营) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
+[模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [旧版经营](#旧版经营) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-128 条登记，含 10 个海岛加载 ID、16 个 SVG 定义。已接入 86 · 未接入 2 · 占位 1 · 制作工具 16 · 待制作 6 · 暂缓 17。
+138 条登记，含 10 个海岛加载 ID、16 个 SVG 定义。已接入 86 · 未接入 12 · 占位 1 · 制作工具 16 · 待制作 6 · 暂缓 17。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
 
@@ -173,6 +173,21 @@
 | 溢口 `bank_dry_spillway` | 海岛 | 暂缓 | 水路规则待定。 | [3d-asset-list.md L34](../../docs/3d-asset-list.md#L34) | 制作计划 |
 | 水渠 `channel` | 海岛 | 暂缓 | 暂无海岛地表水路。 | [3d-asset-list.md L34](../../docs/3d-asset-list.md#L34) | 制作计划 |
 | 瀑布 `fall` | 海岛 | 暂缓 | 不随泉柱或池岸交付。 | [3d-asset-list.md L34](../../docs/3d-asset-list.md#L34) | 制作计划 |
+
+## 手作工位交接
+
+| 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
+|---|---|---|---|---|---|
+| 两畦药圃 `workshop.concept.garden` | 概念图 | 未接入 | 看成熟作物剪影、前侧木牌和收获篮位置。 | [garden.png](../../docs/gameplay/workshop-3d/concepts/garden.png) · [prompts.md L14](../../docs/gameplay/workshop-3d/concepts/prompts.md#L14) | BOR 原创 · 内置 ImageGen |
+| 炉架与团子串 `workshop.concept.dango` | 概念图 | 未接入 | 看竹签伸出、三碟酱和刷毛分件。 | [dango.png](../../docs/gameplay/workshop-3d/concepts/dango.png) · [prompts.md L20](../../docs/gameplay/workshop-3d/concepts/prompts.md#L20) | BOR 原创 · 内置 ImageGen |
+| 煮茶分杯 `workshop.concept.tea` | 概念图 | 未接入 | 看壶嘴落点、双杯水位和握柄。 | [tea.png](../../docs/gameplay/workshop-3d/concepts/tea.png) · [prompts.md L26](../../docs/gameplay/workshop-3d/concepts/prompts.md#L26) | BOR 原创 · 内置 ImageGen |
+| 调香案与药包 `workshop.concept.herbs` | 概念图 | 未接入 | 看三味、研磨、试香与扎包的关系。 | [herbs.png](../../docs/gameplay/workshop-3d/concepts/herbs.png) · [prompts.md L32](../../docs/gameplay/workshop-3d/concepts/prompts.md#L32) | BOR 原创 · 内置 ImageGen |
+| 药圃与试拍庭院 `workshop.garden` | 独立样板 | 未接入 | 两畦、三种作物、木牌、篮及环境程序几何。 | [garden.ts L362](../../docs/gameplay/workshop-3d/preview/garden.ts#L362) | 项目源码 |
+| 团子摊试拍 `workshop.dango` | 独立样板 | 未接入 | 串、炉架、酱碟和翻串动作。 | [dango.ts L198](../../docs/gameplay/workshop-3d/preview/dango.ts#L198) | 项目源码 |
+| 茶摊试拍 `workshop.tea` | 独立样板 | 未接入 | 提梁壶、杯、茶水和倾壶动作。 | [tea.ts L297](../../docs/gameplay/workshop-3d/preview/tea.ts#L297) | 项目源码 |
+| 调香案与台面试拍 `workshop.herbs` | 独立样板 | 未接入 | 共用木案和料碟、研钵、试杯、袋口和束绳。 | [props.ts L188](../../docs/gameplay/workshop-3d/preview/props.ts#L188) | 项目源码 |
+| 工位取景与拾取 `workshop.camera` | 独立样板 | 未接入 | 固定视角、切镜和实物点选。 | [stage.ts L9](../../docs/gameplay/workshop-3d/preview/stage.ts#L9) | 项目源码 |
+| 手作交接图册 `workshop.album` | 独立样板 | 未接入 | 参考图、标注和工位试操作，与海岛存档分开。 | [index.html L7](../../docs/gameplay/workshop-3d/index.html#L7) | 项目源码 |
 
 ## 叠翠岛归档
 

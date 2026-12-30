@@ -2,7 +2,7 @@
 
 **下一版的基本玩法是找泉、挖池、送水、接客、清池。** 只经营一口普通池也能持续赚钱，清池、补水和重新开门都免费。首单后开放建造升级、药汤、种植和商街，顺序自己选。
 
-[科技树和价格](onsen-progression.md) · [点选前置](onsen-tech-tree.html) · [试玩探泉](spring-discovery/prototype.html) · [试玩手作](onsen-workshop.html)
+[科技树和价格](onsen-progression.md) · [点选前置](onsen-tech-tree.html) · [试玩探泉](spring-discovery/prototype.html) · [试玩手作](onsen-workshop.html) · [四个工位的 3D 图册、美术清单和程序拆分](workshop-3d/README.md)
 
 ## 开店和持续营业
 
