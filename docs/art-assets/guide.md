@@ -15,6 +15,7 @@
 - **按外观查**　在仓库根目录用 Node 22 执行 `npm ci`、`npm run dev`，在终端给出的地址后加 `/docs/art-assets/index.html`。选分类、入口和状态，点条目查看使用条件。拖动 GLB 可旋转，滚轮缩放。加 `?backend=webgl2` 可切换兼容预览。该页面依赖 Vite 开发服，不随游戏打包。
 - **看实机**　默认海雾汤庭（潮见岛）用 `/?seed=1`，V 切换第一人称和越肩，C 调视野，M 进俯视，G 查看对偶格。工坊用 `/?mode=grid&seed=1&step=dual`，旧版经营用 `/?mode=classic`。原始模型预览使用独立灯光，不含地格变形、场景比例、程序动画和游戏状态。
 - **看角色和道具**　用 `/?preview=camera` 打开有灵客、石岸、纸灯、竹篱和木桶的同一机位。按 V 看越肩，按 C 收起面板后可以走动。要复现固定画面，刷新后点「恢复默认」。试镜只保存镜头偏好。
+- **看对偶地块**　打开 `/?preview=terrain&seed=1`，切换「分件着色」检查 [duo_corner 的三至五件拼合、连挖及海岸收口](../terrain-map/duo-corner.md)。
 - **看地面**　打开 `/docs/art-assets/index.html?model=ground&fit=grass` 并压低镜头，检查是否出现网格状亮边或阴影。把 `fit` 改为 `soil`、`trench` 或 `tier`，依次检查单坑斜边、连坑转角和不同开挖深度的衔接。
 - **看实拼**　选草地或任一池岸、入口模型，切换“连片草地”“单格土坑”“转弯连坑”“错层开挖”“窄口木梯”“同口石阶”“连池与石路”。用 `/docs/art-assets/index.html?model=bank_ladder&fit=ladder` 可直达窄口，末尾加 `&backend=webgl2` 可强制兼容后端。预览使用独立的地图 1，按真实指令施工，复用游戏地形和池水，省去人物、蒸汽与界面，不读写进度。拖动检查侧缝，滚轮放大查看板底和入水口。
 - **找缺件**　筛选“未实装清单”看计划，筛选“占位”看临时替代，筛选“未接入”看已有但未使用的资产。程序造型也可以已接入，例如铲子可用但独立精模待补。一个条目可代表一组变体。
@@ -23,7 +24,7 @@
 
 ## 本地美术源库
 
-游戏和 GitHub Pages 使用 `public/assets/coast/` 中的十个 GLB。工坊读取同一草地，开发图鉴的原件与实拼共用游戏的[模型地址](../../src/adapters/renderer/coastModelUrl.ts)。地址中的 `v` 对应[模型版本表](README.md#glb-规格)。同名换件后重新构建，核对实际请求和版本表。
+游戏和 GitHub Pages 使用 `public/assets/coast/` 中的十一个 GLB。工坊读取同一草地，开发图鉴的原件与实拼共用游戏的[模型地址](../../src/adapters/renderer/coastModelUrl.ts)。地址中的 `v` 对应[模型版本表](README.md#glb-规格)。同名换件后重新构建，核对实际请求和版本表。
 
 - 本地模型库位于 `art-source/outputs/onsen-20261226/`，在该目录打开 `index.html` 查离线图鉴，`model-index.xlsx` 查对照表，`README.md` 查总文件、六个分册和资产分类的用法。美术库页面在检测到图鉴时提供入口。
 - 仓库已包含 A07 草地母件、导出脚本及三份烘焙脚本。按[重建步骤](../3d-asset-list.md#05重建地块与烘焙)可独立重建 A01–A06，无需安装离线模型库。

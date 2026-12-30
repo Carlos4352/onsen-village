@@ -38,6 +38,13 @@ for(const backend of ['auto','webgl2'])test(backend+' · 共用角件样地可�
     await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
     await page.screenshot({path:info.outputPath('corner-'+id+'.png')});
     if(count){
+      const pieces=review.getByRole('button',{name:'分件着色'});
+      await pieces.click();
+      await expect(pieces).toHaveAttribute('aria-pressed','true');
+      await page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+      await page.screenshot({path:info.outputPath('pieces-'+id+'.png')});
+      await pieces.click();
+      await expect(pieces).toHaveAttribute('aria-pressed','false');
       await page.keyboard.press('1');await center();
       await expect(page.locator('.co-toast')).toContainText('0.25 米');
     }

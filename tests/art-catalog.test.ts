@@ -69,7 +69,7 @@ it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安�
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
   try {
     for (const path of ['src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'docs/gameplay/workshop-3d', 'art-source/ground-template.blend',
-      'art-source/quad_template.py', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
+      'art-source/quad_template.py', 'art-source/duo-corner.mjs', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
       cpSync(path, join(root, path), { recursive: true })
     // 单独检出主工程和保留旧方格版目录时，都应得到同一份索引。
     const clean = catalog(root)
@@ -83,11 +83,12 @@ it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安�
     const library = join(root, 'art-source/outputs/onsen-20261226')
     mkdirSync(library, { recursive: true })
     writeFileSync(join(library, 'README.md'), '')
-    for (const file of ['bake-tiles.mjs', 'tile-glb.mjs', 'tile-materials.mjs']) rmSync(join(root, 'art-source', file))
+    for (const file of ['duo-corner.mjs', 'bake-tiles.mjs', 'tile-glb.mjs', 'tile-materials.mjs']) rmSync(join(root, 'art-source', file))
     rmSync(join(root, 'public/assets/coast/moss-lod1.glb'))
     const { errors } = catalog(root)
     expect(errors).toContain('加载器缺少 public/assets/coast/moss-lod1.glb')
     expect(errors).toContain('edition.all 缺少文件 art-source/outputs/onsen-20261226/00-onsen-all.blend')
+    expect(errors).toContain('duo_corner_source 缺少文件 art-source/duo-corner.mjs')
     expect(errors).toContain('bake_tiles 缺少文件 art-source/bake-tiles.mjs')
     expect(errors).toContain('tile_glb 缺少文件 art-source/tile-glb.mjs')
     expect(errors).toContain('tile_materials 缺少文件 art-source/tile-materials.mjs')

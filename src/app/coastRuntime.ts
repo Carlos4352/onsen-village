@@ -494,7 +494,7 @@ export async function startCoast(root:HTMLElement) {
     terrainReview(ui,app.view,opts.get('site'),p=>{
       cancel();hover=undefined;mouse=undefined;focus=undefined;
       pan={x:p.x-grid.width*.5,z:p.z-grid.depth*.512+.14};zoom=6.4;
-    });
+    },show=>renderer.setCornerPreview(show));
   }
   root.replaceChildren(canvas,ui);
   renderer.resize();

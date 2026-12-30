@@ -70,7 +70,7 @@ export class DuoCorner {
 
 export class MeshWriter {
   readonly positions:number[]=[];
-  private readonly colors:number[]=[];
+  protected readonly colors:number[]=[];
   private readonly normals:number[]=[];
   private readonly tangent:number[]=[];
   private readonly uv:number[]=[];
@@ -107,7 +107,7 @@ export class CornerBatch extends MeshWriter {
   convex=0;
   concave=0;
   strips=0;
-  private readonly runs:{start:Vec2;end:Vec2;hi:number;length:number;points:[number,number][]}[]=[];
+  private readonly runs:{first:number;start:Vec2;end:Vec2;hi:number;length:number;points:[number,number][]}[]=[];
 
   // Grass uses world XZ. Stone uses metres along the connected run and Y.
   // Close a circuit with an integer number of repeats at its last port.
@@ -125,8 +125,19 @@ export class CornerBatch extends MeshWriter {
       }
       const scale=i===first?Math.max(1,Math.round(length/1.3))/length:1/1.3;
       let cursor=0;
-      for(const id of ids){
+      for(const [order,id] of ids.entries()){
         const r=this.runs[id];
+        if(this.showPieces){
+          // The closing piece must be distinguishable from the first.
+          // Colour the actual vertex range, including any fitted cap.
+          const palette=[0xf7bb64,0x62d6c4,0xfa8874,0x87b6ff,0xda98ec];
+          const k=order%palette.length;
+          const c=new T.Color(palette[k===0&&order>0&&order===ids.length-1?2:k]);
+          const stop=this.runs[id+1]?.first??this.positions.length/3;
+          for(let v=r.first*3;v<stop*3;v+=3){
+            this.colors[v]=c.r;this.colors[v+1]=c.g;this.colors[v+2]=c.b;
+          }
+        }
         for(const [j,u] of r.points){
           this.world[j*2]=(cursor+u)*scale;
           this.world[j*2+1]=-this.positions[j*3+1]/1.3;
@@ -171,7 +182,7 @@ export class CornerBatch extends MeshWriter {
     }
   }
   override geometry(){this.unwrap();this.splitEnds();return super.geometry();}
-  constructor(readonly template:DuoCorner){super();}
+  constructor(readonly template:DuoCorner,private readonly showPieces=false){super();}
   draw(rails:Port[],hi:number,floor:number|number[],grass:boolean,tint:Tint,salt:number,coast=false,cap?:Vec2):Rim {
     const {vertices,faces,inset}=this.template;
     const upper=rails.map(s=>crest(s,inset)),lower=rails.map(s=>s.at);
@@ -181,8 +192,8 @@ export class CornerBatch extends MeshWriter {
     const split=(k:number)=>k>0&&k<beds.length&&beds[k-1]!==beds[k];
     const run=[0],points:[number,number][]=[];
     for(let i=1;i<lower.length;i++)run.push(run[i-1]+gap(lower[i-1],lower[i]));
-    this.runs.push({start:lower[0],end:lower.at(-1)!,hi,length:run.at(-1)!,points});
     const first=this.positions.length/3;
+    this.runs.push({first,start:lower[0],end:lower.at(-1)!,hi,length:run.at(-1)!,points});
     const put=(i:number,station:number,base=beds[Math.min(station,beds.length-1)])=>{
       const src=vertices[i],s=rails[station],normal=s.pin&&i<30?rails[station===0?1:station-1].out:s.out;
       const rock=i>=30,control=i===42||i===43;

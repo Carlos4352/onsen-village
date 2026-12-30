@@ -103,16 +103,28 @@ it('种子 1 固定复验点共用一个批次，三、四、五件各只挖一�
     scene.root.traverse(o=>{if(o instanceof Mesh&&o.name==='duo_corner')meshes.push(o);});
     expect(meshes).toHaveLength(1);
     expect(meshes[0].userData).toMatchObject({triangles:8587});
+    const normal=meshes[0].geometry;
+    scene.setCornerPreview(true);scene.update(view);
+    const marked=(scene.root.getObjectByName('duo_corner') as Mesh).geometry;
+    for(const attr of ['position','normal','tangent','uv','uv1'])
+      expect(marked.getAttribute(attr).array).toEqual(normal.getAttribute(attr).array);
+    expect(marked.index!.array).toEqual(normal.index!.array);
     for(const [i,count] of [[11,3],[24,4],[12,5]]){
       const tile={i,j:0};
       expect(view.grid.cell(tile).fan!.sectors).toHaveLength(count);
       expect(scene.outline(tile)).toHaveLength(count*5);
+      const p=marked.getAttribute('position'),color=marked.getAttribute('color');
+      const center=view.grid.center(tile),swatches=new Set<string>();
+      for(let v=0;v<p.count;v++)if(p.getX(v)===Math.fround(center.x)&&p.getZ(v)===Math.fround(center.z))
+        swatches.add(new Color().fromBufferAttribute(color,v).getHexString());
+      expect(swatches.size).toBe(count);
       expect(app.perform({tool:'lamp',tile,decoration:'lamp',turn:0}).ok).toBe(true);
       expect(app.perform({tool:'dig',tile}).ok).toBe(false);
       expect(app.perform({tool:'erase',tile}).ok).toBe(true);
       expect(app.perform({tool:'dig',tile}).ok).toBe(true);
       expect(app.view.holes.filter(t=>t.i===i).map(t=>t.height)).toEqual([-.25]);
     }
+    scene.setCornerPreview(false);
     expect(app.view.holes.length-view.holes.length).toBe(3);
     const replay=CoastSession.restore(config,app.save());
     expect(replay.view.holes).toEqual(app.view.holes);

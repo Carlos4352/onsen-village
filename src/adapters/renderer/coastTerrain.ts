@@ -27,7 +27,8 @@ export class CoastTerrain {
   private readonly template:DualGroundTemplate;
   private readonly corner?:DuoCorner;
   private readonly cliff?:T.MeshStandardMaterial;
-  private duo?:DuoSurface;
+  private fittedOutline?:ReturnType<DuoSurface['build']>['outline'];
+  private showPieces=false;
   private revision=-1;
   constructor(private kit:CoastAssets){
     const paint=kit.parts('ground')[0].material as T.MeshStandardMaterial;
@@ -55,9 +56,14 @@ export class CoastTerrain {
       water.material.color.set(p.waste?0x6b8541:0x43babc).lerp(new T.Color(0x46863c),1-p.quality/100);
     }
   }
+  setCornerPreview(show:boolean){
+    if(this.showPieces===show)return;
+    this.showPieces=show;
+    this.revision=-1;
+  }
   /** The highlighted lip follows the visible cut. Picking stays on the grid. */
   outline(tile:Tile,count=4){
-    if(this.duo)return this.duo.outline(tile)??[];
+    if(this.fittedOutline)return this.fittedOutline(tile)??[];
     return Array.from({length:count},(_,side)=>this.template.edge(this.turf!.geometry,tile,side).slice(0,-1)).flat();
   }
   private rebuild(view:CoastView){
@@ -87,8 +93,8 @@ export class CoastTerrain {
     const bridges=new TurfBridges(),walls=new ExcavationWalls(),wet=new Set(view.groundTiles.filter(p=>p.poolMask).flatMap(p=>p.sectors.map(s=>key(s.tile))));
     const modern=!!view.grid.primal;
     if(modern&&!this.corner)throw Error('缺少潮见岛共用角件 duo_corner');
-    this.duo=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed):undefined;
-    const fitted=this.duo?.build();
+    const fitted=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed,this.showPieces).build():undefined;
+    this.fittedOutline=fitted?.outline;
     if(fitted){
       const cliff=new T.Mesh(fitted.edge,this.cliff!);
       cliff.name='duo_corner';cliff.userData=fitted.stats;

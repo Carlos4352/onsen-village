@@ -43,8 +43,8 @@ export class DuoSurface {
   private readonly seed:number;
   private readonly seaEnds=new Set<Vec2>();
 
-  constructor(master:DuoCorner,grid:IslandGrid,tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,seed:number){
-    this.edge=new CornerBatch(master);
+  constructor(master:DuoCorner,grid:IslandGrid,tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,seed:number,showPieces=false){
+    this.edge=new CornerBatch(master,showPieces);
     this.seed=seed;
     for(const q of grid.cells){
       const data=paint.get(key(q.id));
@@ -149,7 +149,7 @@ export class DuoSurface {
   private record(g:Group,points:Vec2[]){
     const n=g.length;
     for(let i=0;i<n;i++){
-      const {s,q,outer}=g[i];
+      const {s,q}=g[i];
       const sides=this.rims.get(q.id.i)??[];
       this.rims.set(q.id.i,sides);
       const indices=s.rim!;
@@ -164,8 +164,12 @@ export class DuoSurface {
         sides[indices[3]]=i===n-1?[points[0],centre]:[end(g[i]),centre];
         sides[indices[0]]=i===0?[centre,points.at(-1)!]:[centre,start(g[i])];
       }
-      if(indices[1]>=0)sides[indices[1]]=[outer[0],q.center];
-      if(indices[2]>=0)sides[indices[2]]=[q.center,outer.at(-1)!];
+      const shore=this.shore.get(q.id);
+      if(shore){
+        const join=Math.floor((shore.length-1)/2);
+        if(indices[1]>=0)sides[indices[1]]=shore.slice(0,join+1);
+        if(indices[2]>=0)sides[indices[2]]=shore.slice(join);
+      }
     }
   }
 
@@ -262,11 +266,10 @@ export class DuoSurface {
     }
   }
 
-  outline(t:Tile){
-    return this.rims.get(t.i)?.flatMap(s=>s.slice(0,-1));
-  }
   build(){
+    const rims=this.rims;
     return {deck:this.deck.geometry(),edge:this.edge.geometry(),
+      outline:(t:Tile)=>rims.get(t.i)?.flatMap(s=>s.slice(0,-1)),
       stats:{convex:this.edge.convex,concave:this.edge.concave,straight:this.edge.strips,
         triangles:(this.deck.faces.length+this.edge.faces.length)/3}};
   }

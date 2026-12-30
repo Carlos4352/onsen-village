@@ -109,6 +109,7 @@ export class CoastRenderer {
     this.edge.renderOrder=field?6:0;
     (this.scene.fog as T.FogExp2).density=field?2/state.lens.distance:.002;
   }
+  setCornerPreview(show:boolean){this.terrain.setCornerPreview(show);}
   get mapHeight(){return this.map.top-this.map.bottom;}
   project(p:Vec2,y=0){
     const v=new T.Vector3(p.x,y,p.z).project(this.camera);
