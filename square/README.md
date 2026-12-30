@@ -33,19 +33,10 @@
 
 ## 预防 Git 冲突
 
-1. 开工先核对任务、分支和已占用的路径。沿用[项目分工](../docs/gameplay/outdoor-team.md)。同一文件只交一个人写，其他人用接口或补丁说明交接。
-2. 与其他组同时开发时，从最新的 `origin/main` 为本任务新建分支和工作树。下面是首次新建的例子。已在专用工作树时直接使用当前分支，检查本地改动后再同步。
-
-   ```sh
-   git status --short --branch
-   git worktree list
-   git fetch origin main
-   git worktree add -b feature/square-shore ../onsen-square-shore origin/main
-   ```
-
-3. 平时只在上表范围工作。入口、发布、共用模型和索引涉及两版，由 D 组指定一位集成人。下表列出需要提前约定的文件。
-4. 交接时列出分支、基线、改动路径、复现步骤、通过与未测项。先看 `git diff --stat origin/main...HEAD` 了解已有提交，再看 `git status --short` 找出未提交内容。集成人只暂存本次分配的路径，用 `git diff --cached --name-only` 和 `git diff --cached --check` 核对。构建目录、离线包、截图、依赖及本机配置留在本地。
-5. 合入前再次获取远端。若 `main` 前进，在干净的任务分支合入最新 `origin/main`，解决冲突并复验。已经共享的提交保留历史，推送被拒时先核对新增提交，禁止强推或整目录覆盖。Git 推送与 Pages 发布分开执行。
+1. 两座岛共用 `E:\BorNew\onsen-village`。所有聊天和子代理先按[接手步骤](../AI_WORKFLOW.md#接手前)核对目录、分支和已有改动。禁止另建仓库或工作树。
+2. 沿用[项目分工](../docs/gameplay/outdoor-team.md)。平时只改上表范围内的文件。同一文件只交一个人写。入口、发布、共用模型和索引涉及两版，由 D 组指定一位集成人。下表列出需要提前约定的文件。
+3. 交接时列出基线、改动路径、复现步骤、通过与未测项。集成人按[本地提交步骤](../AI_WORKFLOW.md#本地提交)逐次提交并回报提交号。构建目录、离线包、截图、依赖及本机配置留在本地。
+4. 需要推送时先核对远端新增提交。若无法快进，先协调再复验。禁止强推或整目录覆盖。Git 推送与 Pages 发布分开执行。
 
 | 共享位置 | 合并时要保留的行为 |
 | --- | --- |
