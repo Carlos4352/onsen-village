@@ -43,8 +43,8 @@ export class CoastTerrain {
     }
   }
   /** The highlighted lip follows the visible cut. Picking stays on the grid. */
-  outline(tile:Tile){
-    return [0,1,2,3].flatMap(side=>this.template.edge(this.turf!.geometry,tile,side).slice(0,-1));
+  outline(tile:Tile,count=4){
+    return Array.from({length:count},(_,side)=>this.template.edge(this.turf!.geometry,tile,side).slice(0,-1)).flat();
   }
   private rebuild(view:CoastView){
     this.clear();
@@ -70,19 +70,19 @@ export class CoastTerrain {
       const k=key(q.id),color=holes.has(k)?0x956041:survey.has(k)?0xc3a151:0x829e51;
       if(!filled.has(k))paint.set(k,{height:height(k),color,tint:1});
     }
-    const bridges=new TurfBridges(),walls=new ExcavationWalls();
-    const mesh=this.template.build(view.dualTiles,paint,this.turf?.geometry,view.seed);
+    const bridges=new TurfBridges(),walls=new ExcavationWalls(),wet=new Set(view.groundTiles.filter(p=>p.poolMask).flatMap(p=>p.sectors.map(s=>key(s.tile))));
+    const mesh=this.template.build(view.groundTiles,paint,this.turf?.geometry,view.seed);
     for(const q of view.grid.cells) {
       const k=key(q.id),y=height(k),salt=variation(view.seed,k);
       const digging=holes.has(k),pool=filled.has(k),road=paths.get(k);
       const color=paint.get(k)?.color??0x35575a;
-      for(let i=0;i<4;i++){
-        const a=q.points[i],b=q.points[(i+1)%4],s=q.sides[i];
+      for(let i=0;i<q.points.length;i++){
+        const a=q.points[i],b=q.points[(i+1)%q.points.length],s=q.sides[i];
         const below=s?height(key(s)):-3.25;
         // The fitted bank already spans this wall. Keep the doorway clear of a second soil face.
         if(y>below+.001&&(!s||!filled.has(key(s)))){
           if(s&&!pool){
-            const side=view.grid.cell(s).sides.indexOf(q.id);
+            const side=view.grid.cell(s).points.indexOf(b);
             const edge=this.template.edge(mesh,s,side).reverse();
             bridges.join(mesh,this.template.edge(mesh,q.id,i),edge);
             walls.add(edge,below,y,!digging);
@@ -98,10 +98,10 @@ export class CoastTerrain {
         const {x,z}=q.center;
         pavedPath(paving,q,view,road.mask,salt);
         if(same(q.id,view.station))batch.draw(kit.ring,0xffebae,x,.048,z,.62,.62,.62,0,0,Math.PI/2);
-      } else if(!digging&&!pool&&!survey.has(k)&&!q.indices.some(i=>view.dualTiles[i].poolMask)){
+      } else if(!digging&&!pool&&!survey.has(k)&&!wet.has(k)){
         const rng=(n:number)=>variation(salt,String(n))/4294967296;
         for(let i=0;i<3+salt%4;i++){
-          const p=mapSquare(bindSquare(rng(i*3)*.84+.08,rng(i*3+1)*.82+.09),q.points);
+          const p=mapSquare(bindSquare(rng(i*3)*.84+.08,rng(i*3+1)*.82+.09),q.fan?.sectors[(salt+i)%q.fan.sectors.length].points??q.points);
           const size=.052+.082*rng(i*3+2),turn=6.28*rng(i+33);
           batch.draw(kit.tuft,i%2?0x7b9946:0xa2b95d,p.x,y,p.z,size,size,size,turn);
           if(i===0&&salt%3===0){
@@ -111,7 +111,7 @@ export class CoastTerrain {
         }
       }
     }
-    for(const patch of view.dualTiles){
+    for(const patch of view.groundTiles){
       for(const [i,sector] of patch.sectors.entries()){
         if(patch.states[i]!=='pool')continue;
         const deep=patch.kind==='water';

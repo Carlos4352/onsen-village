@@ -2,11 +2,11 @@ import {CoastLook} from '../adapters/input/coastLook';
 import {loadLens,storeLens} from '../adapters/persistence/coastLens';
 import {lookRate} from '../ports/coastLens';
 import {CoastCameraPanel} from '../ui/coastCameraPanel';
-import {CoastSession,approach,coastKey,type CoastSave} from '../application/coastSession';
+import {CoastSession,approach,coastKey,dualCoastKey,type CoastSave} from '../application/coastSession';
 import {CoastRenderer,type CoastCameraState,type GridOverlay} from '../adapters/renderer/coastRenderer';
 import {aimAtGround} from '../adapters/renderer/coastCamera';
 import {LocalSaveStore} from '../adapters/persistence/save';
-import {coastConfig,validateContent} from '../content/load';
+import {coastConfig as originalConfig,validateContent} from '../content/load';
 import {tools,bucketIntent,roadWork,type CoastAction,type CoastTool} from '../domain/coast';
 import {gap,mid,offset,sub} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
@@ -23,8 +23,11 @@ export async function startCoast(root:HTMLElement) {
   const opts=new URLSearchParams(location.search);
   const scene=opts.get('preview');
   const preview=scene==='camera'||scene==='water'||scene==='first'?scene:undefined;
+  const poleAware=opts.get('grid')!=='legacy'&&!preview;
+  const coastConfig=poleAware?{...originalConfig,coast:{...originalConfig.coast,grid:{...originalConfig.coast.grid,quality:'pole-aware-v1' as const}}}:originalConfig;
+  const slot=poleAware?dualCoastKey:coastKey;
   const raw=opts.get('seed'),seed=raw!==null&&/^\d{1,10}$/.test(raw)&&Number(raw)<=0xffffffff?Number(raw):undefined;
-  const store=new LocalSaveStore(seed===undefined?coastKey:coastKey+'-'+seed);
+  const store=new LocalSaveStore(seed===undefined?slot:slot+'-'+seed);
   let app:CoastSession,failed=false,legacy=false;
   if(preview==='first'){
     app=new CoastSession(coastConfig,1);
@@ -36,7 +39,7 @@ export async function startCoast(root:HTMLElement) {
     app=cameraScene(coastConfig);
   }else try{
     const save=store.read<CoastSave>();
-    if(!save)legacy=[1,2].some(v=>localStorage.getItem('bor-onsen-coast-v'+v+(seed===undefined?'':'-'+seed))!==null);
+    if(!save&&!poleAware)legacy=[1,2].some(v=>localStorage.getItem('bor-onsen-coast-v'+v+(seed===undefined?'':'-'+seed))!==null);
     app=save?CoastSession.restore(coastConfig,save):new CoastSession(coastConfig,seed??randomSeed());
   }catch{
     failed=true;
@@ -47,9 +50,9 @@ export async function startCoast(root:HTMLElement) {
   canvas.className='co-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label','潮见岛露天温泉');
   const renderer=new CoastRenderer(canvas,grid,coastConfig.coast);
   const backend=await renderer.init(opts.get('backend')==='webgl2',opts.get('quality')==='low');
-  let overlay:GridOverlay=opts.get('dual')==='1'?'dual':opts.get('grid')==='1'?'main':'off';
+  let overlay:GridOverlay=opts.get('dual')==='1'?'dual':opts.get('grid')==='1'?'main':poleAware&&opts.get('dual')!=='0'?'dual':'off';
   renderer.setGridOverlay(overlay);
-  const ui=document.createElement('div');ui.className='co-game';ui.dataset.backend=backend;
+  const ui=document.createElement('div');ui.className='co-game';ui.dataset.backend=backend;ui.dataset.grid=poleAware?'pole-aware':'legacy';
   const classic=new URLSearchParams(opts);
   classic.set('mode','classic');classic.delete('seed');classic.delete('preview');
   const hud=new CoastHud(ui,backend,'?'+classic.toString(),app.view.seed,preview);
@@ -275,8 +278,9 @@ export async function startCoast(root:HTMLElement) {
         if(mode!=='map')camera('map');
         overlay=overlay==='off'?'dual':overlay==='dual'?'main':'off';
         renderer.setGridOverlay(overlay);
-        hud.message(overlay==='off'?'已隐藏网格线':overlay==='dual'?
-          '青线显示 '+app.view.dualTiles.length+' 个对偶格 · 仍在主格挖掘':'主网格 · '+grid.cells.length+' 个可选地格');
+        hud.message(overlay==='off'?'已隐藏网格线':grid.primal?
+          (overlay==='dual'?'青线围出 '+grid.cells.length+' 个可编辑对偶格':'原网格 · 挖掘与装饰仍按对偶格选取'):
+          (overlay==='dual'?'青线显示 '+app.view.dualTiles.length+' 个对偶格 · 仍在主格挖掘':'主网格 · '+grid.cells.length+' 个可选地格'));
         break;
       case 'speed':speed=speed===1?3:speed===3?6:1;break;
       case 'pause':paused=!paused;break;
@@ -288,7 +292,7 @@ export async function startCoast(root:HTMLElement) {
         if(!window.confirm('重开会替换当前海岛进度，保留旧版经营存档。确定换岛？'))return;
         const next=new CoastSession(coastConfig,randomSeed());
         try{
-          new LocalSaveStore(coastKey).write(next.save());
+          new LocalSaveStore(slot).write(next.save());
           abort.abort();cancelAnimationFrame(anim);opts.delete('seed');
           location.assign(location.pathname+(opts.size?'?'+opts.toString():''));
         }catch{hud.dialog.close();hud.message('无法保存新岛，原岛仍在',true);}

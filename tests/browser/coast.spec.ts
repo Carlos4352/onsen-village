@@ -55,7 +55,9 @@ async function start(page:Page,backend:string,view='map') {
     if(r.status()>=400)errors.push(r.url()+' '+r.status());
   });
   page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure()?.errorText));
-  await page.goto('?seed=1&backend='+backend+'&quality=low'+(view?'&view='+view:''));
+  // This suite pins v3 tile IDs, 483 L capacity and first-person waypoints.
+  // The current playable grid has its own paired-backend journey in quad-poles.spec.ts.
+  await page.goto('?grid=legacy&seed=1&backend='+backend+'&quality=low'+(view?'&view='+view:''));
   const canvas=page.locator('canvas.co-canvas');
   await expect(canvas).toBeVisible({timeout:30000});
   const rendered=await canvas.evaluate(el=>{
@@ -192,7 +194,7 @@ test('提桶走到远池，扩岸不造水，移动入口与重载', async({page
 
 test('网格工坊展示同一张岛的四个步骤、顶点权重和可用梯位',async({page})=>{
   const verifyModels=watchModels(page);
-  await page.goto('?mode=grid&seed=1');
+  await page.goto('?mode=grid&grid=legacy&seed=1');
   await expect(page.locator('[data-map] polygon')).toHaveCount(grid.cells.length);
   await verifyModels(['ground']);
   for(const [index,count] of [grid.stats.triangles,grid.stats.parents,grid.stats.quads,grid.stats.quads].entries()) {
@@ -211,7 +213,7 @@ test('网格工坊展示同一张岛的四个步骤、顶点权重和可用梯�
 });
 
 test('对偶工坊切换不同价数、岛边与分离岸段，试铺不修改存档',async({page},info)=>{
-  await page.goto('?mode=grid&seed=1&step=dual');
+  await page.goto('?mode=grid&grid=legacy&seed=1&step=dual');
   const map=page.locator('[data-map]'),selected=page.locator('[data-kind]');
   await expect(map.locator('[data-vertex]')).toHaveCount(grid.vertices.length);
   await expect(map.locator('[data-piece]')).toHaveCount(grid.vertices.length);

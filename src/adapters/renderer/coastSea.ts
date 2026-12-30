@@ -1,13 +1,13 @@
 import * as T from 'three/webgpu';
 import {Batch,CoastAssets,clearInstances} from './coastAssets';
-import {mid,sub,dot,type QuadGrid} from '../../domain/quadGrid';
+import {mid,sub,dot,type IslandGrid} from '../../domain/quadGrid';
 import {variation} from '../../domain/tilemap';
 
 export const railZ=-2.05;
 
 // Clip out the actual island. Projecting rings from the centre would fold
 // across an inlet and paint water over deep, otherwise dry excavations.
-function shoreline(grid:QuadGrid){
+function shoreline(grid:IslandGrid){
   const traced=grid.trace(grid.cells.map(q=>q.id));
   if(!traced.ok)throw Error('海岛外环不连续');
   const ring=traced.value.outer.vertices;
@@ -27,7 +27,7 @@ function shoreline(grid:QuadGrid){
   return {ring,distance};
 }
 
-function ocean(grid:QuadGrid,coast:ReturnType<typeof shoreline>) {
+function ocean(grid:IslandGrid,coast:ReturnType<typeof shoreline>) {
   const outer=new T.Shape([[-120,-120],[grid.width+120,-120],[grid.width+120,grid.depth+120],[-120,grid.depth+120]]
     .map(([x,z])=>new T.Vector2(x,-z)));
   outer.holes.push(new T.Path(coast.ring.map(p=>new T.Vector2(p.x,-p.z))));
@@ -59,10 +59,10 @@ export class Scenery {
   readonly train:T.Mesh;
   readonly stationX:number;
   private readonly travel:number;
-  constructor(kit:CoastAssets,grid:QuadGrid,low:boolean){
+  constructor(kit:CoastAssets,grid:IslandGrid,low:boolean){
     const base=new Batch(kit),w=grid.width,d=grid.depth;
-    const at=grid.cell(grid.station),k=at.sides.findIndex((n,i)=>!n&&at.points[i].z===0&&at.points[(i+1)%4].z===0);
-    const pier=this.stationX=mid(at.points[k],at.points[(k+1)%4]).x;
+    const at=grid.cell(grid.station),count=at.points.length,k=at.sides.findIndex((n,i)=>!n&&at.points[i].z===0&&at.points[(i+1)%count].z===0);
+    const pier=this.stationX=mid(at.points[k],at.points[(k+1)%count]).x;
     const random=(n:number)=>variation(2119,'island'+n)/4294967296;
     const coast=shoreline(grid);
     this.water=ocean(grid,coast);

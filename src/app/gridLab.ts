@@ -1,3 +1,4 @@
+import {quadQuality} from '../domain/quadQuality';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {coastModelUrl} from '../adapters/renderer/coastModelUrl';
 import type {Mesh,MeshStandardMaterial} from 'three/webgpu';
@@ -9,7 +10,6 @@ import {same} from '../domain/tilemap';
 import {coastConfig} from '../content/load';
 import {DualLab,dualInspector,dualTools} from './dualLab';
 import './gridLab.css';
-
 const points=(p:readonly Vec2[])=>p.map(p=>p.x.toFixed(5)+','+p.z.toFixed(5)).join(' ');
 const stages=['三角网','随机配对','四边细分','顶点松弛','对偶贴块'];
 const draw=(list:readonly Vec2[],cls='')=>'<polygon class="'+cls+'" points="'+points(list)+'"/>';
@@ -41,7 +41,7 @@ export async function startGridLab(root:HTMLElement) {
   root.className='quad-lab';
   root.innerHTML=`<main>
     <header><div><small>海 雾 汤 庭　 /　 造 园 工 法</small><h1>方形母件怎样贴合不规则地格</h1></div>
-      <div class="lab-actions"><button data-seed>换一张地图</button><a data-game>试玩这张岛 ↗</a></div></header>
+      <div class="lab-actions"><a data-compare></a><button data-seed>换一张地图</button><a data-game>试玩这张岛 ↗</a></div></header>
     <section class="lab-board">
       <article>
         <nav aria-label="网格生成步骤">${stages.map((s,n)=>'<button data-step="'+n+'"><em>0'+(n+1)+'</em>'+s+'</button>').join('')}</nav>
@@ -103,20 +103,30 @@ export async function startGridLab(root:HTMLElement) {
     }
     sample.innerHTML=svg+'<text x="205" y="92" style="font-size:20px">→</text>';
     find('.lab-values').innerHTML=w.map((value,i)=>'<div><small>角 '+labels[i]+'</small><b>'+(value*100).toFixed(1)+'%</b></div>').join('');
-    find('[data-area]').textContent='本格面积 '+q.area.toFixed(3)+' 平方米';
+    find('[data-area]').textContent=(poleAware?'原格面积 ':'本格面积 ')+q.area.toFixed(3)+' 平方米';
     find('.lab-edges').innerHTML=q.points.map((p,i)=>{
       const fits=doors.some(d=>gap(p,d.start)<.0001);
       return '<span class="'+(fits?'yes':'')+'">'+labels[i]+' → '+labels[(i+1)%4]+' <b>'+gap(p,q.points[(i+1)%4]).toFixed(2)+'</b></span>';
     }).join('');
-    find('[data-fit]').textContent='单格成池时，'+(doors.length?doors.length+' 条边可以装一米木梯。绿色边已检查槽宽、陆地落脚处和水下石阶。':
+    find('[data-fit]').textContent=poleAware?'这里展示原格的母件映射。实际挖掘、装饰和梯位请看第 5 步。':'单格成池时，'+(doors.length?doors.length+' 条边可以装一米木梯。绿色边已检查槽宽、陆地落脚处和水下石阶。':
       '这里没有完整梯位。可以向邻格扩池，再试新外岸。');
   }
+  const poleAware=params.get('grid')!=='legacy';
+  if(poleAware)buttons[4].lastChild!.textContent='对偶松弛';
+  const rules={...coastConfig.coast.grid,...(poleAware?{quality:'pole-aware-v1' as const}:{})};
+  const compare=find<HTMLAnchorElement>('[data-compare]');
+  compare.textContent=poleAware?'查看旧版同种子':'查看极点优化版';
+  root.dataset.grid=poleAware?'pole-aware':'legacy';
   function drawGrid(){
     const dual=step===4;
     const url=new URL(location.href);
     url.searchParams.set('seed',String(seed));
     if(dual)url.searchParams.set('step','dual');else url.searchParams.delete('step');
     if(url.href!==location.href)history.replaceState(null,'',url);
+    const alternate=new URL(url);
+    if(poleAware)alternate.searchParams.set('grid','legacy');
+    else alternate.searchParams.delete('grid');
+    compare.href=alternate.href;
     url.searchParams.delete('mode');url.searchParams.delete('step');
     if(dual)url.searchParams.set('dual','1');else url.searchParams.delete('dual');
     find<HTMLAnchorElement>('[data-game]').href=url.href;
@@ -128,8 +138,8 @@ export async function startGridLab(root:HTMLElement) {
     find('.dual-tools').hidden=find('.dual-inspector').hidden=!dual;
     find('.cage-inspector').hidden=dual;
     find('.lab-legend').hidden=step<2||dual;
-    find('h1').textContent=dual?'主格决定挖哪里，对偶格决定怎样拼':'方形母件怎样贴合不规则地格';
-    world.setAttribute('aria-label',dual?'选择顶点或在主格上试铺材料':'点选地格查看母件匹配');
+    find('h1').textContent=dual?(poleAware?'围绕一个顶点，挖一整块地':'主格决定挖哪里，对偶格决定怎样拼'):'方形母件怎样贴合不规则地格';
+    world.setAttribute('aria-label',dual?(poleAware?'选择整个对偶地块试铺材料':'选择顶点或在主格上试铺材料'):'点选地格查看母件匹配');
     if(dual){lab.draw();return;}
     const stage=snapshots[step],stats=grid.stats;
     let svg=stage.faces.map((indices,i)=>{
@@ -140,26 +150,35 @@ export async function startGridLab(root:HTMLElement) {
       }
       return draw(indices.map(n=>stage.vertices[n]),cls);
     }).join('');
-    if(step===3){
+    const metrics=step===3?quadQuality(grid):undefined;
+    if(metrics){
       for(const d of available.get(selected)!) {
         const dir=unit(sub(d.end,d.start));
         svg+=line(offset(d.slot,dir,-.5),offset(d.slot,dir,.5),'slot');
+      }
+      for(const {vertex,degree} of metrics.poles){
+        const p=stage.vertices[vertex];
+        svg+=`<circle cx="${p.x}" cy="${p.z}" r=".12" fill="${degree>=5?'#b6462c':'#356cbb'}" pointer-events="none"><title>${degree} 格共点</title></circle>`;
       }
     }
     world.innerHTML=svg;
     find('[data-count]').textContent=stage.faces.length+' 个面';
     find('[data-caption]').textContent=[
       '沿岛的轮廓铺 '+stats.triangles+' 个等边三角形。每条内部边都由两个面共享。',
-      '按地图编号给共享边排序，随机配出 '+stats.pairs+' 对。剩下 '+stats.unpaired+' 个黄色三角形保留到下一步。',
+      (poleAware?'优先合并交点拥挤处的三角形':'按地图编号给共享边排序')+'，配出 '+stats.pairs+' 对。剩下 '+stats.unpaired+' 个黄色三角形保留到下一步。',
       '共用边中点，再连到面心。每个四边形分成四块，剩下的三角形各分三块，一共 '+stats.quads+' 格。',
-      '固定栈桥接口，岛边和内部一起松弛 '+coastConfig.coast.grid.iterations+' 轮。亮线标出选中格能容纳完整入口的范围。',
+      (poleAware?'原格松弛 '+stats.iterations+' 轮，对偶松弛 '+stats.dualIterations+' 轮。':'旧版固定栈桥接口，松弛 '+stats.iterations+' 轮。亮线标出可装入口的位置。'),
     ][step];
+    if(metrics){
+      const {six,five,diamonds,cells,meanAngleError}=metrics;
+      find('[data-caption]').textContent+=` 红点为五格共点（${five} 个）或更多（六价及以上 ${six} 个），蓝点为三格共点。菱形格 ${diamonds} / ${cells}，平均角差 ${meanAngleError.toFixed(2)}°。`;
+    }
     inspect();
   }
   function load(){
     snapshots=[];available=new Map();
-    grid=new QuadGrid(seed,coastConfig.coast.grid,s=>snapshots.push(s));
-    lab=new DualLab(grid,root);
+    grid=new QuadGrid(seed,rules,s=>snapshots.push(s));
+    lab=new DualLab(grid,root,poleAware?()=>new QuadGrid(seed,rules,undefined,'primal'):undefined);
     selected=grid.survey[0];
     for(const q of grid.cells){
       const shape=grid.trace([q.id]);

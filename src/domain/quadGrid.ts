@@ -1,18 +1,24 @@
+import {relaxDual} from './dualRelax';
+import type {DualCell} from './dualGrid';
+import {pairTriangles} from './quadPairing';
 import {pointInPolygon,polygonArea} from './geometry';
 import {key,same,variation,type BankEdge,type BankLoop,type Footprint,type ShapeError} from './tilemap';
 import {err,ok,type Tile,type Vec2} from './types';
 import type {Result} from '../ports/types';
 
-export type QuadRules=Readonly<{radius:number;pitch:number;iterations:number;surveySize:number}>;
+export type QuadRules=Readonly<{radius:number;pitch:number;iterations:number;surveySize:number;quality?:'pole-aware-v1'}>;
 type Face=number[];
-export interface Quad {
-  readonly id:Tile;             // parent face + corner index, never a Cartesian position
+export interface GridCell {
+  readonly id:Tile;             // stable identity, never a Cartesian position
   readonly indices:readonly number[];
   readonly points:readonly Vec2[];
   readonly center:Vec2;
   readonly area:number;
   readonly sides:readonly (Tile|undefined)[]; // side n is vertices n -> n+1
+  /** Only dual parcels have a fan. Its centre is a primal vertex. */
+  readonly fan?:DualCell;
 }
+export type Quad=GridCell;
 const plus=(a:Vec2,b:Vec2)=>({x:a.x+b.x,z:a.z+b.z});
 export const sub=(a:Vec2,b:Vec2)=>({x:a.x-b.x,z:a.z-b.z});
 export const times=(a:Vec2,n:number)=>({x:a.x*n,z:a.z*n});
@@ -24,6 +30,22 @@ export const cross=(a:Vec2,b:Vec2)=>a.x*b.z-a.z*b.x;
 export const normal=(a:Vec2)=>({x:-a.z,z:a.x});
 export const offset=(o:Vec2,a:Vec2,k:number)=>plus(o,times(a,k));
 export const unit=(a:Vec2)=>times(a,1/length(a));
+/** Both halves of a shared dual side lead to the same crossing. */
+export function crossing(q:GridCell,i:number){
+  const n=q.points.length,j=(i+1)%n,other=q.sides[i];
+  if(other&&q.sides[j]===other)return q.points[j];
+  if(other&&q.sides[(i+n-1)%n]===other)return q.points[i];
+  return mid(q.points[i],q.points[j]);
+}
+/** Two consecutive segments along C–M–C make one road connection. */
+export function sideStarts(q:GridCell) {
+  return q.sides.flatMap((p,i,list)=>p&&p===list[(i+list.length-1)%list.length]?[]:[i]);
+}
+/** A clipped shore parcel keeps its anchor at P. Move actors and the road
+ * hub a little inland so their centre is never balanced on the waterline. */
+export function standingPoint(q:GridCell) {
+  return q.fan?.boundary?average([...q.points]):q.center;
+}
 const average=(p:Vec2[])=>times(p.reduce(plus),1/p.length);
 const pair=(a:number,b:number)=>Math.min(a,b)+'/'+Math.max(a,b);
 const border={i:-1,j:-1};
@@ -73,31 +95,6 @@ function lattice(radius:number,pitch:number,seed:number) {
   return {vertices:vertices.map(p=>({x:p.x-origin,z:p.z})),triangles};
 }
 
-// Seeded maximal matching. An unmatched triangle stays in the set for the next step.
-function match(triangles:Face[],seed:number) {
-  const owners=new Map<string,number>();
-  const candidates:{a:number;b:number;priority:number}[]=[];
-  triangles.forEach((f,n)=>{
-    for(const {a,b} of directed(f)){
-      const k=pair(a,b),before=owners.get(k);
-      if(before===undefined)owners.set(k,n);
-      else candidates.push({a:before,b:n,priority:variation(seed,'pair/'+k)});
-    }
-  });
-  const used=new Set<number>(),parents:Face[]=[];
-  for(const {a,b} of candidates.sort((x,y)=>x.priority-y.priority||x.a-y.a||x.b-y.b)){
-    if(used.has(a)||used.has(b))continue;
-    const edges=[...directed(triangles[a]),...directed(triangles[b])];
-    const boundary=edges.filter(e=>!edges.some(r=>e.a===r.b&&e.b===r.a));
-    const loop=[boundary[0].a];
-    while(loop.length<4)loop.push(boundary.find(e=>e.a===loop.at(-1))!.b);
-    parents.push(loop);used.add(a);used.add(b);
-  }
-  const pairs=parents.length;
-  triangles.forEach((f,n)=>{if(!used.has(n))parents.push(f);});
-  return {parents,pairs};
-}
-
 // Shared edge midpoints guarantee conformity at a triangle/quad transition. No T-junctions.
 function subdivide(parents:Face[],vertices:Vec2[]) {
   const splits=new Map<string,number>();
@@ -117,9 +114,24 @@ function subdivide(parents:Face[],vertices:Vec2[]) {
   return faces;
 }
 
+// A k-way junction has 2π/k radians to spend on each face. Let ordinary
+// corners share the residual instead of shearing the opposite corner.
+function cornerTargets(faces:Face[],count:number,shore:ReadonlyMap<number,number>) {
+  const valence=new Uint8Array(count);
+  for(const f of faces)for(const id of f)valence[id]++;
+  return faces.map(f=>{
+    const angles=f.map(id=>shore.has(id)?Math.PI/2:2*Math.PI/valence[id]);
+    const flexible=f.map((id,i)=>shore.has(id)||valence[id]===4?i:-1).filter(i=>i>=0);
+    const free=flexible.length?flexible:[0,1,2,3];
+    const error=2*Math.PI-angles.reduce((a,b)=>a+b,0);
+    for(const i of free)angles[i]+=error/free.length;
+    return angles.map(Math.cos);
+  });
+}
+
 // Jacobi steps fit oriented squares and average requests at shared vertices.
 // The shore follows a soft, smoothed guide. Only the pier needs a level sill.
-function relax(vertices:Vec2[],faces:Face[],shore:readonly {a:number;b:number}[],pitch:number,iterations:number) {
+function relax(vertices:Vec2[],faces:Face[],shore:readonly {a:number;b:number}[],pitch:number,iterations:number,poleAware=false) {
   const prev=new Map(shore.map(e=>[e.b,e.a])),next=new Map(shore.map(e=>[e.a,e.b]));
   const width=Math.max(...vertices.map(p=>p.x));
   const pier=shore.filter(e=>vertices[e.a].z===0&&vertices[e.b].z===0)
@@ -131,28 +143,36 @@ function relax(vertices:Vec2[],faces:Face[],shore:readonly {a:number;b:number}[]
     for(const {a,b} of shore)copy[a]=mid(guide[a],mid(guide[prev.get(a)!],guide[b]));
     guide=copy;
   }
+  const targets=poleAware?cornerTargets(faces,vertices.length,next):undefined;
   const cornerRadius=pitch*.45/Math.SQRT2;
   for(let pass=0;pass<iterations;pass++){
     const delta=vertices.map(()=>({x:0,z:0})),counts=vertices.map(()=>0);
-    for(const f of faces) {
+    for(const [faceIndex,f] of faces.entries()) {
       const points=f.map(n=>vertices[n]),c=average(points);
       let direction=times(unit(sub(sub(points[0],points[2]),normal(sub(points[1],points[3])))),cornerRadius);
       // Penalize shear independently of edge length. Equal and opposite
       // corrections keep the centre of the face fixed.
       for(let i=0;i<4;i++){
         const a=f[i],b=f[(i+1)%4],d=f[(i+3)%4];
-        const u=unit(sub(vertices[b],vertices[a])),v=unit(sub(vertices[d],vertices[a]));
-        const skew=dot(u,v),gain=-.052*pitch*skew;
+        const edge=sub(vertices[b],vertices[a]),u=unit(edge),v=unit(sub(vertices[d],vertices[a]));
+        const skew=dot(u,v),gain=targets?-.20*pitch*(skew-targets[faceIndex][i]):-.052*pitch*skew;
         const du=times(offset(v,u,-skew),gain),dv=times(offset(u,v,-skew),gain);
         delta[b]=plus(delta[b],du);delta[d]=plus(delta[d],dv);
         delta[a]=sub(delta[a],plus(du,dv));
+        if(targets){
+          // Let ordinary edges vary. Only resist short pinches and long stretches.
+          const len=length(edge);
+          const pull=.8*(len-Math.max(.36*pitch,Math.min(.60*pitch,len)));
+          delta[a]=offset(delta[a],u,pull);delta[b]=offset(delta[b],u,-pull);
+        }
       }
       for(const id of f) {
         delta[id]=plus(delta[id],sub(plus(c,direction),vertices[id]));counts[id]++;
         direction=normal(direction);
       }
     }
-    let amount=.62;
+    // The stronger angle and length corrections need shorter, damped steps.
+    let amount=poleAware ? .30 : .62;
     while(amount>.001) {
       const candidate=vertices.map((v,n)=>{
         if(fixed.has(n))return v;
@@ -174,77 +194,45 @@ function relax(vertices:Vec2[],faces:Face[],shore:readonly {a:number;b:number}[]
   }
 }
 export type GridStage = {kind:'triangles'|'paired'|'subdivided'|'relaxed';vertices:readonly Vec2[];faces:readonly number[][]};
-export class QuadGrid {
-  readonly vertices:readonly Vec2[];
-  readonly cells:readonly Quad[];
-  readonly width:number;
-  readonly depth:number;
-  readonly station:Tile;
-  readonly survey:readonly Tile[];
-  readonly stats:{triangles:number;pairs:number;unpaired:number;parents:number;quads:number};
-  private readonly byId=new Map<string,Quad>();
 
-  constructor(readonly seed:number,rules:QuadRules,record?:(stage:GridStage)=>void){
-    const {radius,pitch,iterations,surveySize}=rules;
-    if(!Number.isInteger(radius)||radius<2||radius>24||!Number.isFinite(pitch)||pitch<1||pitch>5||
-      !Number.isInteger(iterations)||iterations<0||iterations>100||!Number.isInteger(surveySize)||surveySize<1)
-      throw Error('不规则四边格参数错误');
-    const {vertices,triangles}=lattice(radius,pitch,seed);
-    record?.({kind:'triangles',vertices:vertices.slice(),faces:triangles});
-    const {parents,pairs}=match(triangles,seed);
-    record?.({kind:'paired',vertices:vertices.slice(),faces:parents});
-    const faces=subdivide(parents,vertices);
-    const sides=faces.map((): (Tile|undefined)[]=>Array(4).fill(undefined));
-    const unmatched=new Map<string,{index:number;side:number;a:number;b:number}>();
-    faces.forEach((face,index)=>{
-      directed(face.indices).forEach(({a,b},side)=>{
-        const k=pair(a,b),other=unmatched.get(k);
-        if(!other){unmatched.set(k,{index,side,a,b});return;}
-        if(a!==other.b||b!==other.a)throw Error('共享边绕序错误');
-        sides[other.index][other.side]=face.id;
-        sides[index][side]=faces[other.index].id;
-        unmatched.delete(k);
-      });
-    });
-    record?.({kind:'subdivided',vertices:vertices.slice(),faces:faces.map(f=>f.indices)});
-    relax(vertices,faces.map(f=>f.indices),[...unmatched.values()],pitch,iterations);
-    const minX=Math.min(...vertices.map(p=>p.x));
-    vertices.forEach((p,i)=>vertices[i]={x:p.x-minX,z:p.z});
-    this.width=Math.max(...vertices.map(p=>p.x));
-    this.depth=Math.max(...vertices.map(p=>p.z));
-    record?.({kind:'relaxed',vertices:vertices.slice(),faces:faces.map(f=>f.indices)});
-    this.vertices=vertices;
-    this.cells=faces.map(({id,indices},n)=>{
-      const points=indices.map(i=>vertices[i]);
-      const cell={id,indices,points,center:average(points),area:polygonArea(points),sides:sides[n]};
-      this.byId.set(key(id),cell);
-      return cell;
-    });
-    this.stats={triangles:triangles.length,pairs,unpaired:triangles.length-2*pairs,parents:parents.length,quads:faces.length};
+/** Shared topology operations. Indices and sides always describe the full
+ * perimeter, including the welded midpoint of a bent dual edge. */
+export abstract class IslandGrid {
+  abstract readonly vertices:readonly Vec2[];
+  abstract readonly cells:readonly Quad[];
+  abstract readonly width:number;
+  abstract readonly depth:number;
+  abstract readonly station:Tile;
+  abstract readonly survey:readonly Tile[];
+  abstract readonly stats:{triangles:number;pairs:number;unpaired:number;parents:number;quads:number;iterations:number;dualIterations:number};
+  readonly primal?:QuadGrid;
+  protected readonly byId=new Map<string,GridCell>();
+  constructor(readonly seed:number){}
+  protected landmarks(surveySize:number){
     const nearest=(p:Vec2)=>(a:Quad,b:Quad)=>gap(a.center,p)-gap(b.center,p);
-    this.station=this.cells.filter(q=>q.points.some((p,i)=>!q.sides[i]&&p.z===0&&q.points[(i+1)%4].z===0))
+    const station=this.cells.filter(q=>q.points.some((p,i)=>!q.sides[i]&&p.z===0&&q.points[(i+1)%q.points.length].z===0))
       .sort(nearest({x:this.width*.39,z:0}))[0].id;
     const near=nearest({x:this.width*.57,z:this.depth*.46});
     const explore=[...this.cells].sort(near);
     const zone:Tile[]=[];
     for(const q of explore) {
-      if(same(q.id,this.station)||q.sides.includes(undefined))continue;
+      if(same(q.id,station)||q.sides.includes(undefined))continue;
       if(!zone.length||this.adjacent(q.id).some(a=>zone.some(t=>same(a,t))))zone.push(q.id);
       if(zone.length>=surveySize)break;
     }
     if(zone.length!==surveySize)throw Error('探泉区过大');
-    this.survey=zone;
+    return {station,survey:zone};
   }
   contains(t:Tile){return Number.isSafeInteger(t.i)&&Number.isSafeInteger(t.j)&&this.byId.has(key(t));}
   cell(t:Tile){const q=this.byId.get(key(t));if(!q)throw Error('地格不存在');return q;}
-  adjacent(t:Tile){return this.cell(t).sides.filter((p):p is Tile=>!!p);}
+  adjacent(t:Tile){return [...new Set(this.cell(t).sides.filter((p):p is Tile=>!!p))];}
   at(p:Vec2) {return this.cells.find(q=>pointInPolygon(p,q.points))?.id;}
   center(t:Tile){return this.cell(t).center;}
   sideAt(t:Tile,p:Vec2) {
     const points=this.cell(t).points;
     let best=Infinity,index=0;
     points.forEach((a,n)=>{
-      const v=sub(points[(n+1)%4],a);
+      const v=sub(points[(n+1)%points.length],a);
       const d=gap(p,offset(a,v,Math.min(1,Math.max(0,dot(sub(p,a),v)/dot(v,v)))));
       if(d<best){best=d;index=n;}
     });
@@ -282,10 +270,10 @@ export class QuadGrid {
     let perimeterM=0,areaM2=0;
     for(const water of cells) {
       const q=this.cell(water);areaM2+=q.area;
-      for(let s=0;s<4;s++){
+      for(let s=0;s<q.points.length;s++){
         const dry=q.sides[s]??border;
         if(occupied.has(key(dry)))continue;
-        const a=q.indices[s],b=q.indices[(s+1)%4],id=a+'>'+b;
+        const a=q.indices[s],b=q.indices[(s+1)%q.indices.length],id=a+'>'+b;
         if(links.has(a))return err('PINCH');
         const start=this.vertices[a],end=this.vertices[b];
         links.set(a,{next:b,edge:{id,start,end,dry,water,corner:'straight',variant:variation(this.seed,id)}});
@@ -313,5 +301,62 @@ export class QuadGrid {
     const outer=loops.find(l=>l.signedArea>0);
     if(!outer||loops.filter(l=>l.signedArea>0).length!==1)return err('DISCONNECTED');
     return ok({cells,areaM2,perimeterM,outer,islands:loops.filter(l=>l.signedArea<0)});
+  }
+}
+
+export class QuadGrid extends IslandGrid {
+  readonly vertices:readonly Vec2[];
+  readonly cells:readonly Quad[];
+  readonly width:number;
+  readonly depth:number;
+  readonly station:Tile;
+  readonly survey:readonly Tile[];
+  readonly stats:{triangles:number;pairs:number;unpaired:number;parents:number;quads:number;iterations:number;dualIterations:number};
+
+  constructor(seed:number,rules:QuadRules,record?:(stage:GridStage)=>void,stopAfter?:'primal'){
+    super(seed);
+    const {radius,pitch,iterations,surveySize}=rules;
+    const poleAware=rules.quality==='pole-aware-v1';
+    if(rules.quality!==undefined&&rules.quality!=='pole-aware-v1')throw Error('网格算法版本无效');
+    if(!Number.isInteger(radius)||radius<2||radius>24||!Number.isFinite(pitch)||pitch<1||pitch>5||
+      !Number.isInteger(iterations)||iterations<0||iterations>100||!Number.isInteger(surveySize)||surveySize<1)
+      throw Error('不规则四边格参数错误');
+    const {vertices,triangles}=lattice(radius,pitch,seed);
+    record?.({kind:'triangles',vertices:vertices.slice(),faces:triangles});
+    const {parents,pairs}=pairTriangles(triangles,vertices.length,seed,poleAware);
+    record?.({kind:'paired',vertices:vertices.slice(),faces:parents});
+    const faces=subdivide(parents,vertices);
+    const sides=faces.map((): (Tile|undefined)[]=>Array(4).fill(undefined));
+    const unmatched=new Map<string,{index:number;side:number;a:number;b:number}>();
+    faces.forEach((face,index)=>{
+      directed(face.indices).forEach(({a,b},side)=>{
+        const k=pair(a,b),other=unmatched.get(k);
+        if(!other){unmatched.set(k,{index,side,a,b});return;}
+        if(a!==other.b||b!==other.a)throw Error('共享边绕序错误');
+        sides[other.index][other.side]=face.id;
+        sides[index][side]=faces[other.index].id;
+        unmatched.delete(k);
+      });
+    });
+    record?.({kind:'subdivided',vertices:vertices.slice(),faces:faces.map(f=>f.indices)});
+    const passes=poleAware?iterations*2:iterations;
+    relax(vertices,faces.map(f=>f.indices),[...unmatched.values()],pitch,passes,poleAware);
+    const dualIterations=poleAware&&iterations&&stopAfter!=='primal'?240:0;
+    const centres=dualIterations?relaxDual(vertices,faces.map(f=>f.indices),pitch,dualIterations):undefined;
+    const minX=Math.min(...vertices.map(p=>p.x));
+    vertices.forEach((p,i)=>vertices[i]={x:p.x-minX,z:p.z});
+    this.width=Math.max(...vertices.map(p=>p.x));
+    this.depth=Math.max(...vertices.map(p=>p.z));
+    record?.({kind:'relaxed',vertices:vertices.slice(),faces:faces.map(f=>f.indices)});
+    this.vertices=vertices;
+    this.cells=faces.map(({id,indices},n)=>{
+      const points=indices.map(i=>vertices[i]);
+      const cell={id,indices,points,center:centres?{x:centres[n].x-minX,z:centres[n].z}:average(points),area:polygonArea(points),sides:sides[n]};
+      this.byId.set(key(id),cell);
+      return cell;
+    });
+    this.stats={triangles:triangles.length,pairs,unpaired:triangles.length-2*pairs,parents:parents.length,quads:faces.length,iterations:passes,dualIterations:centres?dualIterations:0};
+    const {station,survey}=this.landmarks(surveySize);
+    this.station=station;this.survey=survey;
   }
 }
