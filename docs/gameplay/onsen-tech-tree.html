@@ -3,202 +3,321 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>温泉乡 · 科技树</title>
+<title>温泉乡手册 · 科技树</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:var(--background,#f9f8f2);color:var(--foreground,#1d3834);font-family:var(--font-sans,"Microsoft YaHei","PingFang SC",sans-serif)}
+body{margin:0;background:#f9f8f2;color:#1d3834;font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+main{max-width:1152px;margin:auto}
 #island{position:relative;isolation:isolate}
-svg{display:block;width:100%;height:auto}
-#hotspots button{cursor:pointer;position:absolute;padding:0;margin:0;border:0;background:transparent;border-radius:9px}
-#hotspots button:hover,#hotspots button:focus-visible{outline:2px solid var(--ring,#518a89);outline-offset:1px}
-.hidden{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%)}
-#help{text-align:center;font-size:12px;padding:7px 8px;color:var(--muted-foreground,#46665e)}
+#tree{display:block;width:100%;height:auto}
+#hotspots button{cursor:pointer;position:absolute;padding:0;margin:0;border:0;background:transparent;border-radius:10px;scroll-margin-block:18px var(--panel,105px)}
+#hotspots button:hover,#hotspots button:focus-visible{outline:2px solid #146568;outline-offset:2px}
+footer{background:#f9f8f2;border-top:1px solid #c7d8d2;color:#406058;display:flex;align-items:center;gap:12px;padding:12px 18px;font-size:14px;line-height:1.65;max-height:40vh;overflow:auto}
+footer:has(#reset:not([hidden])){position:sticky;bottom:0}
+#help{flex:1}
+#help strong{color:#173b35}
+#reset{background:#245752;color:white;border:0;border-radius:8px;padding:9px 14px;white-space:nowrap;cursor:pointer;font:inherit}
+@media(max-width:540px){footer{padding:8px 10px;font-size:13px;gap:6px}#reset{padding:8px}}
+@media print{footer,#hotspots{display:none}#tree{max-height:95vh}}
 </style>
 </head>
 <body>
+<main>
 <div id="island">
-<svg id="tree" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="温泉乡科技树，四条路线，每个节点下方标明直接前置"></svg>
-<div id="hotspots"></div>
+<svg id="tree" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="温泉乡科技树，四条路线和跨路线纪念。各项下方注明前置条件。"></svg>
+<div id="hotspots" role="group" aria-label="点选科技查看前置路线"></div>
 </div>
-<div id="help" aria-live="polite">点任意一项查看整条前置路线，再点一次回到全图。</div>
+<footer><div id="help" aria-live="polite"></div><button id="reset" type="button" hidden>看全图</button></footer>
+<noscript><a href="./onsen-tech-tree.svg">查看科技树静态图</a></noscript>
+</main>
 <script>
+'use strict'
+// 每项只在这里列一次。before 列出全部必需的前置，anyTwo 列出只需任选两处的营业条件。
+function item(id,col,row,title,need,before=[],task=false,extra={}){
+  return {id,col,row,title,need,before,task,...extra}
+}
 const groups=[
- {label:"造温泉",icon:"steam",color:"var(--chart-1,#107978)",columns:3,rows:6,nodes:[
-  ["spade",0,0,"宽铲","首单后","start"],
-  ["slope",1,0,"整地工具","已有宽铲","spade",0,"整片修坡"],
-  ["water",0,1.5,"给远池送水","亲手倒入一桶水","start",1],
-  ["bucket",1,1,"大水桶","给远池送过水","water"],
-  ["cart",2,1,"运水车","已有大水桶","bucket"],
-  ["pipe",1,2,"铺设管道","给远池送过水","water"],
-  ["valve",2,2,"分水阀","已铺设管道","pipe"],
-  ["brush",0,3.5,"清洗汤池","亲手刷一次","start",1],
-  ["filter",1,3,"净水器","亲手刷过池","brush",0,"自动净化池水"],
-  ["cleaner",1,4,"雇清扫灵","亲手刷过池","brush",0,"巡池捞落叶"],
-  ["land",0,5,"买新地","首单后","start"],
-  ["spring",1,5,"探出特色泉","在新地挖出泉眼","land",1],
-  ["bring",2,5,"引特色泉回老店","特色泉 ＋ 管道","spring",0,null,"pipe"]
+ {name:'造温泉',icon:'steam',color:'#107978',cols:3,rows:8,nodes:[
+  item('spade',0,0,'宽铲','首单后'),
+  item('slope',1,0,'整地工具','已有宽铲',['spade']),
+  item('water',0,1,'亲手送水','往池里倒水，实收大于零',[],true),
+  item('bucket',1,1,'大水桶','亲手送过水',['water']),
+  item('cart',2,1,'运水车','已有大水桶',['bucket']),
+  item('brush',0,3,'首次亲手清池复业','排空、下池刷净、补水再开门',[],true),
+  item('pipe',1,2,'铺设管道','送过水 ＋ 亲手清池复业',['water','brush']),
+  item('valve',2,2,'分水阀','已铺管道',['pipe']),
+  item('filter',1,3,'净水器','亲手清池复业后，减缓积垢',['brush']),
+  item('doubleBrush',1,4,'双面刷','亲手清池复业后，每片一笔',['brush']),
+  item('handle',1,5,'伸柄刷','亲手清池复业后，够到远角',['brush']),
+  item('spring',0,6,'探出第二眼泉','首单后免费探，不用买地',[],true),
+  item('bring',2,6,'引第二种泉到旧池','探到第二眼 ＋ 已铺管道',['spring','pipe']),
+  item('land',0,7,'买新地','首单后，增加建造空间')
  ]},
- {label:"做招牌汤",icon:"mortar",color:"var(--chart-5,#816199)",columns:4,rows:3,nodes:[
-  ["pack",0,1,"买药包试泡","首单后","start"],
-  ["mix",1,1,"自己调汤","用药包试泡过","pack"],
-  ["batch",2,0,"整批配药包","配出过合意的汤","mix",0,"照方备货"],
-  ["recipe",2,1,"记下招牌方","亲手调出一款汤","mix",1],
-  ["worker",3,1,"雇调香师","已记下招牌方","recipe"],
-  ["herbalist",2,2,"接待草药客","会调汤后收到来信","mix",1],
-  ["secret",3,2,"独家配方","满足草药客的要求","herbalist"]
+ {name:'做招牌汤',icon:'mortar',color:'#805394',cols:3,rows:3,nodes:[
+  item('pack',0,0,'买成品试泡包','首单后，想先试试就买'),
+  item('mix',0,1.5,'置办调香案','首单后，可直接买调香案'),
+  item('recipe',1,.5,'亲手扎包记方','在调香案亲手扎成一包',['mix'],true),
+  item('batch',2,0,'照方批配','已亲手扎包记方',['recipe']),
+  item('worker',2,1,'雇调香师','已亲手扎包记方',['recipe']),
+  item('herbalist',1,2,'接待草药客','调香案 ＋ 已收折笺来信',['mix','letter'],true),
+  item('secret',2,2,'独家配方','满足草药客的要求',['herbalist'])
  ]},
- {label:"种药圃",icon:"leaf",color:"var(--chart-2,#647931)",columns:4,rows:3,nodes:[
-  ["farm",0,1,"置办苗圃","首单后即可种","start"],
-  ["crop",1,.5,"首次采收","种到一茬成熟","farm",1],
-  ["field",2,0,"扩建田畦","收过一茬","crop"],
-  ["auto",3,0,"整园代收","已扩建田畦","field"],
-  ["rack",2,1,"分货架","收过一茬","crop"],
-  ["deliver",3,1,"自动配送","有货架 ＋ 两处开业","rack"],
-  ["pair",1,2,"邻畦都留熟果","相邻种两种作物","farm",1],
-  ["breed",2,2,"选育新品种","相邻两种都熟未收","pair",0,"留种再种"]
+ {name:'种药圃',icon:'leaf',color:'#637732',cols:4,rows:3,nodes:[
+  item('farm',0,1,'置办苗圃','首单后，起步两畦'),
+  item('crop',1,.5,'首次采收','种熟并收下一茬',['farm'],true),
+  item('field',2,0,'扩建田畦','收过第一茬',['crop']),
+  item('auto',3,0,'整园代收','已扩建田畦',['field']),
+  item('rack',2,1,'分货架','收过第一茬',['crop']),
+  item('deliver',3,1,'自动配送','分货架 ＋ 任两处营业',['rack'],false,{anyTwo:['mix','tea','snack']}),
+  item('pair',1,2,'邻畦都留熟果','共边两畦异种，熟未收',['farm'],true),
+  item('breed',2,2,'选育新品种','已发现邻畦搭配',['pair'])
  ]},
- {label:"开温泉街",icon:"shop",color:"var(--chart-3,#b55826)",columns:3,rows:5,nodes:[
-  ["roof",0,0,"加盖连廊","首单 ＋ 已铺路","start"],
-  ["rest",1,0,"歇脚亭","已建连廊","roof",0,"沿途休息看景"],
-  ["tea",0,2,"开茶摊","首单后","start"],
-  ["sell",1,1,"卖出第一杯茶","开摊后亲手卖出","tea",1],
-  ["clerk",2,1,"雇店员","亲手卖过茶","sell"],
-  ["pour",1,2,"亲手分茶","茶摊开张后","tea",1],
-  ["pot",2,2,"记住倒法","成功配好两杯茶","pour"],
-  ["snack",1,3,"增开团子摊","已开茶摊","tea"],
-  ["plate",2,3,"整盘备货","亲手烤过一串","snack"],
-  ["station",0,4,"扩建站台","首单后","start"],
-  ["line",1,4,"开通新线路","已扩建站台","station",0,"迎接外地灵客"]
+ {name:'开温泉街',icon:'shop',color:'#a75420',cols:4,rows:6,nodes:[
+  item('roof',0,.5,'加盖连廊','首单 ＋ 已铺普通道路'),
+  item('rest',1,0,'歇脚亭','已建连廊',['roof']),
+  item('letter',1,1,'折笺来信','入浴路连续三格连廊',['roof'],true),
+  item('tea',0,3,'开茶摊','首单后'),
+  item('sell',1,2,'卖出首杯手作茶','开茶摊后亲手做并卖出',['tea'],true),
+  item('clerk',2,2,'雇摊员','卖过一杯手作茶',['sell']),
+  item('pour',1,3,'亲手分茶','开茶摊后成功分两杯',['tea'],true),
+  item('pot',2,3,'记住倒法','成功分过两杯茶',['pour']),
+  item('snack',1,4,'增开团子摊','已开茶摊',['tea']),
+  item('grill',2,4,'亲手烤成一串','在团子摊烤好团子',['snack'],true),
+  item('plate',3,4,'整盘备货','亲手烤成一串',['grill']),
+  item('station',0,5,'扩建站台','首单后'),
+  item('line',1,5,'开通新线路','已扩建站台',['station'])
+ ]},
+ {name:'跨路线纪念',color:'#946325',cols:3,rows:2,nodes:[
+  item('wind',0,0,'找到风铃泉并亮纹','风铃占至少 1/3，水温 38–43 ℃',['spring'],true),
+  item('evening',0,1,'手作晚风汤','调香案 · 风铃叶先凉，月柚后甜',['recipe'],true),
+  item('yuzu',1,.5,'柚香风铃汤','同池满足两项 ＋ 客人点汤并出浴',['wind','evening'])
  ]}
 ]
-const bonus=["yuzu",0,0,"柚香白绢汤","探出白绢泉 ＋ 会自己调汤","spring",0,null,"mix"]
-const all=new Map([...groups.flatMap(g=>g.nodes),bonus].map(n=>[n[0],n]))
-const island=document.getElementById('island'),canvas=document.getElementById('tree'),hit=document.getElementById('hotspots'),help=document.getElementById('help')
+const all=new Map(groups.flatMap(g=>g.nodes.map(n=>[n.id,n])))
+const island=document.getElementById('island'),canvas=document.getElementById('tree')
+const hit=document.getElementById('hotspots'),help=document.getElementById('help'),reset=document.getElementById('reset')
+const deliveryRule='调香案、茶摊、团子摊中任两处营业'
+const windRule='风铃泉未必是第二眼，找到后再配水'
 let picked=null
-function color(value){
- const swatch=document.createElement('span');swatch.className='hidden';swatch.style.color=value;document.body.appendChild(swatch)
- const result=getComputedStyle(swatch).color;swatch.remove();return result
+function collect(id,selected=new Set()){
+  if(id&&!selected.has(id)){
+    for(const parent of all.get(id).before)collect(parent,selected)
+    selected.add(id)
+  }
+  return selected
 }
-function mix(a,b,f){return color('color-mix(in srgb, '+a+' '+f+'%, '+b+')')}
-function render(){
- const w=Math.round(island.clientWidth);if(w<1)return
- const slim=w<605, small=w<435
- const base=color("var(--background,#f9f8f2)"),ink=color("var(--foreground,#1d3834)"),muted=mix(ink,base,79)
- const primary=color(groups[0].color),gold=color("var(--chart-4,#a06a28)")
- const rail=small?11:18, left=small?31:44, end=w-(small?7:16),boxH=48,step=60
- const chosen=new Set()
- function collect(id){if(!id||chosen.has(id))return;chosen.add(id);if(id!=="start"){const n=all.get(id);collect(n[5]);collect(n[8])}}
- collect(picked)
- const parts=[],links=[],buttons=[]
- function el(kind,attrs={},text=""){
+function details(n){
+  if(n.anyTwo)return deliveryRule+'，开哪两处都行。'
+  if(n.id==='pipe')return n.need+'。管道只送水，每次仍须下池刷洗、亲自翻牌。'
+  if(n.id==='doubleBrush')return '亲手清池复业后可买。每次仍要下池，瞄准一片刷一笔，不能横扫全池。'
+  if(n.id==='herbalist'||n.id==='secret')return '实际入浴路连好三格连廊，收到折笺来信。有调香案便可收到草药客的信，无需先招待折笺。'+(n.id==='secret'?'满足草药客要求后得方。':'')
+  if(n.id==='letter')return '在客人从站台走到池梯的同一条实路上，连好三格连廊才寄第一封信。'
+  if(n.id==='wind')return windRule+'。'+n.need+'。'
+  if(n.id==='yuzu')return '风铃占至少 1/3，水温 38–43 ℃。先凉后甜的手作晚风汤有客点过并出浴，留纪念，不另加价。'
+  return n.need+'。'
+}
+function showRoute(){
+  reset.hidden=!picked
+  if(!picked){help.textContent='点一项看它需要什么。再点一次或按 Esc 回到全图。';return}
+  const n=all.get(picked)
+  const route=id=>{
+    const a=all.get(id),deps=a.before.map(route)
+    if(!deps.length)return a.title
+    return (deps.length>1?'（'+deps.join(' ＋ ')+'）':deps[0])+' → '+a.title
+  }
+  const head=document.createElement('strong')
+  head.textContent='首笔浴资 → '+route(picked)
+  help.replaceChildren(head,document.createTextNode('　'+details(n)))
+}
+
+const art={steam:'M2 15 Q3 22 12 22 T22 15 M2 15 Q12 11 22 15 M7 11 C3 7 10 6 7 3 M12 10 C8 5 15 5 12 1 M17 11 C13 7 20 6 17 3',leaf:'M5 18 Q0 5 21 2 Q23 20 6 19 M2 22 L16 8 M10 14 V9 M10 14 H15',shop:'M3 10 L5 3 H19 L22 10 M3 10 Q6 15 9 10 Q12 15 15 10 Q19 15 22 10 M5 13 V21 H19 V13 M10 21 V15 H14 V21 M9 10 L10 3 M15 10 L14 3'}
+  art.mortar='M2 11H22Q22 18 16 20H8Q2 18 2 11M7 22H17M10 11L17 2Q20 0 21 4L15 11 M5 8L3 6 M8 6L7 3'
+
+const paper='#f9f8f2',ink='#1d3834',muted='#48605a',sea='#107978'
+function mix(a,b,t){
+  const first=parseInt(a.slice(1),16),second=parseInt(b.slice(1),16)
+  const channel=i=>Math.round(((first>>i)&255)*t+((second>>i)&255)*(1-t)).toString(16).padStart(2,'0')
+  return '#'+channel(16)+channel(8)+channel(0)
+}
+function el(kind,attrs={},text=''){
   const e=document.createElementNS('http://www.w3.org/2000/svg',kind)
   for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v)
   if(text)e.textContent=text
   return e
- }
- function label(x,y,t,size,fill,weight=400,anchor='start'){
-  parts.push(el('text',{x,y,'text-anchor':anchor,'font-size':size,fill,'font-weight':weight},t))
- }
- function path(d,stroke,sw=1.5,under=false){
-  const p=el('path',{d,fill:"none",stroke,'stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round'});(under?links:parts).push(p)
- }
- function rect(x,y,width,height,fill,stroke,r=9,dash=false,sw=1.1){
-  parts.push(el('rect',{x,y,width,height,rx:r,fill,stroke,'stroke-width':sw,...(dash?{'stroke-dasharray':'4 3'}:{})}))
- }
- function icon(x,y,kind,c){
-  const art={steam:'M2 15 Q3 22 12 22 T22 15 M2 15 Q12 11 22 15 M7 11 C3 7 10 6 7 3 M12 10 C8 5 15 5 12 1 M17 11 C13 7 20 6 17 3',leaf:'M5 18 Q0 5 21 2 Q23 20 6 19 M2 22 L16 8 M10 14 V9 M10 14 H15',shop:'M3 10 L5 3 H19 L22 10 M3 10 Q6 15 9 10 Q12 15 15 10 Q19 15 22 10 M5 13 V21 H19 V13 M10 21 V15 H14 V21 M9 10 L10 3 M15 10 L14 3'}
-  art.mortar='M2 11H22Q22 18 16 20H8Q2 18 2 11M7 22H17M10 11L17 2Q20 0 21 4L15 11 M5 8L3 6 M8 6L7 3'
-  parts.push(el('path',{d:art[kind],transform:'translate('+x+' '+y+')',stroke:c,'stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))
- }
- function arrow(x1,y1,x2,y2,c,strong=false){
-  const m=Math.round((x1+x2)/2)-1
-  path('M'+x1+' '+y1+'H'+m+'V'+y2+'H'+(x2-4),c,strong?2.7:1.5,true)
-  path('M'+(x2-8)+' '+(y2-4)+'l4 4-4 4',c,strong?2.7:1.5,true)
- }
- function node(n,x,y,width,c){
-  const [id,,,title,req,parent,task]=n,active=chosen.has(id),focus=id===picked
-  const edge=active?mix(c,ink,82):picked?mix(ink,base,26):mix(c,base,66),tint=mix(c,base,focus?31:active?19:picked?0:7)
-  rect(x,y,width,boxH,task&&!active?base:tint,edge,8,task,focus?3:active?2:1.2)
-  const fs=small?14:15
-  label(x+width/2,y+20,title,fs,ink,650,"middle")
-  label(x+width/2,y+38,req,small?12:12.5,muted,400,"middle")
-  const b=document.createElement('button');b.type='button';b.dataset.id=id
-  b.setAttribute('aria-label',title+'，'+req);b.setAttribute('aria-pressed',String(focus))
-  Object.assign(b.style,{left:x+'px',top:y+'px',width:width+'px',height:boxH+'px'})
-  b.onclick=()=>{picked=picked===id?null:id;render();hit.querySelector('[data-id="'+id+'"]').focus({preventScroll:true})}
-  buttons.push(b)
- }
- icon(rail-5,6,'steam',primary)
- label(rail+29,26,"温泉乡 · 科技树",20,ink,700)
- const lx=slim?rail:Math.max(247,w-415),ly=slim?49:22
- const entries=[['科技或设施',false],['先做一次',true],['两项都要',false]]
- entries.forEach(([msg,dash],i)=>{
-  const x=lx+i*(small?99:112)
-  if(i===2)label(x,ly+4,'＋',16,ink,600)
-  else rect(x,ly-10,17,13,dash?base:mix(primary,base,9),mix(primary,ink,75),3,dash)
-  label(x+22,ly+2,msg,12,muted)
- })
- const y0=slim?72:45
- rect(rail-5,y0,end-rail+5,39,mix(primary,base,12),mix(primary,base,24),9)
- label(rail+8,y0+25,small?'收到首笔浴资':'收到第一笔浴资',small?14:16,ink,650)
- label(end-11,y0+24,small?'四条路都能走':'四条路线同时开放，分支可兼修',small?12:13,muted,400,'end')
- let y=y0+40,last=y
- for(const g of groups){
-  const c=color(g.color),deep=mix(c,ink,62),wire=picked?mix(ink,base,23):mix(c,base,73)
-  y+=10
-  path('M'+rail+' '+last+'V'+(y+17),mix(ink,base,25),1.6,true)
-  parts.push(el('circle',{cx:rail,cy:y+17,r:4.8,fill:c}))
-  icon(left,y+4,g.icon,deep);label(left+32,y+23,g.label,17,deep,650)
-  const from=y+17; y+=41
-  const coords=new Map();let bottom=from
-  const gap=w>720?32:24
-  const width=Math.floor((end-left-(g.columns-1)*gap)/g.columns)
-  for(const n of g.nodes){
-   const [id,col,row,title,req,parent,task,result]=n
-   let x=left+col*(width+gap),ny=y+row*step,nw=width
-   if(slim){x=left+col*(small?22:32);ny=y;nw=end-x;y+=57}
-   const prev=coords.get(parent),strong=chosen.has(id)
-   const stroke=strong?deep:wire
-   if(!prev){
-    bottom=Math.max(bottom,ny+24)
-    arrow(rail,ny+24,x,ny+24,stroke,strong)
-   }else if(slim){
-    const tx=x-(small?13:19)
-    path('M'+tx+' '+(prev.y+boxH)+'V'+(ny+24)+'H'+(x-4),stroke,strong?2.6:1.4,true)
-    path('M'+(x-8)+' '+(ny+20)+'l4 4-4 4',stroke,1.4,true)
-   }else arrow(prev.x+prev.w,prev.y+24,x,ny+24,stroke,strong)
-   coords.set(id,{x,y:ny,w:nw})
-   node(n,x,ny,nw,c)
-   if(result&&!slim){
-    path('M'+(x+nw+9)+' '+(ny+24)+'h'+(gap-14),wire,1)
-    label(x+nw+gap+5,ny+29,result,13,deep,500)
-   }
-  }
-  path('M'+rail+' '+from+'V'+bottom,wire,1.8,true)
-  last=bottom
-  if(!slim)y+=g.rows*step-6
- }
- const comboY=y+12
- rect(rail-5,comboY,end-rail+5,slim?88:68,mix(gold,base,5),mix(gold,base,28),10)
- label(rail+9,comboY+(slim?23:28),'跨路线组合',small?13:15,mix(gold,ink,55),650)
- if(!slim)label(rail+9,comboY+48,'建造 ＋ 调汤',12,muted)
- const bx=slim?rail+8:Math.round(w*.33)
- node(bonus,bx,comboY+(slim?30:10),end-bx-12,gold)
- const h=comboY+(slim?100:80)
- canvas.setAttribute('viewBox','0 0 '+w+' '+h)
- canvas.setAttribute('width',w);canvas.setAttribute('height',h)
- canvas.setAttribute('font-family','Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif')
- canvas.replaceChildren(el('title',{},'温泉乡科技树 · 每项下方为直接前置或要完成的动作'),el('rect',{width:w,height:h,fill:base}),...links,...parts)
- hit.replaceChildren(...buttons)
- function route(k){
-  if(k==='start')return ''
-  const a=all.get(k),before=route(a[5]),others=a[8]?route(a[8]):''
-  return (others?'（'+before+'）＋（'+others+'）':before)+(before?' → ':'')+a[3]
- }
- help.textContent=picked?'首笔浴资 → '+route(picked):'点任意一项查看整条前置路线，再点一次回到全图。'
 }
+function render(){
+  const w=island.clientWidth
+  if(!w)return
+  const slim=w<736, compact=w<460
+  const step=slim?66:76, boxH=slim?54:60
+  const rail=compact?13:24,left=rail+(compact?15:28),end=w-(compact?10:24)
+  const chosen=collect(picked),optional=new Set(all.get(picked)?.anyTwo||[])
+  const links=[],parts=[],buttons=[]
+  function label(x,y,t,size,fill,weight=400,anchor='start'){
+    parts.push(el('text',{x,y,'text-anchor':anchor,'font-size':size,fill,'font-weight':weight},t))
+  }
+  function path(d,stroke,sw=1.5){
+    links.push(el('path',{d,fill:'none',stroke,'stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round'}))
+  }
+  function rect(x,y,width,height,fill,stroke,r=10,dash=false,sw=1.2){
+    parts.push(el('rect',{x,y,width,height,rx:r,fill,stroke,'stroke-width':sw,...(dash?{'stroke-dasharray':'5 3'}:{})}))
+  }
+  function icon(x,y,kind,c){
+    const icon=el('svg',{x,y,width:24,height:24,viewBox:'0 0 24 24',color:c})
+    icon.append(el('path',{d:art[kind],stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}))
+    parts.push(icon)
+  }
+  function arrow(d,x,c,sw){
+    path(d+'H'+(x-3)+'m-5 -4l5 4-5 4',c,sw)
+  }
+  function card(n,p,c){
+    const {x,y,width}=p
+    const active=chosen.has(n.id),focus=picked===n.id,option=optional.has(n.id)
+    const edge=active||option?mix(c,ink,.78):picked?'#cbd7d1':mix(c,paper,.6)
+    const fill=focus?mix(c,ink,.64):option?'#fff1cc':n.task?paper:mix(c,paper,active ? .16 : picked ? .02 : .075)
+    const big=width>216?16:15
+    const detail=width>226?13.5:12
+    const group=el('g',{'data-node':n.id,'data-kind':n.task?'action':'item'})
+    const i=parts.length
+    rect(x,y,width,boxH,fill,edge,10,n.task,focus?2.6:active||option?2:1.2)
+    label(x+width/2,y+boxH/2-3,(option?'可选 · ':'')+n.title,big,focus?'#fff':ink,650,'middle')
+    label(x+width/2,y+boxH/2+17,n.need,detail,focus?'#fff':muted,400,'middle')
+    group.append(...parts.splice(i))
+    parts.push(group)
+    const b=document.createElement('button')
+    b.type='button'
+    b.dataset.id=n.id
+    b.setAttribute('aria-label',n.title+'，'+n.need+(n.anyTwo?'，'+deliveryRule:''))
+    b.setAttribute('aria-pressed',String(focus))
+    b.setAttribute('aria-describedby','help')
+    Object.assign(b.style,{left:x+'px',top:y+'px',width:width+'px',height:boxH+'px'})
+    b.onclick=()=>select(focus?null:n.id,n.id)
+    buttons.push(b)
+  }
+  icon(rail-3,17,'steam',sea)
+  label(rail+32,38,'温泉乡手册 · 科技树',compact?19:23,ink,700)
+  const lx=slim?rail:end-365,ly=slim?65:32
+  const span=slim?Math.min(127,(end-rail)/3):125
+  ;['科技或设施','行动或事件','条件都要'].forEach((msg,i)=>{
+    const x=lx+i*span
+    if(i===2)label(x,ly+4,'＋',17,ink,700)
+    else rect(x,ly-10,17,14,i?paper:mix(sea,paper,.08),mix(sea,ink,.75),3,i===1)
+    label(x+22,ly+2,msg,compact?12:13,muted)
+  })
+  const y0=slim?83:61
+  const stacked=w<590,barHeight=stacked?68:49
+  rect(rail-5,y0,end-rail+5,barHeight,mix(sea,paper,.11),mix(sea,paper,.22))
+  label(rail+11,y0+(stacked?26:31),'收到第一笔浴资，四条路都能走',compact?15:17,ink,650)
+  label(stacked?rail+11:end-15,y0+(stacked?51:30),'首单前做过的事也算，分支可以兼修',compact?13:14,muted,400,stacked?'start':'end')
+  let y=y0+barHeight, last=y
+  for(const g of groups){
+    const c=g.color,deep=mix(c,ink,.67),wire=picked?'#c6d1cc':mix(c,paper,.7)
+    const gap=w>940?39:25
+    const width=Math.floor((end-left-(g.cols-1)*gap)/g.cols)
+    y+=11
+    const from=y+20
+    path('M'+rail+' '+last+'V'+from,'#bccdc5')
+    parts.push(el('circle',{cx:rail,cy:from,r:4.5,fill:c}))
+    if(g.icon)icon(left,from-12,g.icon,deep)
+    label(left+(g.icon?33:0),from+6,g.name,18,deep,680)
+    y+=47
+    function note(t){
+      if(!slim){label(end,from+5,t,w<845?12:14,deep,400,'end');return}
+      label(left,y+5,t,compact?12:13,deep)
+      y+=23
+    }
+    if(g.icon==='steam')note('暖雾、赤晶、风铃、苔灯 · 首眼是暖雾泉')
+    if(g.icon==='mortar')note('药包通用，能接客的池都可用')
+    if(g.icon==='leaf')note('配送要'+deliveryRule)
+    if(g.icon==='shop')note('首信看同一条从站台到池梯的实际入浴路')
+    if(!g.icon)note(windRule)
+    const coords=new Map()
+    for(const [i,n] of g.nodes.entries()){
+      const x=slim?left+n.col*(compact?15:28):left+n.col*(width+gap)
+      coords.set(n.id,{x,y:y+(slim?i:n.row)*step,width:slim?end-x:width})
+    }
+    let bottom=from
+    for(const n of g.nodes){
+      const p=coords.get(n.id),x=p.x,cy=p.y+boxH/2
+      const local=n.before.filter(id=>coords.has(id))
+      const c1=chosen.has(n.id)?deep:wire,sw=chosen.has(n.id)?2.5:1.5
+      if(!local.length){
+        bottom=Math.max(bottom,cy)
+        arrow('M'+rail+' '+cy,x,c1,sw)
+      }
+      // 纵排只连接最近的父项，跨行条件见卡片正文和点选路线，避免连线从别的卡片里穿过。
+      const visible=slim&&local.length>1?[local.reduce((a,b)=>coords.get(a).y>coords.get(b).y?a:b)]:local
+      for(const id of visible){
+        const parent=coords.get(id),py=parent.y+boxH/2
+        if(slim){
+          const bend=parent.x+(compact?3:8)
+          arrow('M'+bend+' '+py+'V'+cy,x,c1,sw)
+        }else{
+          const bend=x-gap/2
+          arrow('M'+(parent.x+parent.width)+' '+py+'H'+bend+'V'+cy,x,c1,sw)
+        }
+      }
+      card(n,p,c)
+    }
+    path('M'+rail+' '+from+'V'+bottom,wire,1.8)
+    last=bottom
+    if(!slim&&g.icon==='steam'){
+      const x=left+2*(width+gap)+10
+      label(x,y+step*3+25,'管道只送水',15,deep,650)
+      label(x,y+step*3+46,'亲自清池，自己翻牌开门',13,muted)
+      label(x,y+step*4+25,'双面刷也要下池',15,deep,650)
+      label(x,y+step*4+46,'一片一笔，不能横扫全池',13,muted)
+    }
+    if(!slim&&g.icon==='mortar'){
+      label(left,y+step*2+43,'接草药客不用先招待折笺',w<845?12:13,deep)
+    }
+    if(!slim&&!g.icon){
+      const x=left+2*(width+gap)
+      label(x,y+step+1,'一份纪念，不再加价',15,deep,650)
+      label(x,y+step+25,'先点汤，出浴后记入图鉴',13,muted)
+    }
+    y+=(slim?g.nodes.length:g.rows)*step-4
+    if(slim&&g.icon==='steam'){
+      label(left,y+12,'管道只送水，清池和开门都靠自己。',13,deep)
+      label(left,y+33,'双面刷也要下池，一片一笔。',13,muted)
+      y+=46
+    }
+    if(slim&&g.icon==='mortar'){
+      label(left,y+12,'接草药客不用先招待折笺。',13,deep)
+      y+=23
+    }
+  }
+  if(slim){label(left,y+13,'出浴后记入图鉴，不再加价。',13,muted);y+=22}
+  const h=y+16
+  canvas.setAttribute('viewBox','0 0 '+w+' '+h)
+  canvas.setAttribute('width',w);canvas.setAttribute('height',h)
+  canvas.setAttribute('font-family','Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif')
+  canvas.replaceChildren(el('title',{},'温泉乡科技树 · 每项下方为前置条件'),el('rect',{width:w,height:h,fill:paper}),...links,...parts)
+  hit.replaceChildren(...buttons)
+  showRoute()
+}
+function select(id,focused){
+  picked=id
+  render()
+  const button=hit.querySelector('[data-id="'+focused+'"]')
+  if(button){
+    button.focus({preventScroll:true})
+    const panel=help.parentElement
+    island.style.setProperty('--panel',panel.offsetHeight+12+'px')
+    if(button.getBoundingClientRect().bottom>panel.getBoundingClientRect().top)button.scrollIntoView({block:'nearest'})
+  }
+}
+reset.onclick=()=>select(null,picked)
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&picked)select(null,picked)})
 let lastWidth=0
-new ResizeObserver(()=>{if(lastWidth!==island.clientWidth){lastWidth=island.clientWidth;render()}}).observe(island)
+new ResizeObserver(()=>{
+  if(lastWidth!==island.clientWidth){
+    lastWidth=island.clientWidth
+    const active=document.activeElement?.dataset.id
+    render()
+    if(active)hit.querySelector('[data-id="'+active+'"]')?.focus({preventScroll:true})
+  }
+}).observe(island)
 render()
 </script>
 </body>

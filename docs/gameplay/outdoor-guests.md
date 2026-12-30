@@ -1,6 +1,8 @@
 # 海雾汤庭 · 多人泡汤与灵客心愿
 
-[主循环](outdoor-loop.md) · [庭院装饰制作单](outdoor-art.md) · 持续营业
+[主循环](outdoor-loop.md) · [庭院装饰制作单](outdoor-art.md) · [下一版玩法总案](README.md)
+
+下文只核对现版。下一版仍保留大小和位置两项心愿，另看[泉效和药汤](onsen-herbs.md)、[回程摊单](onsen-street.md)与[剧情预约](onsen-letters.md)。
 
 **把一口小池扩成大池，能多接一位，也可能让喜欢独处的客人惦记起原来的小池。** 玩家可以留一口小池，在旁边另造大池。两种池都值得经营。
 

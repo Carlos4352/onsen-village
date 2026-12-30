@@ -1,250 +1,451 @@
-<svg id="tree" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="温泉乡科技树，四条路线，每个节点下方标明直接前置" viewBox="0 0 736 1377" width="736" height="1377" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
-<title>温泉乡科技树 · 每项下方为直接前置或要完成的动作</title>
-<rect width="736" height="1377" fill="rgb(249, 248, 242)"/>
-<path d="M18 85V112" fill="none" stroke="rgb(194,200,194)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 160H30V160H40" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 156l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 160H263V160H276" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 156l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 250H30V250H40" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 246l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 250H263V220H276" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 216l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M484 220H499V220H512" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M508 216l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 250H263V280H276" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 276l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M484 280H499V280H512" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M508 276l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 370H30V370H40" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 366l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 370H263V340H276" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 336l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 370H263V400H276" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 396l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 460H30V460H40" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 456l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 460H263V460H276" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 456l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M484 460H499V460H512" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M508 456l4 4-4 4" fill="none" stroke="rgb(79,155,153)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 112V460" fill="none" stroke="rgb(79,155,153)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 460V517" fill="none" stroke="rgb(194,200,194)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 625H30V625H40" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 621l4 4-4 4" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M189 625H204V625H217" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M213 621l4 4-4 4" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M366 625H381V565H394" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M390 561l4 4-4 4" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M366 625H381V625H394" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M390 621l4 4-4 4" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M543 625H558V625H571" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M567 621l4 4-4 4" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M366 625H381V685H394" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M390 681l4 4-4 4" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M543 685H558V685H571" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M567 681l4 4-4 4" fill="none" stroke="rgb(161,138,177)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 517V625" fill="none" stroke="rgb(161,138,177)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 625V742" fill="none" stroke="rgb(194,200,194)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 850H30V850H40" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 846l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M189 850H204V820H217" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M213 816l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M366 820H381V790H394" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M390 786l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M543 790H558V790H571" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M567 786l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M366 820H381V850H394" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M390 846l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M543 850H558V850H571" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M567 846l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M189 850H204V910H217" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M213 906l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M366 910H381V910H394" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M390 906l4 4-4 4" fill="none" stroke="rgb(140,155,101)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 742V850" fill="none" stroke="rgb(140,155,101)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 850V967" fill="none" stroke="rgb(194,200,194)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 1015H30V1015H40" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 1011l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 1015H263V1015H276" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 1011l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 1135H30V1135H40" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 1131l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 1135H263V1075H276" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 1071l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M484 1075H499V1075H512" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M508 1071l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 1135H263V1135H276" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 1131l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M484 1135H499V1135H512" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M508 1131l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 1135H263V1195H276" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 1191l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M484 1195H499V1195H512" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M508 1191l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 1255H30V1255H40" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M36 1251l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M248 1255H263V1255H276" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M272 1251l4 4-4 4" fill="none" stroke="rgb(199,131,93)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M18 967V1255" fill="none" stroke="rgb(199,131,93)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M2 15 Q3 22 12 22 T22 15 M2 15 Q12 11 22 15 M7 11 C3 7 10 6 7 3 M12 10 C8 5 15 5 12 1 M17 11 C13 7 20 6 17 3" transform="translate(13 6)" stroke="rgb(16, 121, 120)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-<text x="47" y="26" text-anchor="start" font-size="20" fill="rgb(29, 56, 52)" font-weight="700">温泉乡 · 科技树</text>
-<rect x="321" y="12" width="17" height="13" rx="3" fill="rgb(228,237,231)" stroke="rgb(19,105,103)" stroke-width="1.1"/>
-<text x="343" y="24" text-anchor="start" font-size="12" fill="rgb(75,96,92)" font-weight="400">科技或设施</text>
-<rect x="433" y="12" width="17" height="13" rx="3" fill="rgb(249, 248, 242)" stroke="rgb(19,105,103)" stroke-width="1.1" stroke-dasharray="4 3"/>
-<text x="455" y="24" text-anchor="start" font-size="12" fill="rgb(75,96,92)" font-weight="400">先做一次</text>
-<text x="545" y="26" text-anchor="start" font-size="16" fill="rgb(29, 56, 52)" font-weight="600">＋</text>
-<text x="567" y="24" text-anchor="start" font-size="12" fill="rgb(75,96,92)" font-weight="400">两项都要</text>
-<rect x="13" y="45" width="707" height="39" rx="9" fill="rgb(221,233,227)" stroke="rgb(193,218,213)" stroke-width="1.1"/>
-<text x="26" y="70" text-anchor="start" font-size="16" fill="rgb(29, 56, 52)" font-weight="650">收到第一笔浴资</text>
-<text x="709" y="69" text-anchor="end" font-size="13" fill="rgb(75,96,92)" font-weight="400">四条路线同时开放，分支可兼修</text>
-<circle cx="18" cy="112" r="4.8" fill="rgb(16, 121, 120)"/>
-<path d="M2 15 Q3 22 12 22 T22 15 M2 15 Q12 11 22 15 M7 11 C3 7 10 6 7 3 M12 10 C8 5 15 5 12 1 M17 11 C13 7 20 6 17 3" transform="translate(44 99)" stroke="rgb(21,96,94)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-<text x="76" y="118" text-anchor="start" font-size="17" fill="rgb(21,96,94)" font-weight="650">造温泉</text>
-<rect x="44" y="136" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="146" y="156" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">宽铲</text>
-<text x="146" y="174" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">首单后</text>
-<rect x="280" y="136" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="382" y="156" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">整地工具</text>
-<text x="382" y="174" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已有宽铲</text>
-<path d="M493 160h18" fill="none" stroke="rgb(79,155,153)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="521" y="165" text-anchor="start" font-size="13" fill="rgb(21,96,94)" font-weight="500">整片修坡</text>
-<rect x="44" y="226" width="204" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(95,164,161)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="146" y="246" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">给远池送水</text>
-<text x="146" y="264" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">亲手倒入一桶水</text>
-<rect x="280" y="196" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="382" y="216" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">大水桶</text>
-<text x="382" y="234" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">给远池送过水</text>
-<rect x="516" y="196" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="618" y="216" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">运水车</text>
-<text x="618" y="234" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已有大水桶</text>
-<rect x="280" y="256" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="382" y="276" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">铺设管道</text>
-<text x="382" y="294" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">给远池送过水</text>
-<rect x="516" y="256" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="618" y="276" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">分水阀</text>
-<text x="618" y="294" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已铺设管道</text>
-<rect x="44" y="346" width="204" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(95,164,161)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="146" y="366" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">清洗汤池</text>
-<text x="146" y="384" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">亲手刷一次</text>
-<rect x="280" y="316" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="382" y="336" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">净水器</text>
-<text x="382" y="354" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">亲手刷过池</text>
-<path d="M493 340h18" fill="none" stroke="rgb(79,155,153)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="521" y="345" text-anchor="start" font-size="13" fill="rgb(21,96,94)" font-weight="500">自动净化池水</text>
-<rect x="280" y="376" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="382" y="396" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">雇清扫灵</text>
-<text x="382" y="414" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">亲手刷过池</text>
-<path d="M493 400h18" fill="none" stroke="rgb(79,155,153)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="521" y="405" text-anchor="start" font-size="13" fill="rgb(21,96,94)" font-weight="500">巡池捞落叶</text>
-<rect x="44" y="436" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="146" y="456" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">买新地</text>
-<text x="146" y="474" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">首单后</text>
-<rect x="280" y="436" width="204" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(95,164,161)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="382" y="456" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">探出特色泉</text>
-<text x="382" y="474" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">在新地挖出泉眼</text>
-<rect x="516" y="436" width="204" height="48" rx="8" fill="rgb(233,239,233)" stroke="rgb(95,164,161)" stroke-width="1.2"/>
-<text x="618" y="456" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">引特色泉回老店</text>
-<text x="618" y="474" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">特色泉 ＋ 管道</text>
-<circle cx="18" cy="517" r="4.8" fill="rgb(129, 97, 153)"/>
-<path d="M2 11H22Q22 18 16 20H8Q2 18 2 11M7 22H17M10 11L17 2Q20 0 21 4L15 11 M5 8L3 6 M8 6L7 3" transform="translate(44 504)" stroke="rgb(91,81,115)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-<text x="76" y="523" text-anchor="start" font-size="17" fill="rgb(91,81,115)" font-weight="650">做招牌汤</text>
-<rect x="44" y="601" width="145" height="48" rx="8" fill="rgb(241,237,236)" stroke="rgb(170,148,183)" stroke-width="1.2"/>
-<text x="116.5" y="621" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">买药包试泡</text>
-<text x="116.5" y="639" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">首单后</text>
-<rect x="221" y="601" width="145" height="48" rx="8" fill="rgb(241,237,236)" stroke="rgb(170,148,183)" stroke-width="1.2"/>
-<text x="293.5" y="621" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">自己调汤</text>
-<text x="293.5" y="639" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">用药包试泡过</text>
-<rect x="398" y="541" width="145" height="48" rx="8" fill="rgb(241,237,236)" stroke="rgb(170,148,183)" stroke-width="1.2"/>
-<text x="470.5" y="561" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">整批配药包</text>
-<text x="470.5" y="579" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">配出过合意的汤</text>
-<path d="M552 565h18" fill="none" stroke="rgb(161,138,177)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="580" y="570" text-anchor="start" font-size="13" fill="rgb(91,81,115)" font-weight="500">照方备货</text>
-<rect x="398" y="601" width="145" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(170,148,183)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="470.5" y="621" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">记下招牌方</text>
-<text x="470.5" y="639" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">亲手调出一款汤</text>
-<rect x="575" y="601" width="145" height="48" rx="8" fill="rgb(241,237,236)" stroke="rgb(170,148,183)" stroke-width="1.2"/>
-<text x="647.5" y="621" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">雇调香师</text>
-<text x="647.5" y="639" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已记下招牌方</text>
-<rect x="398" y="661" width="145" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(170,148,183)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="470.5" y="681" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">接待草药客</text>
-<text x="470.5" y="699" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">会调汤后收到来信</text>
-<rect x="575" y="661" width="145" height="48" rx="8" fill="rgb(241,237,236)" stroke="rgb(170,148,183)" stroke-width="1.2"/>
-<text x="647.5" y="681" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">独家配方</text>
-<text x="647.5" y="699" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">满足草药客的要求</text>
-<circle cx="18" cy="742" r="4.8" fill="rgb(100, 121, 49)"/>
-<path d="M5 18 Q0 5 21 2 Q23 20 6 19 M2 22 L16 8 M10 14 V9 M10 14 H15" transform="translate(44 729)" stroke="rgb(73,96,50)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-<text x="76" y="748" text-anchor="start" font-size="17" fill="rgb(73,96,50)" font-weight="650">种药圃</text>
-<rect x="44" y="826" width="145" height="48" rx="8" fill="rgb(239,239,228)" stroke="rgb(151,164,115)" stroke-width="1.2"/>
-<text x="116.5" y="846" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">置办苗圃</text>
-<text x="116.5" y="864" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">首单后即可种</text>
-<rect x="221" y="796" width="145" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(151,164,115)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="293.5" y="816" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">首次采收</text>
-<text x="293.5" y="834" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">种到一茬成熟</text>
-<rect x="398" y="766" width="145" height="48" rx="8" fill="rgb(239,239,228)" stroke="rgb(151,164,115)" stroke-width="1.2"/>
-<text x="470.5" y="786" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">扩建田畦</text>
-<text x="470.5" y="804" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">收过一茬</text>
-<rect x="575" y="766" width="145" height="48" rx="8" fill="rgb(239,239,228)" stroke="rgb(151,164,115)" stroke-width="1.2"/>
-<text x="647.5" y="786" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">整园代收</text>
-<text x="647.5" y="804" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已扩建田畦</text>
-<rect x="398" y="826" width="145" height="48" rx="8" fill="rgb(239,239,228)" stroke="rgb(151,164,115)" stroke-width="1.2"/>
-<text x="470.5" y="846" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">分货架</text>
-<text x="470.5" y="864" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">收过一茬</text>
-<rect x="575" y="826" width="145" height="48" rx="8" fill="rgb(239,239,228)" stroke="rgb(151,164,115)" stroke-width="1.2"/>
-<text x="647.5" y="846" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">自动配送</text>
-<text x="647.5" y="864" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">有货架 ＋ 两处开业</text>
-<rect x="221" y="886" width="145" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(151,164,115)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="293.5" y="906" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">邻畦都留熟果</text>
-<text x="293.5" y="924" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">相邻种两种作物</text>
-<rect x="398" y="886" width="145" height="48" rx="8" fill="rgb(239,239,228)" stroke="rgb(151,164,115)" stroke-width="1.2"/>
-<text x="470.5" y="906" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">选育新品种</text>
-<text x="470.5" y="924" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">相邻两种都熟未收</text>
-<path d="M552 910h18" fill="none" stroke="rgb(140,155,101)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="580" y="915" text-anchor="start" font-size="13" fill="rgb(73,96,50)" font-weight="500">留种再种</text>
-<circle cx="18" cy="967" r="4.8" fill="rgb(181, 88, 38)"/>
-<path d="M3 10 L5 3 H19 L22 10 M3 10 Q6 15 9 10 Q12 15 15 10 Q19 15 22 10 M5 13 V21 H19 V13 M10 21 V15 H14 V21 M9 10 L10 3 M15 10 L14 3" transform="translate(44 954)" stroke="rgb(123,76,43)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-<text x="76" y="973" text-anchor="start" font-size="17" fill="rgb(123,76,43)" font-weight="650">开温泉街</text>
-<rect x="44" y="991" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="146" y="1011" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">加盖连廊</text>
-<text x="146" y="1029" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">首单 ＋ 已铺路</text>
-<rect x="280" y="991" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="382" y="1011" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">歇脚亭</text>
-<text x="382" y="1029" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已建连廊</text>
-<path d="M493 1015h18" fill="none" stroke="rgb(199,131,93)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="521" y="1020" text-anchor="start" font-size="13" fill="rgb(123,76,43)" font-weight="500">沿途休息看景</text>
-<rect x="44" y="1111" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="146" y="1131" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">开茶摊</text>
-<text x="146" y="1149" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">首单后</text>
-<rect x="280" y="1051" width="204" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(204,142,107)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="382" y="1071" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">卖出第一杯茶</text>
-<text x="382" y="1089" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">开摊后亲手卖出</text>
-<rect x="516" y="1051" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="618" y="1071" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">雇店员</text>
-<text x="618" y="1089" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">亲手卖过茶</text>
-<rect x="280" y="1111" width="204" height="48" rx="8" fill="rgb(249, 248, 242)" stroke="rgb(204,142,107)" stroke-width="1.2" stroke-dasharray="4 3"/>
-<text x="382" y="1131" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">亲手分茶</text>
-<text x="382" y="1149" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">茶摊开张后</text>
-<rect x="516" y="1111" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="618" y="1131" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">记住倒法</text>
-<text x="618" y="1149" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">成功配好两杯茶</text>
-<rect x="280" y="1171" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="382" y="1191" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">增开团子摊</text>
-<text x="382" y="1209" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已开茶摊</text>
-<rect x="516" y="1171" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="618" y="1191" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">整盘备货</text>
-<text x="618" y="1209" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">亲手烤过一串</text>
-<rect x="44" y="1231" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="146" y="1251" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">扩建站台</text>
-<text x="146" y="1269" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">首单后</text>
-<rect x="280" y="1231" width="204" height="48" rx="8" fill="rgb(244,237,228)" stroke="rgb(204,142,107)" stroke-width="1.2"/>
-<text x="382" y="1251" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">开通新线路</text>
-<text x="382" y="1269" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">已扩建站台</text>
-<path d="M493 1255h18" fill="none" stroke="rgb(199,131,93)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="521" y="1260" text-anchor="start" font-size="13" fill="rgb(123,76,43)" font-weight="500">迎接外地灵客</text>
-<rect x="13" y="1297" width="707" height="68" rx="10" fill="rgb(245,241,232)" stroke="rgb(224,208,185)" stroke-width="1.1"/>
-<text x="27" y="1325" text-anchor="start" font-size="15" fill="rgb(101,84,45)" font-weight="650">跨路线组合</text>
-<text x="27" y="1345" text-anchor="start" font-size="12" fill="rgb(75,96,92)" font-weight="400">建造 ＋ 调汤</text>
-<rect x="243" y="1307" width="465" height="48" rx="8" fill="rgb(243,238,228)" stroke="rgb(190,154,109)" stroke-width="1.2"/>
-<text x="475.5" y="1327" text-anchor="middle" font-size="15" fill="rgb(29, 56, 52)" font-weight="650">柚香白绢汤</text>
-<text x="475.5" y="1345" text-anchor="middle" font-size="12.5" fill="rgb(75,96,92)" font-weight="400">探出白绢泉 ＋ 会自己调汤</text>
+<svg id="tree" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="温泉乡科技树，四条路线和跨路线纪念。各项下方注明前置条件。" viewBox="0 0 928 2068" width="928" height="2068" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<title>温泉乡科技树 · 每项下方为前置条件</title>
+<rect width="928" height="2068" fill="#f9f8f2">
+</rect>
+<path d="M24 110V141" fill="none" stroke="#bccdc5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 198H49m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 198H331.5V198H341m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 274H49m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 274H331.5V274H341m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M611 274H623.5V274H633m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 426H49m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 274H331.5V350H341m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 426H331.5V350H341m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M611 350H623.5V350H633m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 426H331.5V426H341m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 426H331.5V502H341m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 426H331.5V578H341m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 654H49m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 654H623.5V654H633m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M611 350H623.5V654H633m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 730H49m-5 -4l5 4-5 4" fill="none" stroke="#569f9d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 141V730" fill="none" stroke="#569f9d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 730V803" fill="none" stroke="#bccdc5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 860H49m-5 -4l5 4-5 4" fill="none" stroke="#a485b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 974H49m-5 -4l5 4-5 4" fill="none" stroke="#a485b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 974H331.5V898H341m-5 -4l5 4-5 4" fill="none" stroke="#a485b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M611 898H623.5V860H633m-5 -4l5 4-5 4" fill="none" stroke="#a485b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M611 898H623.5V936H633m-5 -4l5 4-5 4" fill="none" stroke="#a485b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 974H331.5V1012H341m-5 -4l5 4-5 4" fill="none" stroke="#a485b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M611 1012H623.5V1012H633m-5 -4l5 4-5 4" fill="none" stroke="#a485b0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 803V974" fill="none" stroke="#a485b0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 974V1085" fill="none" stroke="#bccdc5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1218H49m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1218H258.5V1180H268m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M465 1180H477.5V1142H487m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M684 1142H696.5V1142H706m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M465 1180H477.5V1218H487m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M684 1218H696.5V1218H706m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1218H258.5V1294H268m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M465 1294H477.5V1294H487m-5 -4l5 4-5 4" fill="none" stroke="#909e6c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1085V1218" fill="none" stroke="#909e6c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1218V1367" fill="none" stroke="#bccdc5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1462H49m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1462H258.5V1424H268m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1462H258.5V1500H268m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1652H49m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1652H258.5V1576H268m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M465 1576H477.5V1576H487m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1652H258.5V1652H268m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M465 1652H477.5V1652H487m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1652H258.5V1728H268m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M465 1728H477.5V1728H487m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M684 1728H696.5V1728H706m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1804H49m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M246 1804H258.5V1804H268m-5 -4l5 4-5 4" fill="none" stroke="#c0855f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1367V1804" fill="none" stroke="#c0855f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1804V1877" fill="none" stroke="#bccdc5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1934H49m-5 -4l5 4-5 4" fill="none" stroke="#b29063" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 2010H49m-5 -4l5 4-5 4" fill="none" stroke="#b29063" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 1934H331.5V1972H341m-5 -4l5 4-5 4" fill="none" stroke="#b29063" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M319 2010H331.5V1972H341m-5 -4l5 4-5 4" fill="none" stroke="#b29063" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<path d="M24 1877V2010" fill="none" stroke="#b29063" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+</path>
+<svg x="21" y="17" width="24" height="24" viewBox="0 0 24 24" color="#107978">
+<path d="M2 15 Q3 22 12 22 T22 15 M2 15 Q12 11 22 15 M7 11 C3 7 10 6 7 3 M12 10 C8 5 15 5 12 1 M17 11 C13 7 20 6 17 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+</path>
+</svg>
+<text x="56" y="38" text-anchor="start" font-size="23" fill="#1d3834" font-weight="700">温泉乡手册 · 科技树</text>
+<rect x="539" y="22" width="17" height="14" rx="3" fill="#e6eee8" stroke="#136967" stroke-width="1.2">
+</rect>
+<text x="561" y="34" text-anchor="start" font-size="13" fill="#48605a" font-weight="400">科技或设施</text>
+<rect x="664" y="22" width="17" height="14" rx="3" fill="#f9f8f2" stroke="#136967" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="686" y="34" text-anchor="start" font-size="13" fill="#48605a" font-weight="400">行动或事件</text>
+<text x="789" y="36" text-anchor="start" font-size="17" fill="#1d3834" font-weight="700">＋</text>
+<text x="811" y="34" text-anchor="start" font-size="13" fill="#48605a" font-weight="400">条件都要</text>
+<rect x="19" y="61" width="885" height="49" rx="10" fill="#dfeae5" stroke="#c6dcd7" stroke-width="1.2">
+</rect>
+<text x="35" y="92" text-anchor="start" font-size="17" fill="#1d3834" font-weight="650">收到第一笔浴资，四条路都能走</text>
+<text x="889" y="91" text-anchor="end" font-size="14" fill="#48605a" font-weight="400">首单前做过的事也算，分支可以兼修</text>
+<circle cx="24" cy="141" r="4.5" fill="#107978">
+</circle>
+<svg x="52" y="129" width="24" height="24" viewBox="0 0 24 24" color="#146462">
+<path d="M2 15 Q3 22 12 22 T22 15 M2 15 Q12 11 22 15 M7 11 C3 7 10 6 7 3 M12 10 C8 5 15 5 12 1 M17 11 C13 7 20 6 17 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+</path>
+</svg>
+<text x="85" y="147" text-anchor="start" font-size="18" fill="#146462" font-weight="680">造温泉</text>
+<text x="904" y="146" text-anchor="end" font-size="14" fill="#146462" font-weight="400">暖雾、赤晶、风铃、苔灯 · 首眼是暖雾泉</text>
+<g data-node="spade" data-kind="item">
+<rect x="52" y="168" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="185.5" y="195" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">宽铲</text>
+<text x="185.5" y="215" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">首单后</text>
+</g>
+<g data-node="slope" data-kind="item">
+<rect x="344" y="168" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="477.5" y="195" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">整地工具</text>
+<text x="477.5" y="215" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">已有宽铲</text>
+</g>
+<g data-node="water" data-kind="action">
+<rect x="52" y="244" width="267" height="60" rx="10" fill="#f9f8f2" stroke="#6daca9" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="185.5" y="271" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">亲手送水</text>
+<text x="185.5" y="291" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">往池里倒水，实收大于零</text>
+</g>
+<g data-node="bucket" data-kind="item">
+<rect x="344" y="244" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="477.5" y="271" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">大水桶</text>
+<text x="477.5" y="291" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">亲手送过水</text>
+</g>
+<g data-node="cart" data-kind="item">
+<rect x="636" y="244" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="769.5" y="271" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">运水车</text>
+<text x="769.5" y="291" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">已有大水桶</text>
+</g>
+<g data-node="brush" data-kind="action">
+<rect x="52" y="396" width="267" height="60" rx="10" fill="#f9f8f2" stroke="#6daca9" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="185.5" y="423" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">首次亲手清池复业</text>
+<text x="185.5" y="443" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">排空、下池刷净、补水再开门</text>
+</g>
+<g data-node="pipe" data-kind="item">
+<rect x="344" y="320" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="477.5" y="347" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">铺设管道</text>
+<text x="477.5" y="367" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">送过水 ＋ 亲手清池复业</text>
+</g>
+<g data-node="valve" data-kind="item">
+<rect x="636" y="320" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="769.5" y="347" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">分水阀</text>
+<text x="769.5" y="367" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">已铺管道</text>
+</g>
+<g data-node="filter" data-kind="item">
+<rect x="344" y="396" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="477.5" y="423" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">净水器</text>
+<text x="477.5" y="443" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">亲手清池复业后，减缓积垢</text>
+</g>
+<g data-node="doubleBrush" data-kind="item">
+<rect x="344" y="472" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="477.5" y="499" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">双面刷</text>
+<text x="477.5" y="519" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">亲手清池复业后，每片一笔</text>
+</g>
+<g data-node="handle" data-kind="item">
+<rect x="344" y="548" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="477.5" y="575" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">伸柄刷</text>
+<text x="477.5" y="595" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">亲手清池复业后，够到远角</text>
+</g>
+<g data-node="spring" data-kind="action">
+<rect x="52" y="624" width="267" height="60" rx="10" fill="#f9f8f2" stroke="#6daca9" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="185.5" y="651" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">探出第二眼泉</text>
+<text x="185.5" y="671" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">首单后免费探，不用买地</text>
+</g>
+<g data-node="bring" data-kind="item">
+<rect x="636" y="624" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="769.5" y="651" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">引第二种泉到旧池</text>
+<text x="769.5" y="671" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">探到第二眼 ＋ 已铺管道</text>
+</g>
+<g data-node="land" data-kind="item">
+<rect x="52" y="700" width="267" height="60" rx="10" fill="#e8eee9" stroke="#6daca9" stroke-width="1.2">
+</rect>
+<text x="185.5" y="727" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">买新地</text>
+<text x="185.5" y="747" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">首单后，增加建造空间</text>
+</g>
+<text x="646" y="421" text-anchor="start" font-size="15" fill="#146462" font-weight="650">管道只送水</text>
+<text x="646" y="442" text-anchor="start" font-size="13" fill="#48605a" font-weight="400">亲自清池，自己翻牌开门</text>
+<text x="646" y="497" text-anchor="start" font-size="15" fill="#146462" font-weight="650">双面刷也要下池</text>
+<text x="646" y="518" text-anchor="start" font-size="13" fill="#48605a" font-weight="400">一片一笔，不能横扫全池</text>
+<circle cx="24" cy="803" r="4.5" fill="#805394">
+</circle>
+<svg x="52" y="791" width="24" height="24" viewBox="0 0 24 24" color="#5f4a74">
+<path d="M2 11H22Q22 18 16 20H8Q2 18 2 11M7 22H17M10 11L17 2Q20 0 21 4L15 11 M5 8L3 6 M8 6L7 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+</path>
+</svg>
+<text x="85" y="809" text-anchor="start" font-size="18" fill="#5f4a74" font-weight="680">做招牌汤</text>
+<text x="904" y="808" text-anchor="end" font-size="14" fill="#5f4a74" font-weight="400">药包通用，能接客的池都可用</text>
+<g data-node="pack" data-kind="item">
+<rect x="52" y="830" width="267" height="60" rx="10" fill="#f0eceb" stroke="#b095ba" stroke-width="1.2">
+</rect>
+<text x="185.5" y="857" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">买成品试泡包</text>
+<text x="185.5" y="877" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">首单后，想先试试就买</text>
+</g>
+<g data-node="mix" data-kind="item">
+<rect x="52" y="944" width="267" height="60" rx="10" fill="#f0eceb" stroke="#b095ba" stroke-width="1.2">
+</rect>
+<text x="185.5" y="971" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">置办调香案</text>
+<text x="185.5" y="991" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">首单后，可直接买调香案</text>
+</g>
+<g data-node="recipe" data-kind="action">
+<rect x="344" y="868" width="267" height="60" rx="10" fill="#f9f8f2" stroke="#b095ba" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="477.5" y="895" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">亲手扎包记方</text>
+<text x="477.5" y="915" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">在调香案亲手扎成一包</text>
+</g>
+<g data-node="batch" data-kind="item">
+<rect x="636" y="830" width="267" height="60" rx="10" fill="#f0eceb" stroke="#b095ba" stroke-width="1.2">
+</rect>
+<text x="769.5" y="857" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">照方批配</text>
+<text x="769.5" y="877" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">已亲手扎包记方</text>
+</g>
+<g data-node="worker" data-kind="item">
+<rect x="636" y="906" width="267" height="60" rx="10" fill="#f0eceb" stroke="#b095ba" stroke-width="1.2">
+</rect>
+<text x="769.5" y="933" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">雇调香师</text>
+<text x="769.5" y="953" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">已亲手扎包记方</text>
+</g>
+<g data-node="herbalist" data-kind="action">
+<rect x="344" y="982" width="267" height="60" rx="10" fill="#f9f8f2" stroke="#b095ba" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="477.5" y="1009" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">接待草药客</text>
+<text x="477.5" y="1029" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">调香案 ＋ 已收折笺来信</text>
+</g>
+<g data-node="secret" data-kind="item">
+<rect x="636" y="982" width="267" height="60" rx="10" fill="#f0eceb" stroke="#b095ba" stroke-width="1.2">
+</rect>
+<text x="769.5" y="1009" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">独家配方</text>
+<text x="769.5" y="1029" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">满足草药客的要求</text>
+</g>
+<text x="52" y="1025" text-anchor="start" font-size="13" fill="#5f4a74" font-weight="400">接草药客不用先招待折笺</text>
+<circle cx="24" cy="1085" r="4.5" fill="#637732">
+</circle>
+<svg x="52" y="1073" width="24" height="24" viewBox="0 0 24 24" color="#4c6233">
+<path d="M5 18 Q0 5 21 2 Q23 20 6 19 M2 22 L16 8 M10 14 V9 M10 14 H15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+</path>
+</svg>
+<text x="85" y="1091" text-anchor="start" font-size="18" fill="#4c6233" font-weight="680">种药圃</text>
+<text x="904" y="1090" text-anchor="end" font-size="14" fill="#4c6233" font-weight="400">配送要调香案、茶摊、团子摊中任两处营业</text>
+<g data-node="farm" data-kind="item">
+<rect x="52" y="1188" width="194" height="60" rx="10" fill="#eeeee4" stroke="#9fab7f" stroke-width="1.2">
+</rect>
+<text x="149" y="1215" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">置办苗圃</text>
+<text x="149" y="1235" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">首单后，起步两畦</text>
+</g>
+<g data-node="crop" data-kind="action">
+<rect x="271" y="1150" width="194" height="60" rx="10" fill="#f9f8f2" stroke="#9fab7f" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="368" y="1177" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">首次采收</text>
+<text x="368" y="1197" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">种熟并收下一茬</text>
+</g>
+<g data-node="field" data-kind="item">
+<rect x="490" y="1112" width="194" height="60" rx="10" fill="#eeeee4" stroke="#9fab7f" stroke-width="1.2">
+</rect>
+<text x="587" y="1139" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">扩建田畦</text>
+<text x="587" y="1159" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">收过第一茬</text>
+</g>
+<g data-node="auto" data-kind="item">
+<rect x="709" y="1112" width="194" height="60" rx="10" fill="#eeeee4" stroke="#9fab7f" stroke-width="1.2">
+</rect>
+<text x="806" y="1139" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">整园代收</text>
+<text x="806" y="1159" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">已扩建田畦</text>
+</g>
+<g data-node="rack" data-kind="item">
+<rect x="490" y="1188" width="194" height="60" rx="10" fill="#eeeee4" stroke="#9fab7f" stroke-width="1.2">
+</rect>
+<text x="587" y="1215" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">分货架</text>
+<text x="587" y="1235" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">收过第一茬</text>
+</g>
+<g data-node="deliver" data-kind="item">
+<rect x="709" y="1188" width="194" height="60" rx="10" fill="#eeeee4" stroke="#9fab7f" stroke-width="1.2">
+</rect>
+<text x="806" y="1215" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">自动配送</text>
+<text x="806" y="1235" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">分货架 ＋ 任两处营业</text>
+</g>
+<g data-node="pair" data-kind="action">
+<rect x="271" y="1264" width="194" height="60" rx="10" fill="#f9f8f2" stroke="#9fab7f" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="368" y="1291" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">邻畦都留熟果</text>
+<text x="368" y="1311" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">共边两畦异种，熟未收</text>
+</g>
+<g data-node="breed" data-kind="item">
+<rect x="490" y="1264" width="194" height="60" rx="10" fill="#eeeee4" stroke="#9fab7f" stroke-width="1.2">
+</rect>
+<text x="587" y="1291" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">选育新品种</text>
+<text x="587" y="1311" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">已发现邻畦搭配</text>
+</g>
+<circle cx="24" cy="1367" r="4.5" fill="#a75420">
+</circle>
+<svg x="52" y="1355" width="24" height="24" viewBox="0 0 24 24" color="#794b27">
+<path d="M3 10 L5 3 H19 L22 10 M3 10 Q6 15 9 10 Q12 15 15 10 Q19 15 22 10 M5 13 V21 H19 V13 M10 21 V15 H14 V21 M9 10 L10 3 M15 10 L14 3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+</path>
+</svg>
+<text x="85" y="1373" text-anchor="start" font-size="18" fill="#794b27" font-weight="680">开温泉街</text>
+<text x="904" y="1372" text-anchor="end" font-size="14" fill="#794b27" font-weight="400">首信看同一条从站台到池梯的实际入浴路</text>
+<g data-node="roof" data-kind="item">
+<rect x="52" y="1432" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="149" y="1459" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">加盖连廊</text>
+<text x="149" y="1479" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">首单 ＋ 已铺普通道路</text>
+</g>
+<g data-node="rest" data-kind="item">
+<rect x="271" y="1394" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="368" y="1421" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">歇脚亭</text>
+<text x="368" y="1441" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">已建连廊</text>
+</g>
+<g data-node="letter" data-kind="action">
+<rect x="271" y="1470" width="194" height="60" rx="10" fill="#f9f8f2" stroke="#c89674" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="368" y="1497" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">折笺来信</text>
+<text x="368" y="1517" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">入浴路连续三格连廊</text>
+</g>
+<g data-node="tea" data-kind="item">
+<rect x="52" y="1622" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="149" y="1649" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">开茶摊</text>
+<text x="149" y="1669" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">首单后</text>
+</g>
+<g data-node="sell" data-kind="action">
+<rect x="271" y="1546" width="194" height="60" rx="10" fill="#f9f8f2" stroke="#c89674" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="368" y="1573" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">卖出首杯手作茶</text>
+<text x="368" y="1593" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">开茶摊后亲手做并卖出</text>
+</g>
+<g data-node="clerk" data-kind="item">
+<rect x="490" y="1546" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="587" y="1573" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">雇摊员</text>
+<text x="587" y="1593" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">卖过一杯手作茶</text>
+</g>
+<g data-node="pour" data-kind="action">
+<rect x="271" y="1622" width="194" height="60" rx="10" fill="#f9f8f2" stroke="#c89674" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="368" y="1649" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">亲手分茶</text>
+<text x="368" y="1669" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">开茶摊后成功分两杯</text>
+</g>
+<g data-node="pot" data-kind="item">
+<rect x="490" y="1622" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="587" y="1649" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">记住倒法</text>
+<text x="587" y="1669" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">成功分过两杯茶</text>
+</g>
+<g data-node="snack" data-kind="item">
+<rect x="271" y="1698" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="368" y="1725" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">增开团子摊</text>
+<text x="368" y="1745" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">已开茶摊</text>
+</g>
+<g data-node="grill" data-kind="action">
+<rect x="490" y="1698" width="194" height="60" rx="10" fill="#f9f8f2" stroke="#c89674" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="587" y="1725" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">亲手烤成一串</text>
+<text x="587" y="1745" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">在团子摊烤好团子</text>
+</g>
+<g data-node="plate" data-kind="item">
+<rect x="709" y="1698" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="806" y="1725" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">整盘备货</text>
+<text x="806" y="1745" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">亲手烤成一串</text>
+</g>
+<g data-node="station" data-kind="item">
+<rect x="52" y="1774" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="149" y="1801" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">扩建站台</text>
+<text x="149" y="1821" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">首单后</text>
+</g>
+<g data-node="line" data-kind="item">
+<rect x="271" y="1774" width="194" height="60" rx="10" fill="#f3ece2" stroke="#c89674" stroke-width="1.2">
+</rect>
+<text x="368" y="1801" text-anchor="middle" font-size="15" fill="#1d3834" font-weight="650">开通新线路</text>
+<text x="368" y="1821" text-anchor="middle" font-size="12" fill="#48605a" font-weight="400">已扩建站台</text>
+</g>
+<circle cx="24" cy="1877" r="4.5" fill="#946325">
+</circle>
+<text x="52" y="1883" text-anchor="start" font-size="18" fill="#6d552a" font-weight="680">跨路线纪念</text>
+<text x="904" y="1882" text-anchor="end" font-size="14" fill="#6d552a" font-weight="400">风铃泉未必是第二眼，找到后再配水</text>
+<g data-node="wind" data-kind="action">
+<rect x="52" y="1904" width="267" height="60" rx="10" fill="#f9f8f2" stroke="#bc9f77" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="185.5" y="1931" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">找到风铃泉并亮纹</text>
+<text x="185.5" y="1951" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">风铃占至少 1/3，水温 38–43 ℃</text>
+</g>
+<g data-node="evening" data-kind="action">
+<rect x="52" y="1980" width="267" height="60" rx="10" fill="#f9f8f2" stroke="#bc9f77" stroke-width="1.2" stroke-dasharray="5 3">
+</rect>
+<text x="185.5" y="2007" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">手作晚风汤</text>
+<text x="185.5" y="2027" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">调香案 · 风铃叶先凉，月柚后甜</text>
+</g>
+<g data-node="yuzu" data-kind="item">
+<rect x="344" y="1942" width="267" height="60" rx="10" fill="#f1ede3" stroke="#bc9f77" stroke-width="1.2">
+</rect>
+<text x="477.5" y="1969" text-anchor="middle" font-size="16" fill="#1d3834" font-weight="650">柚香风铃汤</text>
+<text x="477.5" y="1989" text-anchor="middle" font-size="13.5" fill="#48605a" font-weight="400">同池满足两项 ＋ 客人点汤并出浴</text>
+</g>
+<text x="636" y="1981" text-anchor="start" font-size="15" fill="#6d552a" font-weight="650">一份纪念，不再加价</text>
+<text x="636" y="2005" text-anchor="start" font-size="13" fill="#48605a" font-weight="400">先点汤，出浴后记入图鉴</text>
 </svg>

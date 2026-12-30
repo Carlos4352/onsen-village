@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "status": "proposal_only",
-  "notice": "游戏设计提案。数值和时间为演算示例，尚未真人实测。reference 开头的字段只记录现行露天版的对照值。前台主显桶份，L 仅供后台水账使用。",
+  "notice": "游戏设计提案。数值和时间为演算示例，尚未真人实测。reference 开头的字段只记录现行露天版的对照值。firstDay.originalWishMatches 是时间算例的固定输入，不代表实际抽到的四张心愿。前台主显桶份，L 仅供后台水账使用。",
   "units": {
     "tick": "游戏分",
     "s": "常速实秒",
