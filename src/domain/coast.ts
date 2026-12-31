@@ -143,6 +143,12 @@ export class Coast {
         blocked:id=>this.roads.has(key(tile(id)))||this.lamps.has(key(tile(id)))||!!this.at(tile(id))||
           this.works!.bridges.ids.includes(id)||this.pools.some(p=>p.door?.dry.i===id),
         excavated:id=>this.land.heightAt(tile(id))!<0,
+        canHost:(id,bed)=>{
+          const one=this.grid.trace([tile(id)]);
+          return one.ok&&this.landings(one.value).some(e=>!bed.includes(e.dry.i)&&!this.at(e.dry)&&
+            this.land.heightAt(e.dry)===0&&!this.lamps.has(key(e.dry))&&
+            (!this.config.maintenance||!!this.plan(one.value,e)));
+        },
         canWalk:id=>!this.lamps.has(key(tile(id)))&&!this.at(tile(id))&&
           (this.works!.bridges.tiles.find(t=>t.id===id)?.walkable??(this.land.heightAt(tile(id))!>=-.5)),
         canCross:(a,b)=>canCross(this,tile(a),tile(b))&&bridgeCrossing(this.works!.bridges,tile(a),tile(b)),
@@ -354,6 +360,10 @@ export class Coast {
       if(this.survey&&liters>0)
         bath.temperatureC=joined.reduce((sum,p)=>sum+p.bath.volumeL*(p.bath.temperatureC??0),0)/liters;
       this.water.overflow(liters-bath.volumeL);
+      if(this.survey&&!remove){
+        const standing=this.works!.water.take(t.i,capacityL-bath.volumeL);
+        if(standing)this.water.retain(bath,standing);
+      }
       // Keep the same dirt account on an extension. A new rim needs a fresh
       // opening check, so shallow water cannot silently admit another guest.
       const care=this.config.maintenance?new BathCare(this.config.maintenance):undefined;
