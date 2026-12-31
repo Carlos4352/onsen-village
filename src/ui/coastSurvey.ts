@@ -134,7 +134,7 @@ export function springInspection(v:SurveyView,tile?:Tile){
   const cell=v.waterway?.cells.find(c=>c.id===source.id);
   const amount=pool?.volume??cell?.liters??0;
   const temp=temperature(pool?pool.temperatureC:cell?.temperatureC);
-  const stored=(pool?'池中':'坑中')+displayLiters(amount)+' 升'+(amount&&temp?' · '+temp:'');
+  const stored=(pool?'池中 ':'坑中 ')+displayLiters(amount)+' 升'+(amount&&temp?' · '+temp:'');
   const quote=bucketPreview(v,target);
   const take=quote?.intent==='fill'&&quote.liters?' · 可取 '+displayLiters(quote.liters)+' 升':'';
   return {name,text:'源温 '+temperature(source.temperatureC)+' · 流量 '+displayLiters(source.flowLPerTick)+' 升 / 分钟。'+stored+' · '+bucket+take};
