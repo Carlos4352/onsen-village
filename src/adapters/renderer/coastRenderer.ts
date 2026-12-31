@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu';
+import {WorksRenderer,type WorksPreview} from './islandWorks';
 import {defaultLens,handFraming,type CoastLens} from '../../ports/coastLens';
 import type {DecorationId} from '../../domain/decorations';
 import {blocksCamera,drawDecoration} from './garden';
@@ -37,6 +38,9 @@ export class CoastRenderer {
   private environment!:Scenery;
   private motion!:CoastMotion;
   private care?:CoastMaintenance;
+  private works?:WorksRenderer;
+  private worksHint?:WorksPreview;
+  previewWorks(hint?:WorksPreview){this.worksHint=hint;}
   private brushTarget?:number;
   private pressing=false;
   setBrush(patch?:number,pressing=false){this.brushTarget=patch;this.pressing=pressing;}
@@ -120,8 +124,8 @@ export class CoastRenderer {
   /** 试玩在相机上挂手持物，场景重建后再沿实际坑沿放置物件。 */
   attachHand(object:T.Object3D){this.fp.add(object);}
   lowerHand(metres:number){this.motion.firstHand.position.y=-metres;}
-  prepareGround(view:CoastView,clear:ReadonlySet<number>,soil?:T.MeshStandardMaterial){
-    this.terrain.update(view,clear,soil);
+  prepareGround(view:CoastView,clear:ReadonlySet<number>,soil?:T.MeshStandardMaterial,deposit?:ReadonlySet<number>){
+    this.terrain.update(view,clear,soil,deposit);
   }
   rim(tile:Tile):readonly Vec2[]{
     const {points}=this.grid.cell(tile);
@@ -175,6 +179,13 @@ export class CoastRenderer {
   render(v:CoastView,tool:CoastTool|null,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number,detail?:T.Camera){
     if(this.picking.elevations!==v.elevations)this.picking=new CoastPicking(this.grid,v.elevations,v.ramps);
     this.terrain.update(v);this.clock=time;
+    if(v.waterway){
+      if(!this.works){
+        this.works=new WorksRenderer(this.grid,id=>this.rim(this.grid.cells[id].id));
+        this.scene.add(this.works.root);
+      }
+      this.works.update(v,time,this.worksHint,!pose.first);
+    }
     if(v.maintenance){
       if(!this.care){this.care=new CoastMaintenance();this.scene.add(this.care.root);}
       this.care.update(v,time,this.brushTarget,this.pressing,pose.position);
@@ -287,7 +298,7 @@ export class CoastRenderer {
   }
   dispose(){
     clearInstances(this.preview);
-    this.care?.dispose();this.motion.dispose();this.environment.dispose();this.terrain.dispose();
+    this.works?.dispose();this.care?.dispose();this.motion.dispose();this.environment.dispose();this.terrain.dispose();
     for(const o of [this.hover,this.edge,this.gridLines]){o.geometry.dispose();o.material.dispose();}
     this.scene.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();});
     this.kit.dispose();this.renderer.dispose();

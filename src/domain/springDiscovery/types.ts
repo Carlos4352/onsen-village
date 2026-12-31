@@ -51,8 +51,12 @@ export interface SpringView {
 
 /** 查询临时草皮恢复后的地面，未传时采用平坦、无设施的独立试题。 */
 export interface SpringSite {
+  /** 现场版保留原坑，水道由玩家挖掘。图解版仍可预演溪路。 */
+  readonly manualDrainage?:boolean;
   readonly heightM?:(id:number)=>number;
   readonly blocked?:(id:number)=>boolean;
+  /** 生成深层岩床时，绕开玩家已经挖出的沟。 */
+  readonly excavated?:(id:number)=>boolean;
   readonly canWalk?:(id:number)=>boolean;
   readonly ramp?:(id:number)=>boolean;
   readonly canCross?:(from:number,to:number)=>boolean;

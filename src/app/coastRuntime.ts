@@ -1,3 +1,5 @@
+import {bridgeDeck} from '../domain/tileBridge';
+import {ChannelSketch,WaterTools} from './waterTools';
 import {CoastLook} from '../adapters/input/coastLook';
 import {loadLens,storeLens} from '../adapters/persistence/coastLens';
 import {lookRate} from '../ports/coastLens';
@@ -8,9 +10,9 @@ import {CoastRenderer,type CoastCameraState,type GridOverlay} from '../adapters/
 import {aimAtGround,mapHome,mapTilt,stepEyeLevel} from '../adapters/renderer/coastCamera';
 import {LocalSaveStore} from '../adapters/persistence/save';
 import {coastConfig as originalConfig,terraceConfig,maintenanceConfig,validateContent} from '../content/load';
-import {tools,bucketIntent,roadAllowed,roadStroke,roadWork,type CoastAction,type CoastTool} from '../domain/coast';
+import {tools,bucketIntent,roadNetwork,roadAllowed,roadStroke,roadWork,type CoastAction,type CoastTool} from '../domain/coast';
 import {groundY,surfaceY} from '../domain/coastElevation';
-import {gap,mid,offset,sub} from '../domain/quadGrid';
+import {gap,mid,offset,standingPoint,sub} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {clamp,type Tile,type Vec2} from '../domain/types';
 import {isDecoration,type DecorationId} from '../domain/decorations';
@@ -38,7 +40,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const store=new LocalSaveStore(heights?testSlot:seed===undefined?slot:slot+'-'+seed);
   const beginHeights=async()=>rehearsal?(await import('./coastMaintenanceScene')).maintenanceScene():
     new CoastSession(maintenanceConfig,testSeed);
-  let app:CoastSession,failed=false,legacy=false;
+  let app:CoastSession,failed=false,legacy=false,planOnLoad:number[]|undefined;
   if(terrain){
     const {terrainScene}=await import('./coastTerrainScene');
     app=terrainScene(coastConfig);
@@ -46,7 +48,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     let saved:CoastSave|null=null;
     try{saved=store.read<CoastSave>();}catch{failed=true;}
     if(saved){
-      try{app=CoastSession.restore(maintenanceConfig,saved);}
+      try{app=CoastSession.restore(maintenanceConfig,saved);planOnLoad=saved.channelPlan;}
       catch{failed=true;app=await beginHeights();}
     }else app=await beginHeights();
   }else if(preview==='first'){
@@ -61,6 +63,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const save=store.read<CoastSave>();
     if(!save&&!poleAware)legacy=[1,2].some(v=>localStorage.getItem('bor-onsen-coast-v'+v+(seed===undefined?'':'-'+seed))!==null);
     app=save?CoastSession.restore(coastConfig,save):new CoastSession(coastConfig,seed??randomSeed());
+    planOnLoad=save?.channelPlan;
   }catch{
     failed=true;
     app=new CoastSession(coastConfig,seed??randomSeed());
@@ -79,7 +82,13 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const abort=new AbortController(),{signal}=abort;
   let mode=app.setView(terrain||overview&&!app.inside?'map':preview?'first':startMode(opts));
   let guide:Waypoint|undefined;
-  const ground=()=>app.bathHeight??(app.view.elevations.length?surfaceY(app.view,grid.at(app.position),app.position):0);
+  const works=new WaterTools(),sketch=new ChannelSketch();
+  sketch.restore(app.view,planOnLoad);
+  const ground=()=>{
+    const t=grid.at(app.position);
+    return app.bathHeight??(t&&app.view.bridges&&bridgeDeck(app.view.bridges,t.i))??
+      (app.view.elevations.length?surfaceY(app.view,t,app.position):0);
+  };
   let eyeFloor=ground();
   const inland=app.view.elevations.length>0;
   const home=()=>mapHome(grid.width,grid.depth,app.position,ground(),inland);
@@ -119,7 +128,9 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(next?.id!==contact?.id||next?.error!==contact?.error)dirty=true;
     contact=next;brush?.sample(contact);
   };
-  const actionAt=({tile,side}:Hit,alternate=false):CoastAction=>{
+  const actionAt=(hit:Hit,alternate=false):CoastAction=>{
+    const {tile,side}=hit;
+    if(tool==='bridge'||tool==='gate')return works.order(app.view,hit,tool,alternate);
     if(careTool()){
       const p=app.inside??app.view.pools.find(q=>q.shape.cells.some(t=>same(t,tile)));
       const m=p?.maintenance,care=alternate?m?.alternative:m?.next;
@@ -143,6 +154,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       if(shift&&'care' in a&&!a.care){hud.message('这里没有备用操作，请按 F',true);return;}
       command(a);
     }
+    else if(hit&&shift&&(tool==='bridge'||tool==='gate'))command(actionAt(hit,true));
     else if(hit&&shift&&tool==='bucket')command({tool:'bucket',tile:hit.tile,discard:true});
     else if(hit)interact(hit);
     else hud.message(mode==='map'?'请指向岛上的地格':'请稍微低头，瞄准岛上的地面',true);
@@ -158,15 +170,19 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const tile=careTool()&&app.inside?app.inside.door?.water:hover?.tile;
     if(leavingSpring&&(tool!=='bucket'||!tile||!app.view.pools.some(p=>p.source&&p.shape.cells.some(t=>same(t,tile)))))
       leavingSpring=false;
-    guide=pending?pending.destination:mode==='map'||garden?undefined:
-      waypoint(app.view,tool,app.position,focus,road,{hover:tile,delivery,leavingSpring,spot:contact?.id});
+    const planned=tool==='dig'?sketch.next:undefined;
+    guide=pending?pending.destination:mode==='map'||garden?undefined:planned!==undefined?
+      {point:standingPoint(grid.cells[planned]),label:'沟线 · 余 '+sketch.ids.length+' 格'}:waypoint(app.view,tool,app.position,focus,road,{hover:tile,delivery,leavingSpring,spot:contact?.id});
     let reachError:string|undefined;
     if(hover&&(!garden||placing()))reachError=app.reachError(actionAt(hover));
     if(careTool()&&contact?.error)reachError=contact.error;
     if(hover&&garden==='select'&&mode==='first'&&app.tooFar(hover.tile))reachError='距离过远，请先走近';
     blocked=!!reachError;
     const facility=tile&&!pending&&!garden&&tool===fieldTool?app.inspect(tile):undefined;
-    hud.update(app.view,{tool,mode,road,reachError,speed,paused,focus,hover:tile,walking:!!pending,guide,overlay,decoration,turn,garden,stroke,facility,contact});
+    const plan=works.hover(app.view,hover,tool,ids=>app.bridgePreview(ids));
+    renderer.previewWorks({...plan,marks:mode==='map'?sketch.ids:planned!==undefined?[planned]:[]});
+    hud.update(app.view,{tool,mode,road,reachError,sketch:sketch.active,planned:sketch.ids.length,
+      workHint:plan?.text??(sketch.active||planned!==undefined?sketch.text:undefined),speed,paused,focus,hover:tile,walking:!!pending,guide,overlay,decoration,turn,garden,stroke,facility,contact});
     hud.guide(guide,app.position,yaw);
     dirty=false;
   };
@@ -177,7 +193,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       return false;
     }
     try{
-      store.write(app.save());
+      store.write({...app.save(),...sketch.save()});
       if(manual)hud.message('已保存 · 地图编号 '+app.view.seed);
       return true;
     }catch{
@@ -186,6 +202,8 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     }
   };
   const cancel=()=>{
+    sketch.cancel();
+    works.cancel();
     brush=undefined;pending=undefined;drag=undefined;confirmTile=undefined;confirmUntil=0;stroke=[];right=false;
     if(pointer!==undefined&&canvas.hasPointerCapture(pointer))canvas.releasePointerCapture(pointer);
     pointer=undefined;dirty=true;
@@ -232,6 +250,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   updateCameraInput(false);
   hud.dialog.addEventListener('close',()=>look.setPanel(cameraPanel.open||hud.dialog.open||garden==='catalog'),{signal});
   function setGarden(next?:GardenMode){
+    sketch.leave();
     cancel();keys.delete('KeyF');from=undefined;
     garden=next??(mode==='map'?'idle':undefined);
     tool=garden?'lamp':fieldTool;
@@ -257,6 +276,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const transfer=a.tool==='bucket'&&!a.discard?bucketIntent(app.view,a.tile):undefined;
     const result=app.perform(a);
     if(result.ok){
+      if(sketch.next!==undefined)sketch.trim(app.view);
       let message=result.value;
       if(a.tool==='lamp'||a.tool==='move'||a.tool==='build')setGarden();
       if(a.tool!=='service'){
@@ -323,6 +343,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const camera=(next:CoastMode)=>{
     cancel();right=false;mouse=undefined;hover=undefined;keys.clear();
     mode=app.setView(next);
+    if(mode==='first'&&sketch.next!==undefined)fieldTool='dig';
     eyeFloor=ground();
     if(mode==='map'){pan=zoom<=1.12?mapStart():home();look.setField(false);}
     setGarden();
@@ -375,6 +396,13 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   };
   function action(id:string) {
     switch(id){
+      case 'sketch':{
+        if(mode!=='map'||!app.view.waterway||!app.view.source)break;
+        const next=!sketch.active;
+        setGarden();sketch.active=next;
+        hud.message(next?'拖出沟线，回地面再开挖':'收起规划笔');
+        sync();break;
+      }
       case 'move':setGarden('select');break;
       case 'cancel':setGarden();break;
       case 'lens':if(mode!=='map')showPanel(!cameraPanel.open);break;
@@ -479,7 +507,8 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(code==='Escape'){
       // Native dialog cancellation must not consume the key that opens the menu.
       ev.preventDefault();
-      if(pending||confirmTile||stroke.length)cancel();
+      if(pending||confirmTile||stroke.length||works.dragging||sketch.drawing)cancel();
+      else if(sketch.active){sketch.clear();sync();save();}
       else if(garden?garden!=='idle':mode==='map'||tool!==fieldTool)setGarden();
       else menu();
       return;
@@ -491,6 +520,9 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(code==='Digit9')action('move');
     if(code==='KeyQ'&&tool==='lamp')action('turn');
     if(code==='KeyG')action('grid');
+    if(code==='KeyN')action('sketch');
+    if(app.view.waterway&&code==='KeyJ')use('bridge');
+    if(app.view.waterway&&code==='KeyK')use('gate');
     if(code==='KeyR')pointAtGuide();
     if(code==='KeyE')approachGuide(ev.shiftKey);
     if(code==='Space'){ev.preventDefault();action('pause');}
@@ -542,6 +574,15 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(e.button!==0||right||pending)return;
     const h=renderer.pick(e.clientX,e.clientY);
     if(!h){hud.message('请选择岛上的地格',true);return;}
+    if(sketch.active){
+      pointer=e.pointerId;canvas.setPointerCapture(pointer);
+      sketch.start(h.tile);dirty=true;return;
+    }
+    if(tool==='bridge'){
+      if(!app.view.source){hud.message('先到地面开泉，再规划桥面',true);return;}
+      pointer=e.pointerId;canvas.setPointerCapture(pointer);
+      works.start(h.tile);dirty=true;return;
+    }
     if(tool==='road'){
       if(!app.view.source){hud.message('切到第一人称，先挖出泉眼',true);return;}
       if(!roadAllowed(app.view,h.tile)){hud.message('请从空地、坡道或已有道路起铺',true);return;}
@@ -570,6 +611,11 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       panBy(-x*scale,-y*scale/Math.sin(mapTilt));
       return;
     }
+    if(sketch.drawing){
+      const dest=renderer.pick(e.clientX,e.clientY);
+      if(dest){sketch.drag(app.view,dest.tile);dirty=true;}
+      return;
+    }
     if(!stroke.length||tool!=='road')return;
     const dest=renderer.pick(e.clientX,e.clientY);
     if(dest)extendStroke(dest.tile);
@@ -585,10 +631,19 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   },{signal});
   canvas.addEventListener('pointerup',e=>{
     if(e.pointerId!==pointer)return;
+    if(mode==='map'&&sketch.drawing&&e.button===0&&!hud.dialog.open){
+      const dest=renderer.pick(e.clientX,e.clientY);
+      if(dest){sketch.drag(app.view,dest.tile);hud.message(sketch.commit(app.view));save();}
+    }
+    if(mode==='map'&&tool==='bridge'&&works.dragging&&e.button===0&&!hud.dialog.open){
+      const dest=renderer.pick(e.clientX,e.clientY);
+      if(dest)command(actionAt(dest));
+      else hud.message('已取消铺桥');
+    }
     if(mode==='map'&&tool==='road'&&stroke.length&&e.button===0&&!hud.dialog.open){
       const dest=renderer.pick(e.clientX,e.clientY);
       if(dest)extendStroke(dest.tile);
-      const built=new Set(app.view.roads.map(key)),before=built.size;
+      const built=new Set(roadNetwork(app.view)),before=built.size;
       for(const tile of stroke){
         if(built.has(key(tile)))continue;
         const result=command({tool:'road',tile},true);
@@ -608,11 +663,12 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       let budget=dt*(app.view.bucket?coastConfig.balance.water.bucketCarrySpeedMPerSecond:3.6);
       while(budget>0&&pending.points.length){
         const target=pending.points[0],p=app.position,d=sub(target,p),length=gap(p,target);
-        if(length<.001){pending.points.shift();continue;}
-        const step=Math.min(.12,budget,length),next=offset(p,d,step/length);
+        if(!length){pending.points.shift();continue;}
+        const step=Math.min(.12,budget,length),next=step===length?target:offset(p,d,step/length);
         if(!app.move(next.x,next.z,false)){
           cancel();hud.message('路被挡住了，请换个位置走近',true);return;
         }
+        if(step===length)pending.points.shift();
         budget-=step;
       }
       const at=pending.destination;
@@ -679,7 +735,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       drag=hit.tile;
       interact(hit,true);
     }
-    if(hit&&hover?!same(hit.tile,hover.tile)||tool==='entry'&&hit.side!==hover.side:!!hit!==!!hover)dirty=true;
+    if(hit&&hover?!same(hit.tile,hover.tile)||(tool==='entry'||tool==='gate')&&hit.side!==hover.side:!!hit!==!!hover)dirty=true;
     hover=hit;
     if(heights){
       sampleBrush();
@@ -689,7 +745,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(dirty)sync();
     else hud.guide(guide,app.position,yaw);
     renderer.previewDecoration(placing()?hover?.tile:undefined,decoration,turn,blocked);
-    let highlight=hover?.tile;
+    let highlight=tool==='bridge'||tool==='gate'?undefined:hover?.tile;
     if(preview&&cameraPanel.open)highlight=undefined;
     // Ordinary paving or grass is not a pour target. Show a discard tile only
     // while Shift is held, so it cannot be mistaken for a valid basin.

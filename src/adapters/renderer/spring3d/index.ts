@@ -44,37 +44,7 @@ export class SpringScenery {
   private site(s:Shapes,view:SpringView,deep:boolean,partial?:number){
     const {cells}=this.grid;
     const center=(id:number,depth=0)=>point(cells[id].center,this.level(id,depth));
-    if(view.bank!==undefined){
-      const at=center(view.bank);
-      for(const d of [-1,1])s.bar(shift(at,d*.2,.008,-.185),shift(at,d*.2,.008,.185),.032,0x634730);
-      for(const n of [-1,0,1]){
-        s.bar(shift(at,-.26,.019,n*.119),shift(at,.26,.019,n*.119),.068,n?0xb57846:0xca8e54,.068,6);
-        for(const d of [-1,1])s.bar(shift(at,d*.206,.07,n*.119),shift(at,d*.206,.084,n*.119),.014,0x73432d);
-      }
-      const drop=shift(at,0,.087,.031);
-      s.tri(shift(drop,0,0,-.151),shift(drop,-.073,0,0),shift(drop,.073,0,0),0x20676c);
-      s.stack(drop,[[0,.072,0x20676c],[.003,.072,0x20676c],[.006,.05,0xa5ebe1]],10);
-    }
-    this.water.creek(s,this.grid,view,this.level);
-    if(view.stage==='flowing'&&view.source!==undefined){
-      // The turf has been put back. Only the new spring, bank and creek survive above it.
-      const p=center(view.source);
-      const pool=new Shapes();
-      const downstream=view.stream[1]!==undefined?cells[view.stream[1]].center:view.outlet!;
-      const run=point(downstream,p.y).sub(p).normalize();
-      pool.stack(p,[[-.02,.525,0x6c7061],[.044,.5,deep?0xb0684c:0xb8a577],[.046,.45,0xb5ece2],
-        [.051,.413,0x52c4be],[.056,.228,0x3babb5]],14,
-        (v,i)=>{
-          v.x+=.052*Math.sin(i*2);v.z+=.024*Math.cos(i*4.1);
-          // Lower the mineral rim at the actual stream mouth, leaving the crest elsewhere.
-          const d=v.clone().sub(p);
-          if(d.dot(run)>.33&&Math.abs(d.x*run.z-d.z*run.x)<.28)v.y-=.033;
-        });
-      pool.attach(this.root,this.wet);
-      this.water.jet(shift(p,0,.053,0),deep ? .94 : .69,.18);
-      this.water.steam(shift(p,-.144,.21,.028),1.22);
-      return;
-    }
+    if(view.stage==='flowing')return;
     if(!view.rocks.some(r=>r.id===view.hotStone)){
       const p=center(view.hotStone,partial===view.hotStone ? .25 : 0);
       if(deep){

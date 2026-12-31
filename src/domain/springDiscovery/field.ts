@@ -52,6 +52,11 @@ export class SpringField {
     this.#shallow=new SpringDiscovery(grid,this.#site,undefined,soilClues);
   }
 
+  /** 只用来裁决铲子落点，寻龙尺定位之前不查询深层矿床。 */
+  inDeposit(id:number){
+    return (this.#probed?this.#buried!.game:this.#shallow).contains(id);
+  }
+
   snapshot():FieldView {
     const shallow=this.#shallow.snapshot();
     const unlocked=!!this.#buried;
@@ -65,7 +70,7 @@ export class SpringField {
   /** 给植被留出已知操作区，未探定时不能从草木分布读出第二片岩床。 */
   reserved():readonly number[]{
     const {shallow,deep}=this.snapshot();
-    const open=(v:SpringView)=>v.stage==='flowing'?[...v.stream,v.bank!]:
+    const open=(v:SpringView)=>v.stage==='flowing'?(this.#site.manualDrainage?[v.source!]:[...v.stream,v.bank!]):
       [...new Set([v.hotStone,...v.rocks.map(r=>r.id)])];
     return [...open(shallow),...(deep?open(deep):[])];
   }
@@ -89,7 +94,7 @@ export class SpringField {
       const shallow=this.#shallow.snapshot();
       if(shallow.stage!=='flowing')return reject('先打开暖雾泉，获得 1 点研究点');
       const found=deepDeposit(this.grid,this.#site,shallow);
-      if(!found)return reject('没有能同时留出取水岸和溪道的深层岩床');
+      if(!found)return reject(this.#site.manualDrainage?'没有足够的平地探测深泉':'没有能同时留出取水岸和溪道的深层岩床');
       const {puzzle,site,canProbe}=found;
       this.#buried={game:new SpringDiscovery(this.grid,site,puzzle,soilClues),entry:puzzle.hotStone,canProbe};
       return {ok:true,message:'寻龙尺已解锁，顺着尺尖寻找深层泉脉'};
@@ -105,7 +110,7 @@ export class SpringField {
     if(this.#buried)return this.#probed?this.#buried.game.act(action):reject('拿起寻龙尺，先探定深层泉脉');
     const result=this.#shallow.act(action);
     if(result.ok&&action.type==='open'&&this.#shallow.snapshot().stage==='flowing')
-      return {ok:true,message:'暖雾泉开了！获得 1 点研究点，去解锁寻龙尺'};
+      return {ok:true,message:this.#site.manualDrainage?'暖雾泉开了！研究点 +1 · 原坑会蓄水，回填多余处，自己挖沟通海':'暖雾泉开了！获得 1 点研究点，去解锁寻龙尺'};
     return result;
   }
 }

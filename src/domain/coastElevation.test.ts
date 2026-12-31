@@ -272,8 +272,9 @@ it('高地池按实面积计水，站台取道登顶，灵客来回和入账都�
   expect([...stages]).toEqual(['waiting','walking','bathing','returning','boarding']);
   expect(app.view.paid).toBeGreaterThan(0);
   expect(app.view.departed).toBeGreaterThan(0);
-  const {drawn,spill,reserve,bucket,pools}=app.view;
-  expect(drawn).toBe(spill+reserve+bucket+pools[0].volume);
+  const {drawn,spill,reserve,bucket,pools,waterway}=app.view;
+  expect(waterway!.stored).toBeGreaterThan(0);
+  expect(drawn).toBeCloseTo(spill+reserve+bucket+pools[0].volume+waterway!.stored,7);
   const saved=app.save();
   expect(CoastSession.restore(config,structuredClone(saved)).view).toEqual(app.view);
   expect(()=>CoastSession.restore(config,{...saved,layout:undefined})).toThrow('地块编号');

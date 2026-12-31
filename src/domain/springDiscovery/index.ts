@@ -37,22 +37,24 @@ export class SpringDiscovery {
     this.#puzzle=puzzle;
   }
 
+  contains(id:number){return this.#puzzle.ids.includes(id);}
+
   snapshot():SpringView {
     const {ids,hotStone,source,rock,kind}=this.#puzzle;
     const profile=kind==='ember'?ember:mist;
     const rocks=ids.filter(id=>this.#exposed.has(id)).map(id=>rock(id,this.#exposed));
     const frontier=new Set(rocks.flatMap(r=>r.edges));
     if(!this.#exposed.has(hotStone))frontier.add(hotStone);
-    const route=this.#flow??(this.#strokes===2?creek(this.grid,source,this.site):undefined);
+    const route=this.#flow??(!this.site.manualDrainage&&this.#strokes===2?creek(this.grid,source,this.site):undefined);
     return {
-      stage:this.#flow?'flowing':this.#confirmed?'opening':rocks.length===ids.length?'choose':'dig',
+      stage:this.#strokes===3?'flowing':this.#confirmed?'opening':rocks.length===ids.length?'choose':'dig',
       hotStone,total:ids.length,digs:this.#digs,rocks,frontier:[...frontier],
       marked:this.#marked,excluded:[...this.#excluded],contradiction:this.#contradiction,
       firstTry:this.#firstTry,attempts:this.#attempts,
       strokes:this.#strokes,source:this.#confirmed?source:undefined,
       stream:route?[...route.path]:[],outlet:route?{...route.outlet}:undefined,
       streamLengthM:(route?.mm??0)/1000,bank:route?.bank,
-      ...profile,reward:this.#flow?profile.practiceReward:0,
+      ...profile,reward:this.#strokes===3?profile.practiceReward:0,
     };
   }
 
@@ -60,7 +62,7 @@ export class SpringDiscovery {
   act({type,id}:SpringAction):SpringResult {
     if(!Number.isSafeInteger(id))return reject('请对准地块');
     const deep=this.#puzzle.kind==='ember';
-    if(this.#flow)return reject(deep?'赤晶泉已经开了':'暖雾泉已经开了');
+    if(this.#strokes===3)return reject(deep?'赤晶泉已经开了':'暖雾泉已经开了');
     if(this.#confirmed)return type==='open'?this.open(id):reject('已经定眼，回到泉盖前继续开泉');
     const view=this.snapshot();
     const here=view.rocks.find(r=>r.id===id);
@@ -138,6 +140,11 @@ export class SpringDiscovery {
     if(!this.#strokes){
       this.#strokes=1;
       return accept('挑开了盖缝里的泥，第二铲撬走卡石');
+    }
+    if(this.site.manualDrainage){
+      this.#strokes++;
+      if(this.#strokes===2)return accept('卡石已松，第三铲掀盖。原坑会蓄水，留好出水方向');
+      return accept('赤晶泉开了！旧坑会蓄水，回填多余处，沿低地挖沟通海');
     }
     const route=creek(this.grid,id,this.site);
     if(this.#strokes===1){

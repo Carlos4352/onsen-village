@@ -1,3 +1,6 @@
+import {bridgeCrossing} from '../domain/islandWorks';
+import {bridgeFooting} from '../domain/tileBridgeShape';
+import {bridgeDeck} from '../domain/tileBridge';
 import {Coast,tools,type CoastAction,type CoastView} from '../domain/coast';
 import {baseY,canCross,groundY,rampAt} from '../domain/coastElevation';
 import type {CoastConfig} from '../domain/coastGuests';
@@ -18,6 +21,8 @@ export interface CoastSave {
   seed:number;
   tick:number;
   actions:{tick:number;action:CoastAction}[];
+  /** Optional map annotation. It never executes or participates in replay. */
+  channelPlan?:number[];
   position:Vec2;
 }
 export const maintenanceKey='bor-onsen-coast-heights-maintenance-v4';
@@ -33,7 +38,7 @@ export function mapRestriction(tool:CoastAction['tool']|'inspect',terrainReview=
     case 'brush':return '切到第一人称，走近后清理';
     case 'inspect':return '切到第一人称，走近后查看';
     case 'service':return '切到第一人称后调整迎客状态';
-    case 'build':case 'entry':case 'lamp':case 'move':case 'road':return;
+    case 'gate':case 'bridge':case 'build':case 'entry':case 'lamp':case 'move':case 'road':return;
     default:return '俯视只能建造、移动和铺路';
   }
 }
@@ -42,7 +47,8 @@ const lowestStep=-.5;
 
 export function walkable(view:CoastView,reserved?:ReadonlySet<string>){
   const blocked=new Set([...view.lamps,...view.pools.flatMap(p=>p.shape.cells),
-    ...view.holes.filter(p=>p.height<lowestStep)].map(key));
+    ...view.holes.filter(p=>p.height<lowestStep&&(!view.bridges||bridgeDeck(view.bridges,p.i)===undefined)),
+    ...(view.bridges?.tiles.filter(p=>!p.walkable).map(p=>view.grid.cells[p.id].id)??[])].map(key));
   return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t))&&!reserved?.has(key(t));
 }
 
@@ -89,7 +95,7 @@ export function approach(view:CoastView,from:Vec2,target:Tile,range:number,reser
       }
       return path.reverse();
     }
-    for(const n of grid.adjacent(t))if(!back.has(key(n))&&allowed(n)&&canCross(view,t,n)) {
+    for(const n of grid.adjacent(t))if(!back.has(key(n))&&allowed(n)&&canCross(view,t,n)&&bridgeCrossing(view.bridges,t,n)) {
       queue.push(n);back.set(key(n),t);
     }
   }
@@ -107,6 +113,7 @@ export class CoastSession {
   setView(mode:CoastMode){this.playerMode=mode;return mode;}
   get view(){return this.current;}
   get position(){return this.location;}
+  bridgePreview(ids:readonly number[]){return this.sim.works?.preview(ids,this.location);}
   get inside(){return this.view.pools.find(p=>p.maintenance?.inside);}
   get bathHeight(){
     const p=this.inside,f=p?.maintenance?.floor;
@@ -127,7 +134,7 @@ export class CoastSession {
     this.location=grid.adjacent(station).map(t=>standingPoint(grid.cell(t))).sort((a,b)=>a.x-b.x)[0];
   }
   private exits(tile:Tile){
-    return this.view.grid.adjacent(tile).filter(t=>this.allowed(t)&&canCross(this.view,tile,t));
+    return this.view.grid.adjacent(tile).filter(t=>this.allowed(t)&&canCross(this.view,tile,t)&&bridgeCrossing(this.view.bridges,tile,t));
   }
   private refresh() {
     const last=this.current;
@@ -143,6 +150,9 @@ export class CoastSession {
       this.allowed=walkable(this.current);
       // Excavating under the player must not trap them or put them in a wall.
       const at=this.current.grid.at(this.location);
+      if(at&&this.allowed(at)&&!bridgeFooting(this.view.grid,this.view.bridges,at,this.location)){
+        this.location=standingPoint(this.view.grid.cell(at));
+      }
       if(!this.allowed(at)) {
         const {grid,station}=this.current;
         const options=at&&this.current.elevations.length?this.exits(at).map(t=>standingPoint(grid.cell(t))):
@@ -155,7 +165,7 @@ export class CoastSession {
   move(x:number,z:number,manual=true) {
     if(this.playerMode==='map')return false;
     const next={x,z},{grid}=this.view,tile=grid.at(next);
-    if(!tile)return false;
+    if(!tile||!bridgeFooting(grid,this.view.bridges,tile,next))return false;
     const inside=this.sim.occupiedBath;
     if(this.view.maintenance&&(inside||!this.allowed(tile))){
       const at=grid.at(this.location);
@@ -181,7 +191,8 @@ export class CoastSession {
     if(this.view.elevations.length){
       const at=grid.at(this.location);
       if(!at)return false;
-      if(!same(at,tile)&&(!grid.cell(at).sides.includes(tile)||!canCross(this.view,at,tile)))return false;
+      if(!same(at,tile)&&(!grid.cell(at).sides.includes(tile)||!canCross(this.view,at,tile)||
+        !bridgeCrossing(this.view.bridges,at,tile)))return false;
     }
     this.location=next;
     return true;
@@ -215,6 +226,7 @@ export class CoastSession {
   private checkAction(action:CoastAction,checkSetupDistance:boolean):string|undefined {
     if(!action||typeof action!=='object')return '工具无效';
     if(this.playerMode==='map'){
+      if('remove' in action)return mapRestriction('erase');
       const reason=mapRestriction(action.tool,this.terrainReview);
       if(reason)return reason;
     }
@@ -244,12 +256,24 @@ export class CoastSession {
     }
     if(this.sim.occupiedBath)return '请先沿平岸走出温泉';
     const field=this.playerMode?this.playerMode==='first':checkSetupDistance;
+    if(field&&action.tool==='bridge'&&action.span?.some(id=>id!==action.tile.i))return '按 M 俯视拖动，可一次铺多格桥';
     if(field||action.tool==='bucket'){
       const far=this.tooFar(action.tile)?action.tile:action.tool==='move'&&this.tooFar(action.from)?action.from:undefined;
       if(far)return distance(this.location,this.view.grid.center(far))>this.reach?
         '距离过远，请先走近':'前方有高差，请沿坡道走近';
     }
     if(this.playerMode){
+      if(action.tool==='bridge'&&!action.remove&&(!action.span||Array.isArray(action.span))){
+        const span=action.span??[action.tile.i];
+        if(span.length<=this.view.grid.cells.length){
+          const plan=this.bridgePreview(span);
+          if(plan&&!plan.ok)return plan.message;
+        }
+      }
+      if(action.tool==='bridge'&&action.remove||action.tool==='dig'){
+        const unsafe=this.sim.works?.unsafeEdit(action.tile.i,this.view.grid.at(this.location),action.tool==='dig');
+        if(unsafe)return unsafe;
+      }
       if(action.tool==='lamp'||action.tool==='move')return this.decorationError(action.tile,action.tool==='move'?action.from:undefined);
       if(action.tool==='build'){
         const at=this.view.grid.at(this.location);
@@ -317,7 +341,9 @@ export class CoastSession {
     }
     // Restore a verified standing point, not a movement from the station.
     if(!save.position||!Number.isFinite(save.position.x)||!Number.isFinite(save.position.z)||
-      !session.allowed(session.view.grid.at(save.position)))throw Error('存档位置异常');
+      !session.allowed(session.view.grid.at(save.position))||
+      !bridgeFooting(session.view.grid,session.view.bridges,session.view.grid.at(save.position)!,save.position))
+      throw Error('存档位置异常');
     session.location={...save.position};
     return session;
   }

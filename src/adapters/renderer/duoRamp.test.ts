@@ -68,6 +68,64 @@ function checkPaving(road:Surface){
   }
 }
 
+it('同深度连续开挖时只分流选中的坑底，兼容全部和不分流',()=>{
+  const seed=1,grid=coastGrid(seed,terraceConfig.coast.grid),dual=new DualGrid(grid,'junctions');
+  const tile=grid.cells[24].id,other=grid.adjacent(tile)[0];
+  const dug=new Set([tile.i,other.i]);
+  const states=dual.resolve(t=>dug.has(t.i)?'dug':'land');
+  const paint=new Map(grid.cells.map(({id})=>[key(id),{
+    height:(dug.has(id.i)?-.25:0)-turfDrop,color:0x956041,tint:1}]));
+  for(const split of [false,true,new Set<number>(),new Set([tile.i,grid.station.i])]){
+    const {deck,edge}=new DuoSurface(source,grid,states,paint,seed,false,[],split).build();
+    try{
+      inspect([deck,edge],true);
+      const group=deck.groups.find(g=>g.materialIndex===1),index=deck.index!.array;
+      if(!split||typeof split!=='boolean'&&!split.size){expect(group).toBeUndefined();continue;}
+      const p=deck.getAttribute('position'),owners=new Set<number>();
+      for(let i=0;i<index.length;i+=3){
+        const a=index[i],b=index[i+1],c=index[i+2];
+        if(p.getY(a)>-.2)continue;
+        const id=grid.at({x:(p.getX(a)+p.getX(b)+p.getX(c))/3,z:(p.getZ(a)+p.getZ(b)+p.getZ(c))/3})!.i;
+        const selected=i>=group!.start&&i<group!.start+group!.count;
+        expect(selected).toBe(split===true||split.has(id));
+        if(selected)owners.add(id);
+      }
+      expect(owners).toEqual(split===true?dug:new Set([tile.i]));
+    }finally{deck.dispose();edge.dispose();}
+  }
+});
+
+it('一至四铲穿过坡侧的折点，圆角封闭并保持土色和草色分开',()=>{
+  const grid=coastGrid(1,terraceConfig.coast.grid),dual=new DualGrid(grid,'junctions');
+  const relief=islandRelief(grid),ramp=relief.ramps[130]!;
+  const bank=grid.cells[133].id;
+  for(let depth=0;depth<=4;depth++){
+    const tiles=dual.resolve(t=>t===bank&&depth?'dug':'land');
+    const paint=new Map(grid.cells.map(({id})=>[key(id),{
+      height:baseY(relief,id)-(id===bank?depth*.25:0)-turfDrop,
+      color:id===bank&&depth?0x956041:0x5db247,tint:1}]));
+    const {deck,edge}=new DuoSurface(source,grid,tiles,paint,1,false,relief.ramps,new Set([133])).build();
+    try{
+      inspect([deck,edge],true);
+      // P133's original lower corner was a bare, vertical knife edge.
+      // It must not survive the convex turn above the downhill landing.
+      if(depth<2){
+        const v=ramp.points[3],p=edge.getAttribute('position');
+        let nearest=Infinity;
+        for(let i=0;i<p.count;i++)nearest=Math.min(nearest,Math.hypot(p.getX(i)-v.x,p.getZ(i)-v.z));
+        expect(nearest).toBeGreaterThan(.015);
+      }
+      if(!depth)continue;
+      const soil=deck.groups.find(g=>g.materialIndex===1)!;
+      const rgb=deck.getAttribute('color'),index=deck.index!.array;
+      for(let i=soil.start;i<soil.start+soil.count;i++){
+        const id=index[i];
+        expect(rgb.getX(id)).toBeGreaterThan(rgb.getY(id));
+      }
+    }finally{deck.dispose();edge.dispose();}
+  }
+});
+
 it('坡侧碰到水池，断面只封到坡高与池沿相交的位置',()=>{
   const a={x:0,z:0},b={x:1,z:0},wall=new Surface();
   wall.taper(a,b,.2,.2,0,.8);
@@ -94,6 +152,39 @@ it('坡口铺路后石板旁的草色在平台和角件之间连续',()=>{
     expect(road.pos.length).toBeGreaterThan(0);
     new LawnDetail().apply(deck,view,road.footprints,new Batch(kit),edge);
     inspect([deck,edge],true);
+    const top=new Map<string,number>();
+    const at=(mesh:BufferGeometry,i:number)=>new Vector3().fromBufferAttribute(mesh.getAttribute('position'),i).toArray().join();
+    for(let i=0;i<deck.getAttribute('position').count;i++)top.set(at(deck,i),i);
+    let slopes=0;
+    for(let i=0;i<edge.getAttribute('position').count;i++){
+      if(edge.getAttribute('tangent').getW(i)>=0||edge.getAttribute('normal').getY(i)===1)continue;
+      const j=top.get(at(edge,i));
+      expect(j).toBeDefined();
+      for(const name of ['normal','tangent','uv1','color']){
+        const a=edge.getAttribute(name),b=deck.getAttribute(name);
+        for(let k=0;k<a.itemSize;k++)expect(a.getComponent(i,k)).toBe(b.getComponent(j!,k));
+      }
+      slopes++;
+    }
+    expect(slopes).toBeGreaterThan(20);
+    // Follow a rock course through its changing height. Closing a loop
+    // may add a whole number of UV repeats but never a fractional step.
+    const joints=new Set(view.ramps.flatMap(r=>r?r.points.map(p=>Math.fround(p.x)+'/'+Math.fround(p.z)):[]));
+    const p=edge.getAttribute('position'),uv=edge.getAttribute('uv1'),n=edge.getAttribute('normal');
+    const runs=new Map<string,number>();
+    let joins=0;
+    for(let i=0;i<p.count;i++){
+      const xz=p.getX(i)+'/'+p.getZ(i);
+      if(!joints.has(xz)||n.getY(i)!==0||Math.abs(uv.getY(i)+p.getY(i)/1.3)>1e-5)continue;
+      const id=xz+'/'+p.getY(i)+'/'+n.getX(i)+'/'+n.getZ(i);
+      const u=runs.get(id);
+      if(u!==undefined){
+        const repeat=uv.getX(i)-u;
+        expect(repeat).toBeCloseTo(Math.round(repeat),4);joins++;
+      }
+      runs.set(id,uv.getX(i));
+    }
+    expect(joins).toBeGreaterThan(20);
   }finally{kit.dispose();deck.dispose();edge.dispose();}
 });
 
@@ -124,8 +215,9 @@ for(const seed of seeds)it('地图 '+seed+' 的草坡、路板和开挖断面使
       expect(approach.footprints.some(f=>f.points.includes(p))).toBe(true);
     }
   }
-  for(const mode of ['草坡','浅挖','深挖','池岸']){
-    const holes=grid.cells.map(({id})=>rampAt(view,id)||mode==='草坡'?0:
+  const sides=new Set(ramps.flatMap(r=>grid.adjacent(r.tile).filter(t=>t!==r.low&&t!==r.high)));
+  for(const mode of ['草坡','侧挖','浅挖','深挖','池岸']){
+    const holes=grid.cells.map(({id})=>rampAt(view,id)||mode==='草坡'?0:mode==='侧挖'?(sides.has(id)?-.25:0):
       -.25*(mode==='浅挖'?3*(relief.elevations[id.i]>0?1:0):(id.i*7+seed)%13));
     const pool=(i:number)=>mode==='池岸'&&!view.ramps[i]&&i%4===0;
     const junctions=dual.resolve(t=>pool(t.i)?'pool':holes[t.i]?'dug':'land');

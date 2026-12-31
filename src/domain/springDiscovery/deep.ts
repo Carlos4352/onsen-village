@@ -37,9 +37,10 @@ function lids(grid:IslandGrid,ids:number[]){
 /** 浅泉出水后才落第二片岩床。避开旧溪、站台、坡口和第一眼的干岸。 */
 export function deepDeposit(grid:IslandGrid,site:SpringSite,shallow:SpringView){
   const {cells,station,survey,seed}=grid;
-  if(shallow.bank===undefined||shallow.source===undefined)return;
-  const bank=cells[shallow.bank],first=cells[shallow.source];
-  const occupied=new Set([...shallow.stream,shallow.bank,...survey.map(t=>t.i)]);
+  const start=site.manualDrainage?shallow.source:shallow.bank;
+  if(start===undefined||shallow.source===undefined)return;
+  const bank=cells[start],first=cells[shallow.source];
+  const occupied=new Set([...shallow.stream,start,...survey.map(t=>t.i)]);
   const blocked=(id:number)=>occupied.has(id)||!!site.blocked?.(id);
   const canWalk=(id:number)=>!shallow.stream.includes(id)&&(site.canWalk?.(id)??!site.blocked?.(id));
   const deepSite={...site,blocked,canWalk,protectedBank:shallow.bank};
@@ -63,7 +64,7 @@ export function deepDeposit(grid:IslandGrid,site:SpringSite,shallow:SpringView){
   // 开泉时可能站在盖旁的任意一侧。浅溪可以涉过，不能让尺尖指向坡道侧壁。
   const near=new Set([...survey,...grid.adjacent(first.id)].map(t=>t.i));
   const stands=[...near].filter(i=>ground.has(i)).map(i=>cells[i].center);
-  const allowed=new Set([...ground].filter(id=>id!==station.i&&!blocked(id)&&!cells[id].fan?.boundary));
+  const allowed=new Set([...ground].filter(id=>id!==station.i&&!blocked(id)&&!site.excavated?.(id)&&!cells[id].fan?.boundary));
   const draw=(key:string)=>variation(seed,'ember/2/'+key)/0x100000000;
   // 优先在约六米外的同层草地。尺尖直指入口，不把玩家引往对岸崖脚。
   const locations=[...allowed].map(id=>({
@@ -82,7 +83,7 @@ export function deepDeposit(grid:IslandGrid,site:SpringSite,shallow:SpringView){
     }
     const order=caps.slice().sort((a,b)=>draw('cap/'+a)-draw('cap/'+b));
     for(const source of order){
-      if(!creek(grid,source,deepSite))continue;
+      if(!site.manualDrainage&&!creek(grid,source,deepSite))continue;
       const [crystalOnly,jetOnly]=order.filter(v=>v!==source);
       const puzzle:SpringPuzzle={
         kind:'ember',ids,hotStone:id,source,

@@ -41,7 +41,7 @@ export interface Chip {
 /** 碎片为有偏斜的短切面，尺寸按最长边的米数给出。 */
 export function chip(x:number,z:number,width:number,rng:()=>number,edge=false):Chip{
   const angle=rng()*Math.PI*2;
-  const tint=Math.floor(edge?66+60*rng():108*rng());
+  const tint=Math.floor(edge?90+36*rng():28+96*rng());
   return {x:x*density,z:z*density,radius:width*.5*density,aspect:1/(.36+.5*rng()),
     cos:Math.cos(angle),sin:Math.sin(angle),skew:rng()*.38-.19,tint:tint+(rng()<.48?128:0)};
 }
@@ -72,14 +72,15 @@ function scatter(bx:number,bz:number,seed:number){
   const random=sequence(bx,bz,seed^0xba31);
   const stones:Chip[]=[];
   const x=()=>(bx+random())*block/density,z=()=>(bz+random())*block/density;
-  for(let i=0;i<9;i++)stones.push(chip(x(),z(),.008+random()*.018,random));
-  if(random()<.52)stones.push(chip(x(),z(),.04+random()**2*.07,random));
-  if(random()<.64){
+  for(let i=0;i<19;i++)stones.push(chip(x(),z(),.014+random()*.025,random));
+  // 每半米见几枚半埋的大碎石，小片在其周围成簇，避免整格白点均匀铺满。
+  for(let i=0;i<3;i++)stones.push(chip(x(),z(),.045+random()**1.6*.064,random));
+  for(let i=0,n=random()<.6?2:1;i<n;i++){
     const cx=x(),cz=z(),angle=random()*Math.PI,dx=Math.cos(angle),dz=Math.sin(angle);
-    const count=6+Math.floor(random()*14);
+    const count=9+Math.floor(random()*12);
     for(let n=0;n<count;n++){
       const u=(random()-.5)*.33,v=(random()-.5)*.15;
-      stones.push(chip(cx+u*dx-v*dz,cz+u*dz+v*dx,.012+random()**2*.043,random));
+      stones.push(chip(cx+u*dx-v*dz,cz+u*dz+v*dx,.018+random()**1.6*.054,random));
     }
   }
   return stones;

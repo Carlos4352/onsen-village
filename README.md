@@ -1,6 +1,8 @@
 # BOR 温泉乡
 
-**第一人称探泉**　打开 [开始游戏.html](开始游戏.html)，选「探泉实地试玩」。先对准热石按 F，沿白岩边揭土。开出浅泉后按 T，花 1 点研究点解锁寻龙尺，去找没有地表热石的深泉。[操作和两道题](docs/gameplay/spring-discovery/field-3d.md)
+**第一人称探泉**　打开 [开始游戏.html](开始游戏.html)，选「探泉实地试玩」。先对准热石按 F，沿灰白碎砾揭土。开出浅泉后按 T，花 1 点研究点解锁寻龙尺，去找没有地表热石的深泉。[操作和两道题](docs/gameplay/spring-discovery/field-3d.md)
+
+**开泉后自己修水路**　经营局与探泉实地试玩都能按 **M → N** 拖出整条沟线，按 **M** 回地面，逐格 **R** 对准、**E** 走近、**F** 挖。**J** 拖动架桥，**K** 沿沟边或海口装闸。[水位、取水和回填](docs/gameplay/spring-discovery/waterworks.md) · [桥头和桥身](docs/gameplay/spring-discovery/bridges.md) · [坡面收口](docs/terrain-map/slope-joins.md)
 
 **平面练习**　打开 [开始游戏.html](开始游戏.html)，选「围岩探泉」。点热石，沿坑边的白岩揭土。等九格岩面全部露出，结合暖砂和水槽选盖，插签后单独确认。选错可以重试。首眼用[策划例题](docs/gameplay/spring-discovery/excavation.md)，「换一局」可试其他岛。练习独立运行，不写经营进度。
 
@@ -45,7 +47,7 @@
 
 [下一位负责人从这里接手](docs/gameplay/handoff.md) · [玩法循环](docs/gameplay/outdoor-loop.md) · [多人接待](docs/gameplay/outdoor-guests.md) · [第一人称复查](docs/gameplay/field-review.md) · [身高和视场角调研](docs/gameplay/camera-research.md)
 
-在一座有凹湾的海岛上找泉、砌池、造路、等海上列车送来灵客。地图由随机配对的三角网细分成不规则四边格，再生成有高差的对偶地块。池岸沿真实格边生成，同一池的边沿与梯口前要同高。经营局按热土与轰鸣探泉，暂不模拟地表自由流动。
+在一座有凹湾的海岛上找泉、砌池、造路、等海上列车送来灵客。地图由随机配对的三角网细分成不规则四边格，再生成有高差的对偶地块。池岸沿真实格边生成，同一池的边沿与梯口前要同高。经营局按热土与轰鸣探泉。开泉后原坑蓄水，满了会漫到草地。
 
 本地需要 Node 22。运行 `npm ci` 和 `npm run dev`，打开终端显示的地址。默认优先 WebGPU。地址后加 `?backend=webgl2&quality=low` 可强制使用 WebGL 2。线上版本以实际部署为准。
 

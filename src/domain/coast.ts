@@ -1,3 +1,4 @@
+import {IslandWorks,bridgeCrossing,type WorkOrder} from './islandWorks';
 import { Terrain } from './terrain';
 import {BathCare,type CareOp,type BathConditions} from './coastMaintenance';
 import {planBathAccess,type BathAccess} from './coastWashFloor';
@@ -17,10 +18,10 @@ import {baseY,canCross,islandRelief,rampAt,type Ramp} from './coastElevation';
 import {DualGrid,type DualState,type DualTile} from './dualGrid';
 import {entrances,fitBanks,type Landing} from './quadFit';
 
-export const tools = ['dig','build','bucket','road','erase','entry','lamp','brush'] as const;
+export const tools = ['dig','build','bucket','road','erase','entry','lamp','brush','bridge','gate'] as const;
 export {bucketIntent,bucketPreview} from './coastWater';
 export type CoastTool = typeof tools[number];
-type ToolAction={tool:CoastTool;tile:Tile;side?:number;decoration?:DecorationId;turn?:number;discard?:boolean;positionOnly?:true;care?:CareOp;patch?:number};
+type ToolAction={tool:CoastTool;tile:Tile;side?:number;edge?:string;span?:readonly number[];remove?:true;decoration?:DecorationId;turn?:number;discard?:boolean;positionOnly?:true;care?:CareOp;patch?:number};
 export type CoastAction =
   | { tool:'move'; from:Tile; tile:Tile; turn:number }
   | ToolAction
@@ -98,6 +99,7 @@ export class Coast {
   private pools:Pool[]=[];
   private nextId=1;
   private readonly water:CoastWater;
+  readonly works?:IslandWorks;
   private discovered?:number;
   private revision=0;
   private open=true;
@@ -112,6 +114,7 @@ export class Coast {
     const relief=flatFixture?{elevations:[],ramps:[]}:islandRelief(this.grid);
     this.elevations=relief.elevations;
     this.ramps=relief.ramps;
+    if(this.grid.primal)this.works=new IslandWorks(this.grid,this.elevations,this.ramps);
     this.water=new CoastWater(config.maintenance?.bucketL??bucketCapacity(this.grid,b.water.poolTargetDepthM,c.bucketStepL),b.spring.quality);
     this.dual=new DualGrid(this.grid);
     if(this.grid.primal)this.junctions=new DualGrid(this.grid,'junctions');
@@ -160,10 +163,11 @@ export class Coast {
     const fixed=p.care?.working||p.care?.inside?p.door?.id:p.pinned;
     const allowed=all.filter(e=>(!fixed||e.id===fixed)&&!this.lamps.has(key(e.dry))&&this.land.heightAt(e.dry)===0);
     const roads=new Set(this.roads.keys());
+    for(const t of this.works?.bridges.tiles??[])if(t.walkable)roads.add(key(this.grid.cells[t.id].id));
     // Only the selected entrance needs a walk graph. Discard inaccessible
     // candidates in route order without flooding the basin for every edge.
     for(;;){
-      const route=roadRoute(station,roads,allowed,t=>this.grid.adjacent(t).filter(next=>canCross(this,t,next)));
+      const route=roadRoute(station,roads,allowed,t=>this.grid.adjacent(t).filter(next=>canCross(this,t,next)&&bridgeCrossing(this.works?.bridges,t,next)));
       const door=route?.door??allowed.find(e=>roads.has(key(e.dry)))??allowed[0];
       const access=p.care&&door?this.plan(p.shape,door):undefined;
       if(!p.care||!door||access){
@@ -174,7 +178,21 @@ export class Coast {
       allowed.splice(allowed.indexOf(door),1);
     }
   }
+  private updateBeds(){
+    if(!this.works)return;
+    const spring=this.config.balance.spring,holes:{i:number;height:number}[]=[];
+    const blocked=[...this.lamps.values(),...this.pools.flatMap(p=>p.shape.cells)].map(t=>t.i);
+    for(const {id} of this.grid.cells){
+      const height=this.land.heightAt(id)!;
+      if(height<0&&!this.at(id))holes.push({i:id.i,height});
+    }
+    const lining=this.pools.find(p=>this.onSource(p))?.shape.cells.map(t=>t.i);
+    this.works.terrain(holes,this.discovered===undefined?[]:[
+      {id:this.source.i,flowLPerTick:spring.initialFlowLPerMinute,temperatureC:spring.temperatureC,...(lining?{lining}:{})}
+    ],blocked,[...this.roads.values()].map(t=>t.i));
+  }
   private changed(tile?:Tile) {
+    if(tile)this.updateBeds();
     for(const p of this.pools)if(!this.guests.uses(p.bath.id))this.connects(p);
     this.revision++;
     if(tile)this.edits.set(key(tile),tile);
@@ -215,10 +233,11 @@ export class Coast {
     const b=this.config.balance;
     const result=this.land.dig(t,b.terrain.digRateM3PerMinute);
     if(!result.ok) return err('挖到基岩了，换一格或回填');
+    if(result.value.discoveredSpring)this.discovered=this.clock;
     this.changed(t);
     if(result.value.discoveredSpring) {
-      this.discovered=this.clock;
       this.water.discover();
+      if(this.works)return ok('泉水喷涌！5 回填多余坑，1 自己挖沟通海 · 3 取水');
       return ok(this.config.maintenance?'泉水喷涌！按 2 砌池，再用 3 逐桶提水':'泉水喷涌！原地砌池会自动蓄水，也可用木桶取水');
     }
     return ok(this.soilHint(t));
@@ -229,7 +248,8 @@ export class Coast {
   private soilHint(t:Tile) {
     const b=this.config.balance, h=this.land.heightAt(t)!;
     const remaining=Math.ceil((h-b.spring.discoveryDepthM)/b.terrain.digRateM3PerMinute);
-    const hint=same(t,this.source)?'脚下轰鸣，再挖 '+remaining+' 铲':
+    const outside=this.works&&!this.grid.survey.some(s=>same(s,t));
+    const hint=outside?'碎石少，已到探泉区外 · 5 回填':same(t,this.source)?'脚下轰鸣，再挖 '+remaining+' 铲':
       this.hotSoil(t)?'土层烫手，试试邻格':'土层凉，换一格试试';
     return '已挖 '+(-h).toFixed(2)+' 米 · '+(this.discovered===undefined?hint:
       h<=-b.water.poolTargetDepthM?'深度已够，按 2 查看池岸':'继续挖至 '+b.water.poolTargetDepthM+' 米');
@@ -305,6 +325,10 @@ export class Coast {
     }
     if(this.discovered===undefined)return err('先在探泉区挖出泉眼');
     if(this.water.carried&&p?.care?.fillError)return err(p.care.fillError);
+    if(!p&&!same(t,this.source)&&this.works&&this.water.space>0){
+      const scoop=this.works.water.take(t.i,this.water.space);
+      if(scoop)return this.water.receive(scoop.liters,scoop.temperatureC);
+    }
     return this.water.transfer(same(t,this.source)||!!p&&this.onSource(p),p?.bath);
   }
   private entryPlan(p:Pool,t:Tile,side?:number,positionOnly=false):Result<Landing,string> {
@@ -342,6 +366,7 @@ export class Coast {
     if(rampAt(this,t))return '坡道要留给行人和石路，请把装饰放在平地';
     if(this.discovered===undefined)return '先找到泉眼，避免盖住泉脉';
     if(this.at(t))return '池里不能放置装饰';
+    if(this.works?.bridges.ids.includes(t.i))return '木桥上需要留出通道';
     if((this.lamps.has(key(t))&&(!from||!same(from,t)))||this.roads.has(key(t)))return '此处已有路或装饰，请换一格或在第一人称下拆除';
     if(this.land.heightAt(t)!==0)return '坑上不能放置，请在第一人称下回填';
     if(this.pools.some(p=>p.door&&same(p.door.dry,t)))return '入口前要留出通道';
@@ -364,6 +389,19 @@ export class Coast {
     if(this.occupiedBath&&tool!=='brush')return '检修中，先从梯子上岸';
     if(tool==='bucket')return !action.discard&&this.water.carried?this.at(t)?.care?.fillError:undefined;
     if(tool==='lamp')return;
+    if(tool==='bridge'||tool==='gate'){
+      if(!this.works)return '切到潮见岛高差地形后再施工';
+      if(this.discovered===undefined)return '先挖出泉眼，再规划桥和水闸';
+      if(tool==='bridge'&&action.remove&&this.works.lostDecks(t.i).some(b=>this.guests.blocks(this.grid.cells[b.id].id)))
+        return '灵客还要经过木桥，请等它回站';
+      const check=this.works.act(action as WorkOrder,true);
+      return check.ok?undefined:check.error;
+    }
+    if(this.works?.bridges.ids.includes(t.i)){
+      if(tool==='build')return '请先拆除这里的木桥';
+      if(tool==='dig'&&(this.guests.blocks(t)||this.works.lostDecks(t.i,true).some(b=>this.guests.blocks(this.grid.cells[b.id].id))))
+        return '灵客正在过桥，稍后再挖';
+    }
     const p=this.at(t),k=key(t);
     if(same(t,this.grid.station))return '这里是车站，从旁边一格起铺';
     if((tool==='dig'||tool==='build')&&rampAt(this,t))return slopeWork;
@@ -413,6 +451,8 @@ export class Coast {
     if(('care' in action||'patch' in action)&&(action.tool!=='brush'||!this.config.maintenance))
       return err('检修指令无效');
     if(this.occupiedBath&&action.tool!=='brush'&&action.tool!=='service')return err('检修中，先从梯子上岸');
+    if(('span' in action||'remove' in action||'edge' in action)&&action.tool!=='bridge'&&action.tool!=='gate')
+      return err('桥闸指令无效');
     if('discard' in action&&(action.tool!=='bucket'||typeof action.discard!=='boolean'))return err('倒空木桶指令无效');
     if('positionOnly' in action&&(action.tool!=='entry'||action.positionOnly!==true))return err('梯位指令无效');
     if(action.tool!=='lamp'&&('decoration' in action||action.tool!=='move'&&'turn' in action))return err('请使用装饰工具');
@@ -432,7 +472,7 @@ export class Coast {
       const {decoration}=this.lamps.get(key(from))!;
       this.lamps.delete(key(from));
       this.lamps.set(k,{...t,decoration,turn});
-      this.changed();
+      this.changed(t);
       return ok(decorations[decoration][0]+'已移动');
     }
     if(tool==='lamp'){
@@ -446,11 +486,17 @@ export class Coast {
     if(tool==='bucket')return this.bucket(t,p,action.discard===true);
     const reason=this.targetError(action);
     if(reason)return err(reason);
+    if(tool==='bridge'||tool==='gate'){
+      const result=this.works!.act(action as WorkOrder);
+      if(result.ok)this.changed();
+      return result;
+    }
     if(tool==='erase') {
       if(p)return this.reshape(t,p);
       if(!this.lamps.delete(k)&&!this.roads.delete(k)&&
         !this.land.restore(t,-this.config.balance.terrain.bedrockHeightM).ok)return err('这里已经是平地');
-      this.changed(t);return ok('已恢复地面');
+      const gated=this.works?.water.snapshot().edges.some(e=>e.setting&&(e.a===t.i||e.b===t.i));
+      this.changed(t);return ok(gated?'已恢复地面，相连的闸已拆除':'已恢复地面');
     }
     if(tool==='brush'&&p){
       if(p.care){
@@ -515,7 +561,9 @@ export class Coast {
     this.clock++;
     if(this.discovered!==undefined) {
       const local=this.pools.find(p=>this.onSource(p));
-      this.water.step(this.config.maintenance?0:this.config.balance.spring.initialFlowLPerMinute,local?.bath);
+      const flow=this.config.maintenance&&!this.works?0:this.config.balance.spring.initialFlowLPerMinute;
+      const surplus=this.water.step(flow,this.config.maintenance?undefined:local?.bath,!!this.works);
+      this.works?.water.step(surplus);
       for(const p of this.pools)if(p.care?.stage==='draining')
         this.water.drain(p.care.step(p.bath,p.access,baseY(this,p.shape.cells[0])));
     }
@@ -541,7 +589,9 @@ export class Coast {
       this.edits.clear();
     }
     const source=this.discovered===undefined?undefined:this.source;
+    const waterway=this.works?.water.snapshot(),bridges=this.works?.bridges;
     const network=new Set(this.roads.keys());
+    for(const b of bridges?.tiles??[])if(b.kind==='end')network.add(key(this.grid.cells[b.id].id));
     const roads=Array.from(this.roads.values(),t=>{
       const linked=new Set(network);
       for(const p of this.pools)if(p.door&&same(p.door.dry,t))linked.add(key(p.door.water));
@@ -574,7 +624,7 @@ export class Coast {
     return {tick:this.clock,seed:this.seed,maintenance:this.config.maintenance,grid:this.grid,station:this.grid.station,elevations:this.elevations,ramps:this.ramps,
       revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.grid.survey,holes,
       center,seatAreaM2:c.guests.seatAreaM2,centerRadiusM:c.guests.centerRadiusM,
-      pools,roads,lamps:Array.from(this.lamps.values(),t=>({...t})),...this.water.snapshot(),
+      pools,roads,lamps:Array.from(this.lamps.values(),t=>({...t})),bridges,waterway,...this.water.snapshot(waterway),
       arrived:this.guests.arrived,departed:this.guests.departed,events:this.guests.events(),
       waitReason:this.guests.waitReason,waitPoolId:this.guests.waitPoolId,
       open:this.open,paid:this.guests.paid,missed:0,guests:this.guests.snapshot(),
@@ -616,7 +666,10 @@ export function proposedSeats(v:CoastView,t:Tile):number|undefined {
   return plan?.pool?.busy?undefined:plan?.seats;
 }
 
-const roadObstacles=(v:CoastView)=>[...v.holes,...v.lamps,...v.pools.flatMap(p=>p.shape.cells)];
+export function roadNetwork(v:CoastView){
+  return [...v.roads.map(key),...(v.bridges?.tiles.filter(b=>b.walkable).map(b=>key(v.grid.cells[b.id].id))??[])];
+}
+const roadObstacles=(v:CoastView)=>[...v.holes.filter(h=>!v.bridges?.tiles.some(t=>t.id===h.i&&t.walkable)),...v.lamps,...v.pools.flatMap(p=>p.shape.cells)];
 
 /** A stroke may start or finish on an existing road, including the station. */
 export function roadAllowed(v:CoastView,t:Tile){
@@ -625,7 +678,7 @@ export function roadAllowed(v:CoastView,t:Tile){
 
 function traceRoad(v:CoastView,start:Tile,end:Tile,blocked:ReadonlySet<string>){
   if(blocked.has(key(start))||blocked.has(key(end)))return [];
-  return v.grid.stroke(start,end,(t,from)=>!blocked.has(key(t))&&canCross(v,from,t));
+  return v.grid.stroke(start,end,(t,from)=>!blocked.has(key(t))&&canCross(v,from,t)&&bridgeCrossing(v.bridges,from,t));
 }
 export function roadStroke(v:CoastView,start:Tile,end:Tile){
   return traceRoad(v,start,end,new Set(roadObstacles(v).map(key)));
@@ -635,7 +688,7 @@ export function roadStroke(v:CoastView,start:Tile,end:Tile){
 export function proposeRoad(v:CoastView,pool:CoastView['pools'][number]){
   const doors=pool.manual?(pool.door?[pool.door]:[]):pool.candidates;
   const blocked=new Set(roadObstacles(v).map(key));
-  const built=new Set(v.roads.map(key));
+  const built=new Set(roadNetwork(v));
   const cost=(path:Tile[])=>path.reduce((s,t)=>s+(built.has(key(t))?1:5),0);
   return doors.map(d=>traceRoad(v,v.station,d.dry,blocked))
     .filter(p=>p.length).sort((a,b)=>cost(a)-cost(b))[0]??[];
@@ -647,7 +700,7 @@ export function roadWork(v:CoastView,focus?:Tile) {
   const missing=v.pools.filter(p=>!p.route);
   const pool=missing.find(p=>p.shape.cells.some(t=>focus&&same(t,focus)))??missing[0];
   if(!pool)return;
-  const roads=new Set(v.roads.map(key));
+  const roads=new Set(roadNetwork(v));
   const remaining=proposeRoad(v,pool).filter(t=>!roads.has(key(t)));
   if(remaining.length||!pool.candidates.length)return {pool,remaining};
   const fixed=new Set(v.pools.flatMap(p=>p.shape.cells).map(key));
