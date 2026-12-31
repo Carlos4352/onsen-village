@@ -20,7 +20,9 @@ class BridgeBatch extends Surface {
       const a=Math.PI*(2*i+1)/count;
       return {x:p.x+r*scale*Math.cos(a),z:p.z+r*scale*Math.sin(a),h};
     });
-    let last=ring(-.135,.047);
+    // Leave a 20 mm tenon below the deck. A flush cap would overlap
+    // the deck soffit and flicker when looking up from the stream.
+    let last=ring(-.155,.047);
     const base=last.map(v=>this.vertex(v,y+v.h,0x704432,v.x-p.x+.08,v.z-p.z+.08));
     for(let i=1;i<count-1;i++)this.indices.push(base[0],base[i],base[i+1]);
     const band=(h:number,r:number,color:number)=>{
@@ -54,12 +56,19 @@ class BridgeBatch extends Surface {
     };
     const rim=[row(-half,-.004),row(-half+.008,.009),row(half-.008,.009),row(half,-.004)];
     for(let i=1;i<rim.length;i++)this.quad(rim[i-1][0],rim[i-1][1],rim[i][1],rim[i][0]);
+    for(const s of [start,end]){
+      const cap=(w:number,h:number)=>this.vertex(point(s,w),y+h,0x995d39,w+.08,h+.08);
+      const ends=[cap(-half,-.004),cap(-half+.008,.009),cap(half-.008,.009),cap(half,-.004)];
+      if(s===end)ends.reverse();
+      this.quad(ends[0],ends[1],ends[2],ends[3]);
+    }
     for(const s of [start+.052,end-.052]){
+      const head=this.vertex(point(s,0),y+.012,0x675f4f,.07,.08);
       const stud=Array.from({length:6},(_,i)=>{
         const angle=Math.PI*i/3;
-        return this.vertex(point(s+.012*Math.cos(angle),.012*Math.sin(angle)),y+.011,0x575548,.07+.01*Math.cos(angle),.08+.01*Math.sin(angle));
+        return this.vertex(point(s+.012*Math.cos(angle),.012*Math.sin(angle)),y+.0085,0x575548,.07+.01*Math.cos(angle),.08+.01*Math.sin(angle));
       });
-      for(let i=1;i<5;i++)this.indices.push(stud[0],stud[i+1],stud[i]);
+      for(let i=0;i<stud.length;i++)this.indices.push(head,stud[(i+1)%stud.length],stud[i]);
     }
   }
 
@@ -74,7 +83,7 @@ class BridgeBatch extends Surface {
         p:offset(center,side,width*u/2),h:y+h*v/2,s,
       }));
     };
-    const start=section(.016),end=section(dist-.016);
+    const start=section(.01),end=section(dist-.01);
     for(const [i,p] of start.entries()){
       const j=(i+1)%4;
       const at=(v:typeof p,t:number)=>this.vertex(v.p,v.h,color,v.s,t);

@@ -61,16 +61,22 @@ it('桥面、桥头和栏杆单批绘制。预览与换件释放原几何，并�
     expect(geometry.getAttribute(attr).array.every(Number.isFinite)).toBe(true);
   }
   const pos=geometry.getAttribute('position'),normal=geometry.getAttribute('normal'),index=geometry.index!;
-  let faces=0;
+  let faces=0,underside=0;
   for(let i=0;i<index.count;i+=3){
     const at=(k:number)=>new T.Vector3().fromBufferAttribute(pos,index.getX(i+k));
     if(new T.Triangle(at(0),at(1),at(2)).getArea()<1e-9)throw Error('退化面');
-    if([at(0).y,at(1).y,at(2).y].every(y=>Math.abs(y-.89)<1e-6)){
+    const heights=[at(0).y,at(1).y,at(2).y];
+    if(heights.every(y=>Math.abs(y-.755)<1e-6)){
+      if(normal.getY(index.getX(i))>-.999)throw Error('桥底绕序错误');
+      underside++;
+    }
+    if(heights.every(y=>Math.abs(y-.89)<1e-6)){
       if(normal.getY(index.getX(i))<.999)throw Error('板面绕序错误');
       faces++;
     }
   }
   expect(faces).toBeGreaterThan(12);
+  expect(underside).toBe(faces); // No post end caps coplanar with the deck.
   expect(index.count/3).toBeLessThan(1500);
   const texture=vi.spyOn(material.map!,'dispose'),mat=vi.spyOn(material,'dispose');
   renderer.update(next);
