@@ -1,6 +1,7 @@
 import { scenarioIssues } from '../domain/scenario';
 import coast from '../../data/coast.json';
 import balance from '../../data/balance.json';
+import maintenance from '../../data/maintenance.json';
 import items from '../../data/items.json';
 import scenario from '../../data/scenario.json';
 import staff from '../../data/staff.json';
@@ -8,6 +9,8 @@ import staff from '../../data/staff.json';
 export const coastConfig = {coast, balance} as const;
 /** Both the playable island and the independent survey use this parcel layout. */
 export const terraceConfig = {coast:{...coast,grid:{...coast.grid,quality:'pole-aware-v1'}},balance} as const;
+/** High-relief playtest rules. Other scenarios retain their v3 journal semantics. */
+export const maintenanceConfig={...terraceConfig,maintenance} as const;
 export const content = { balance, items, scenario, staff } as const;
 
 export function validateContent(): void {

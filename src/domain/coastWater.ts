@@ -38,6 +38,7 @@ export class CoastWater {
   private reserve=0;
   private drawn=0;
   private spill=0;
+  private wastewater=0;
   constructor(private readonly capacity:number,private readonly quality:number) {}
   private recharge() {
     const missing=this.capacity-this.reserve;
@@ -50,6 +51,8 @@ export class CoastWater {
     this.drawn+=flow;
     this.spill+=flow-(local?deposit(local,flow,this.quality):0);
   }
+  drain(liters:number){this.wastewater+=liters;}
+  get carried(){return this.bucket;}
   overflow(liters:number){this.spill+=liters;}
   discard(clear:boolean) {
     const reason=discardReason(this.bucket,clear);
@@ -76,12 +79,12 @@ export class CoastWater {
     }
   }
   snapshot() {
-    return {bucket:this.bucket,reserve:this.reserve,drawn:this.drawn,spill:this.spill,
+    return {bucket:this.bucket,reserve:this.reserve,drawn:this.drawn,spill:this.spill,wastewater:this.wastewater,
       bucketCapacity:this.capacity,rechargePerTick:this.capacity};
   }
 }
 
-type Basin={source:boolean;shape:{cells:readonly Tile[]}};
+type Basin={source:boolean;maintenance?:{fillError?:string};shape:{cells:readonly Tile[]}};
 type BucketView<P extends Basin=Basin>={
   source?:Tile;
   bucket:number;
@@ -91,17 +94,19 @@ type BucketView<P extends Basin=Basin>={
 function operationAt<P extends Basin>(v:BucketView<P>,t:Tile) {
   const pool=v.pools.find(p=>p.shape.cells.some(c=>same(c,t)));
   const intent=bucketOperation(v.bucket,v.bucketCapacity,!!pool?.source||!!v.source&&same(v.source,t),!!pool);
-  return {pool,intent};
+  return {pool,intent,reason:intent==='pour'?pool?.maintenance?.fillError:undefined};
 }
 export function bucketIntent(v:BucketView,t:Tile) {
-  return operationAt(v,t).intent;
+  const op=operationAt(v,t);
+  return op.reason?undefined:op.intent;
 }
 
 /** A read-only quote for the exact tile under the crosshair. Reach is checked
  * by the session. A quote of zero means full, or waiting for the well. */
 type MeasuredBasin=Basin & {capacity:number;volume:number;minimum:number};
 export function bucketPreview(v:BucketView<MeasuredBasin> & {reserve:number},t:Tile) {
-  const {pool:p,intent}=operationAt(v,t);
+  const {pool:p,intent,reason}=operationAt(v,t);
+  if(reason)return;
   if(intent==='fill')return {intent,liters:drawable(v.bucket,v.bucketCapacity,v.reserve)};
   if(intent==='pour'&&p){
     const liters=accepted(v.bucket,p.capacity,p.volume);

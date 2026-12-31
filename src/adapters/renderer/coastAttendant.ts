@@ -7,6 +7,7 @@ import type {Vec2} from '../../domain/types';
 // between the actor and the camera hand. Switching tools releases its instances.
 function makeTool(kit:CoastAssets,root:T.Group,tool:CoastTool){
   const b=new Batch(kit);
+  let tufts:T.Group|undefined;
   const metal=0x637683,edge=0xcbd9d4,wood=0xb77a46,cord=0x804028;
   if(tool==='entry'){
     // A sample of the timber ladder.
@@ -47,13 +48,26 @@ function makeTool(kit:CoastAssets,root:T.Group,tool:CoastTool){
         b.draw(kit.bar,cord,0,.514,0,.138,.029,.138);
         b.draw(kit.ring,metal,0,.565,0,.136,.136,.239);
         break;
-      case 'brush':
-        b.box(wood,0,.337,0,.257,.066,.127);
-        for(let i=-3;i<=3;i++)b.box(i%2?0xe3c78b:0xeedcaa,i*.036,.414,0,.031,.099,.112);
+      case 'brush':{
+        // Keep the binding and cedar head rigid. Only the straw beyond
+        // the binding yields when the working end is pressed into a stain.
+        b.draw(kit.bar,0x99562b,0,.282,0,.064,.058,.064);
+        b.box(wood,0,.337,0,.257,.06,.111);
+        b.box(0x76422c,0,.366,0,.25,.012,.103);
+        for(const x of [-.108,.108])b.box(0xd49c51,x,.337,0,.018,.064,.114);
+        tufts=new T.Group();tufts.name='brush_tufts';tufts.position.y=.369;
+        const straw=new Batch(kit);
+        for(let i=-3;i<=3;i++)for(const row of [-1,1]){
+          const h=.092+.005*Math.cos(i*3+row);
+          straw.draw(kit.bar,(i+row)%3?0xe3bd73:0xf4da96,i*.035,h*.5,row*.024,.034,h,.048,0,-i*.029,row*.07);
+        }
+        straw.build(tufts);root.add(tufts);
         break;
+      }
     }
   }
   b.build(root);
+  return tufts;
 }
 
 // The feet define y=0. Keep the model's eyes at the neutral first-person
@@ -136,6 +150,7 @@ export interface AttendantPose {
   first:boolean;
   time:number;
   sinceAction:number;
+  pressing?:boolean;
   shoulderPitch?:number;
   shoulderCamera?:T.PerspectiveCamera;
 }
@@ -156,6 +171,7 @@ export class CoastAttendant {
   private readonly sight=new T.Ray();
   private readonly inverse=new T.Matrix4();
   private readonly implement=new T.Group();
+  private tufts?:T.Group;
   private activeTool?:CoastTool|null;
   private readonly fill:T.Mesh;
   private readonly fpFill:T.Mesh;
@@ -232,16 +248,26 @@ export class CoastAttendant {
       this.activeTool=tool;
       this.wrist.position.set(tool==='bucket'?.066:0,tool==='bucket'?-.016:0,0);
       clearInstances(this.implement);
+      this.tufts=undefined;
       if(tool!==null&&tool!=='bucket'){
-        makeTool(this.kit,this.implement,tool);
+        this.tufts=makeTool(this.kit,this.implement,tool);
         this.implement.traverse(o=>{if(o instanceof T.InstancedMesh)o.material=this.closeTool;});
       }
     }
     const hand=first?this.firstHand:this.body;
     if(this.implement.parent!==hand)hand.add(this.implement);
+    const pressure=pose.pressing?1:dip;
+    if(this.tufts){
+      this.tufts.rotation.z=pressure*(.39+.09*Math.sin(time*14));
+      this.tufts.scale.y=1-.2*pressure;
+      // Carry the grip with the wrist. At full pressure the near edge of the
+      // bristles touches the stain just below the centre of the sight.
+      this.wrist.position.x=first?pressure*(-.075+.016*Math.sin(time*14)):0;
+    }
     if(first){
-      this.implement.position.set(.258,-.241,-.521);
-      this.implement.rotation.set(-.73-.956*dip,0,-.114,'YXZ');
+      this.implement.position.set(.258+(this.tufts?this.wrist.position.x:0),-.241,-.521);
+      this.implement.rotation.set(-.73-(this.tufts ? .23*pressure : .956*dip),0,
+        this.tufts?-.114+.49*pressure:-.114,'YXZ');
       this.implement.scale.setScalar(.826);
     }else{
       this.implement.position.set(...grip);

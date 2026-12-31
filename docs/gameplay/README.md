@@ -4,6 +4,8 @@
 
 [科技树和价格](onsen-progression.md) · [点选前置](onsen-tech-tree.html) · [围岩探泉与试玩入口](spring-discovery/excavation.md#打开围岩探泉) · [早期三案推演](spring-discovery/prototype.html) · [旧版手作小样](onsen-workshop.html) · [池畔手作 3D 试玩和程序接口](workshop-3d/systems.md) · [工位图册和美术清单](workshop-3d/README.md) · [种植、手作和点单的升级选项](workshop-3d/upgrades.md)
 
+**[高差试玩已接入手动清池和换水](bath-maintenance.md)**　从「台地漫游」自己挖池或直接从红牌池开始。下文的多泉、药汤和升级继续作为设计目标。
+
 ## 开店和持续营业
 
 | 玩家操作 | 完成条件 | 结果 |
