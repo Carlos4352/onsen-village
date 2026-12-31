@@ -1,6 +1,6 @@
 import type {CoastSession} from './coastSession'
 import {WorkshopFloor, type Place} from './workshopFloor'
-import {act, workAt, trialStart, productOf, type Product, type Station} from '../domain/workshop'
+import {act, workAt, trialStart, productOf, type Product, type Station, type WorkshopInput} from '../domain/workshop'
 import {startOrders, selectTicket, stockProduct, deliver, type OrderBook} from '../domain/workshopOrders'
 import {gap, offset, sub} from '../domain/quadGrid'
 import type {Vec2} from '../domain/types'
@@ -72,9 +72,9 @@ export class WorkshopSession {
   leave(){this.station=undefined;this.made=undefined}
   another(){this.made=undefined}
 
-  perform(yaw:number, cmd:string) {
+  perform(yaw:number, cmd:string, input:WorkshopInput='click') {
     if(!this.station || this.made || this.floor.facing(yaw)!==this.station) return false
-    const next=workAt(this.draft,this.station,cmd)
+    const next=workAt(this.draft,this.station,cmd,input)
     if(next===this.draft) return false
     this.made=productOf(this.draft,next)
     if(this.made) this.book=stockProduct(this.book,this.made)

@@ -14,7 +14,7 @@ const clamp = T.MathUtils.clamp
 // 近景射线转到工位局部空间。拖动只摆模型，松开才发一条指令，取消只还原姿态。
 export function beginWorkshopDrag(items:T.Group, camera:T.Camera, cmd:string, state:State,
                                   x:number, y:number):WorkshopDrag|undefined {
-  if(!/^(cup[01]|brush|bowl[012]|grind)$/.test(cmd)) return
+  if(!/^(spout|brush|bowl[012]|grind)$/.test(cmd)) return
   items.updateWorldMatrix(true,true)
   const inverse=new T.Matrix4().copy(items.matrixWorld).invert()
   const pointer=new T.Raycaster()
@@ -47,23 +47,23 @@ export function beginWorkshopDrag(items:T.Group, camera:T.Camera, cmd:string, st
   }
 
   const index=Number(cmd.at(-1))
-  if(cmd.startsWith('cup')) {
+  if(cmd==='spout') {
     if(teaInfo(state).full) return
-    const cup=find(index?'__CUP_R':'__CUP_L'), dock=find('__CATCH')
-    const tip=focus(find('月纹提梁壶')), opening=dock.position.clone()
-    opening.y+=.117
-    const offset=atHeight(rayAt(x,y),.117).sub(cup.position)
-    return hold(cup,ray=>{
-      dock.visible=true
-      // 从杯沿抓起也能放准。壶嘴和下方的金圈都能接茶。
-      if(ray.distanceToPoint(tip)<.12 || ray.distanceToPoint(opening)<.135) {
-        cup.position.copy(dock.position)
-        return ['松手接一口','pour'+index]
-      }
-      const point=atHeight(ray,.19).sub(offset)
-      cup.position.set(clamp(point.x,-.65,.65),.073,clamp(point.z,-.32,.34))
-      return ['把杯子拖到壶嘴下']
-    },()=>{dock.visible=false})
+    const pot=find('月纹提梁壶')
+    const preview=pot.userData.preview as (point?:T.Vector3,side?:number,lean?:number)=>void
+    const cups=[focus(find('__CUP_L')),focus(find('__CUP_R'))]
+    const grip=atHeight(rayAt(x,y),.18).sub(pot.position)
+    return hold(pot,ray=>{
+      // 鼠标对准哪一只杯就把壶嘴移到它上方。先靠近再倾斜，杯子始终留在托盘上。
+      const left=ray.distanceToPoint(cups[0]), right=ray.distanceToPoint(cups[1])
+      const side=left<right?0:1
+      const lean=1-T.MathUtils.smoothstep(Math.min(left,right),.164,.35)
+      const point=atHeight(ray,.18).sub(grip)
+      // 壶嘴在手的左边，给左侧多留一段距离，拖出托盘也不越过镜头边缘。
+      point.set(clamp(point.x,-.38,.53),.205,clamp(point.z,-.22,.29))
+      preview(point,side,lean)
+      return lean===1 ? ['松手向'+(side?'右':'左')+'杯倒一口','pour'+side] : ['把茶壶拖到杯口']
+    },()=>preview())
   }
 
   if(cmd==='brush') {

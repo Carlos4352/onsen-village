@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {expect,it,vi} from 'vitest'
-import {Texture,Mesh,SRGBColorSpace,NoColorSpace,type MeshStandardMaterial} from 'three/webgpu'
+import {Texture,Mesh,Vector3,SRGBColorSpace,NoColorSpace,type MeshStandardMaterial} from 'three/webgpu'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {act,initial,trialStart,type Station} from '../../../domain/workshop'
 import {kitFromScene} from './baked'
@@ -58,13 +58,23 @@ it('实包换上低模后，四台可拾取。重建不丢挂点，共用贴图�
   expect(dim.color.r).toBeLessThan(1)
   expect(dim.normalMap).toBe(cup.material.normalMap)
   expect(cup.material.color.getHex()).toBe(0xffffff)
-  tables.update('herbs',{...initial(),tested:true})
+  tables.update('herbs',act(act(act(initial(),'add0'),'add1'),'smell'))
   expect(pouch()).toBe(cup.material)
   expect(dim.color.r).toBeLessThan(1)
   tables.update('tea',state)
-  tables.camera('tea',1.6)
-  const a=tables.marker('tea','cup0')!,b=tables.marker('tea','spout')!
-  expect(tables.beginDrag('tea','cup0',a.x,a.y)?.end(b.x,b.y)).toBe('pour0')
+  const camera=tables.camera('tea',1.6)
+  const body=tables.marker('tea','spout')!
+  const grip=tables.root.getObjectByName('__GRIP')!.localToWorld(new Vector3(0,-.045,0)).project(camera)
+  expect(tables.pick('tea',grip.x,grip.y)).toBe('spout')
+  for(const part of ['__GRIP','__SPOUT']){
+    const point=tables.root.getObjectByName(part)!.getWorldPosition(new Vector3()).project(camera)
+    expect(tables.pick('tea',point.x,point.y),part).toBe('spout')
+  }
+  for(const i of [0,1]){
+    const c=tables.marker('tea','cup'+i)!
+    expect(tables.beginDrag('tea','cup'+i,c.x,c.y)).toBeUndefined()
+    expect(tables.beginDrag('tea','spout',body.x,body.y)?.end(c.x,c.y)).toBe('pour'+i)
+  }
   tables.update('herbs',act(state,'add0'),'add0')
   tables.update('dango',act(state,'dip0'),'dip0')
   tables.tick(Infinity)

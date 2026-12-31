@@ -236,7 +236,7 @@ export function herbs(s:State) {
   bundle.visible=false
   if(!info.canMake) pouch.children.forEach(o=>{if(o instanceof T.Mesh)o.material.color.lerp(new T.Color(0xb9ab8b),.33)})
   root.userData.animate=(t:number,cmd:string,old:State)=>{
-    if(cmd.startsWith('bowl') || cmd.startsWith('add')){
+    if(cmd.startsWith('add')){
       const i=+cmd.slice(-1)
       bowls[i].position.y=.024*Math.sin(t*Math.PI)
       const portion=portionsInBowl[info.pick.indexOf(i)]

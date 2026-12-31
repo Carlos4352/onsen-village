@@ -1,6 +1,6 @@
 import {stage,cameras} from './stage.ts'
 import license from '../../../../node_modules/three/LICENSE?raw'
-import {initial,act} from './model.ts'
+import {initial,act,workAt,type WorkshopInput} from './model.ts'
 import {controls,describe,pocket} from './commands.ts'
 import {cards,groups,tasks,delivery,systems,typeset,html,idGroup,csv} from './content.ts'
 
@@ -66,9 +66,12 @@ function drawCard(){
   }
   hint((playing?'动手试试　':'验收时看　')+current.test)
 }
-function output(id:string){
+function output(id:string,input:WorkshopInput='click'){
   if(!playing||busy)return
-  model=act(model,id)
+  const next=id==='nextTrain' && current.id==='garden' && input==='click'
+    ? act(model,id) : workAt(model,current.id,id,input)
+  if(next===model)return
+  model=next
   updateControls()
   hint(model.message)
   world?.show(current.id,model,id)
@@ -86,7 +89,7 @@ function tooltip(p:{id:string,x:number,y:number,hint?:string}|null){
   tip.hidden=!p||!text
   if(!p||!text)return
   tip.textContent=text
-  tip.style.left=Math.max(17,Math.min(83,p.x))+'%'
+  tip.style.left=(p.hint?Math.max(17,Math.min(83,p.x)):p.x)+'%'
   tip.style.top=Math.max(17,p.y)+'%'
 }
 async function enter(){
@@ -204,7 +207,8 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Escape'&&playing){e.preventDefault();leave()}
 })
 $('controls').addEventListener('pointerover',e=>{
-  const id=(e.target as Element).closest<HTMLButtonElement>('button')?.dataset.act
+  const target=(e.target as Element).closest<HTMLElement>('[data-act],[data-part]')
+  const id=target?.dataset.act ?? target?.dataset.part
   if(id)tooltip(world?.marker(id)??null)
 })
 $('controls').addEventListener('pointerout',()=>tooltip(null))

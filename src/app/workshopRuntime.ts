@@ -7,7 +7,7 @@ import type {Place} from '../application/workshopFloor'
 import {WorkshopSession} from '../application/workshopSession'
 import {coastConfig} from '../content/load'
 import {clamp} from '../domain/types'
-import type {Station} from '../domain/workshop'
+import type {Station, WorkshopInput} from '../domain/workshop'
 import {orderGuide} from '../domain/workshopOrders'
 import {defaultLens, lookRate} from '../ports/coastLens'
 import {workshopHud} from '../ui/workshopHud'
@@ -89,9 +89,9 @@ export async function startWorkshop(root:HTMLElement) {
     if(game.floor.facing(yaw)===id){game.stop();return}
     if(!game.approach(id)) say('找不到通往这里的路，换个位置试试')
   }
-  function use(cmd:string){
+  function use(cmd:string,input:WorkshopInput='click'){
     const before=game.state
-    if(!game.active || !game.perform(yaw,cmd)) return
+    if(!game.active || !game.perform(yaw,cmd,input)) return
     clear();repaint=true
     // 结算已经清空配方。先把满杯、烤串和扎紧的药包留给玩家看。
     if(!game.product) tables.update(game.active,game.state,cmd)
@@ -173,7 +173,10 @@ export async function startWorkshop(root:HTMLElement) {
       say('列车到站了，去药圃看看吧')
     }else if(data.replay!==undefined) location.reload()
   },on)
-  hud.root.addEventListener('pointerover',e=>showTip((e.target as HTMLElement).closest('button')?.dataset.act),on)
+  hud.root.addEventListener('pointerover',e=>{
+    const target=(e.target as Element).closest<HTMLElement>('[data-act],[data-part]')
+    showTip(target?.dataset.act ?? target?.dataset.part)
+  },on)
   hud.root.addEventListener('pointerout',()=>hud.tip(),on)
   canvas.addEventListener('pointerdown',e=>{
     if(game.active || !e.isPrimary || e.button!==0 || e.altKey || e.metaKey || e.ctrlKey) return

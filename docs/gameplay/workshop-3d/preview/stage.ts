@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import type { State, Station } from '../../../../src/domain/workshop.ts'
+import type { State, Station, WorkshopInput } from '../../../../src/domain/workshop.ts'
 import { loadWorkshopKit } from '../../../../src/adapters/renderer/workshop/baked.ts'
 import { tablePointer } from '../../../../src/adapters/input/tablePointer.ts'
 import { courtyard } from '../../../../src/adapters/renderer/workshop/garden.ts'
@@ -9,7 +9,7 @@ export { cameras } from '../../../../src/adapters/renderer/workshop/tables.ts'
 export type { Station }
 type Hit = {id:string, x:number, y:number,hint?:string} // 画布内的百分比
 
-export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, point:(pick:Hit|null)=>void) {
+export async function stage(canvas:HTMLCanvasElement, send:(cmd:string,input:WorkshopInput)=>void, point:(pick:Hit|null)=>void) {
   const flags=new URLSearchParams(location.search)
   const low=flags.get('quality')==='low'
   const renderer=new T.WebGPURenderer({

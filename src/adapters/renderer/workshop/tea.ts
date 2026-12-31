@@ -232,7 +232,13 @@ function handle(g:THREE.Object3D) {
   const along=(a:number)=>new V(.17*cos(a),.209+.163*sin(a),0)
   const curve=Array.from({length:29},(_,i)=>along(PI*i/28))
   line(g,curve,.0175,cane,14)
-  group(g,'__GRIP',[0,.372,0])
+  const grip=group(g,'__GRIP',[0,.372,0])
+  // 提梁很细，允许从弧内抓起。拾取体不绘制，也不烘进壶身。
+  const hit=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshBasicMaterial())
+  hit.material.visible=false
+  hit.scale.set(.171,.102,.032)
+  hit.position.y=-.074
+  grip.add(hit)
   const up=new V(0,1,0)
   for (const side of [-1,1]) {
     oval(g,[side*.166,.191,0],[.032,.029,.029],jade)
@@ -277,6 +283,7 @@ function teaArc(g:THREE.Group) {
   }
   geo.computeVertexNormals()
   const mesh=shape(g,geo,0xfaba47,.24)
+  mesh.name='__TEA_STREAM'
   mesh.visible=false
   mesh.castShadow=false
   mesh.raycast=()=>{}
@@ -299,57 +306,59 @@ export function tea(s:State):THREE.Group {
   const root=group(assembly,'煮茶分茶',[0,0,0])
   brazier(root)
   const pot=kettle(root), flow=teaArc(root), steam=vapor(root)
-  const spoutAt=tip.clone().applyQuaternion(pot.quaternion).add(rest)
-  steam(spoutAt,0)
   pot.userData.action='spout'
-  pot.userData.focus=spoutAt.toArray()
   const liquids=[cup(root,0),cup(root,1)]
-  // 壶下单独留一个接茶位。金圈只在拖杯时出现，不参与拾取。
-  const dock=group(root,'__CATCH',[-.171,.002,-.015])
-  const guide=ring(dock,[0,0,0],.164,.006,0xffc947)
-  guide.material.emissive.setHex(0x94692c)
-  guide.castShadow=false
-  guide.raycast=()=>{}
-  dock.visible=false
+  const guides=cupX.map((x,i)=>{
+    const guide=ring(root,[x,.164,cupZ],.153,.005,0xffc947)
+    guide.name='__CATCH_'+i
+    guide.material.emissive.setHex(0x94692c)
+    guide.castShadow=false
+    guide.raycast=()=>{}
+    guide.visible=false
+    return guide
+  })
+  // 预览、倒茶和换杯都绕同一个壶嘴定位。茶流沿弧线漂移 drift，末端落在杯心。
+  function pose(side:number, lean:number, from:THREE.Vector3, arc=0) {
+    pot.rotation.set(0,.29+(.48+.24*side)*lean,(.575-.30*arc)*lean,'YXZ')
+    const offset=tip.clone().applyQuaternion(pot.quaternion)
+    const outlet=new V(THREE.MathUtils.lerp(cupX[0],cupX[1],side),.259+.09*arc,cupZ).add(drift)
+    pot.position.copy(from).lerp(outlet.sub(offset),lean)
+    pot.position.y+=.072*sin(lean*PI)
+    pot.userData.focus=new V(0,.14,0).applyQuaternion(pot.quaternion).add(pot.position).toArray()
+    return offset.add(pot.position)
+  }
+  const atRest=()=>steam(pose(0,0,rest),0)
+  atRest()
+  pot.userData.preview=(point?:THREE.Vector3, side=-1, lean=0)=>{
+    guides.forEach((ring,i)=>{
+      ring.visible=!!point
+      ring.scale.setScalar(i===side && lean===1?1.07:1)
+      ring.material.emissive.setHex(i===side && lean===1?0xffbb32:0x633b16)
+    })
+    if(point) steam(pose(side,lean,point),1)
+    else atRest()
+  }
   // 壶盖、提梁和茶流按固定顺序绘制，显隐时保持父子变换同步。
   let order=0
   root.traverse(o=>{o.renderOrder=100+order++})
   const cups=teaInfo(s).cups
   liquids.forEach((set,i)=>set(cups[i],cups[i].length,0))
-  // 用户点满一杯时，后续自动续倒的几口也属于同一个动作。只读前后两个快照。
+  // 松手的第一帧衔接提壶预览。倒满一杯后断流、换杯，最后才把壶放回座上。
   assembly.userData.animate=(progress:number,cmd:string,old:State)=>{
-    if(!/^(?:cup[01]|pour[01]|spout)$/.test(cmd)) return
+    if(!/^pour[01]$/.test(cmd)) return
     const extra=s.tea.slice(old.tea.length)
     if(!extra.length) return
     const t=THREE.MathUtils.clamp(progress,0,1)
     const start=extra[0], end=extra[extra.length-1], swap=start!==end
     const oldCups=teaInfo(old).cups
-    const down=swap ? .21:.28, up=swap ? .82:.72
-    const lift=smooth(t/down)*(1-smooth((t-up)/(1-up)))
-    const move=swap?smooth((t-.38)/.2):0
+    const up=swap ? .80:.60
+    const lift=1-smooth((t-up)/(1-up))
+    const move=swap?smooth((t-.255)/.245):0
     const side=start+(end-start)*move
-    const pitch=(.575-.35*sin(move*PI))*lift
-    const yaw=.29+(.48+side*.24)*lift
-    pot.rotation.set(0,yaw,pitch,'YXZ')
-    const offset=tip.clone().applyQuaternion(pot.quaternion)
-    const target=new V(THREE.MathUtils.lerp(cupX[0],cupX[1],side),.259+.02*sin(move*PI),cupZ)
-    if(cmd.startsWith('pour')) {
-      // 从手指放杯的位置开始注水。接完送回原处，另一杯仍由壶自动续满。
-      const returnToTray=swap?smooth((t-.38)/.4):smooth((t-.72)/.28)
-      const glass=root.getObjectByName(start?'__CUP_R':'__CUP_L')!
-      glass.position.copy(dock.position).lerp(new V(cupX[start],0,cupZ),returnToTray)
-      glass.position.y+=.032*sin(returnToTray*PI)
-      if(start===1) glass.position.z+=.085*sin(returnToTray*PI)
-      target.x=THREE.MathUtils.lerp(dock.position.x,cupX[end],move)
-      target.z=THREE.MathUtils.lerp(dock.position.z,cupZ,move)
-    }
-    target.add(drift)
-    pot.position.copy(rest).lerp(target.sub(offset),lift)
-    pot.position.y+=.048*sin(lift*PI)
-    const outlet=offset.add(pot.position)
+    const outlet=pose(side,lift,rest,sin(move*PI))
     steam(outlet,lift)
-    const active=swap&&t>.48?end:start
-    const rate=swap ? [(t-down)/(.38-down),(t-.58)/(up-.58)] : [(t-down)/(up-down)]
+    const active=move>.5?end:start
+    const rate=swap ? [t/.255,(t-.50)/(up-.50)] : [t/up]
     liquids.forEach((set,i)=>{
       const before=oldCups[i].length, dist=cups[i].length-before
       const q = THREE.MathUtils.clamp(rate[swap&&i===end?1:0],0,1)

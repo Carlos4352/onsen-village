@@ -29,7 +29,7 @@ const dangoKey = (sauce: number, heat: readonly number[]) => `dango/${sauce}/${h
 const soupKey = (name: string) => 'herbs/' + name
 
 function tea(i: number, strength: '偏淡' | '偏浓' | '适中'): Dish {
-  const action = strength==='适中' ? '两只杯子轮流接茶，最后一口自动补满。' : '先让一只杯子接满三口，另一只会自动接完。'
+  const action = strength==='适中' ? '左右交替倒，让两杯一样浓。' : '先给同一只杯倒三口，就能做出一淡一浓。'
   return {kind:'tea', name:teas[i], detail:strength, ingredients:[i], price:8,
     key:teaKey(i, strength), how:`选${crops[i]}。${action}`}
 }
@@ -37,7 +37,7 @@ function tea(i: number, strength: '偏淡' | '偏浓' | '适中'): Dish {
 function dango(i: number, heat: number): Dish {
   return {kind:'dango', name:sauces[i].slice(0,-1)+'团子', detail:'两面'+roast[heat], price:10,
     key:dangoKey(i,[heat,heat]), ingredients:[i],
-    how:`每面烤${heat===1?'一':'两'}次，拖刷子蘸${sauces[i]}，刷过团子。`}
+    how:`每面烤${heat===1?'一':'两'}次，刷上${sauces[i]}。`}
 }
 
 function soup(name: string, detail: string, how: string, ingredients: number[]): Dish {

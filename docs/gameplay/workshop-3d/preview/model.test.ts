@@ -3,9 +3,9 @@ import { deepStrictEqual as same, equal, match } from 'node:assert/strict'
 import { act, initial, teaInfo, dangoInfo, herbInfo, harvestCount, type State } from './model.ts'
 
 const run = (s: State, ...commands: string[]) => commands.reduce(act, s)
-const split = ['cup0', 'cup0', 'cup0']
-const golden = ['fire', 'flip', 'fire', 'sauce0']
-const evening = ['bowl1', 'smell']
+const split = ['pour0', 'pour0', 'pour0']
+const golden = ['fire', 'flip', 'fire', 'brush0']
+const evening = ['add1', 'grind', 'add0', 'smell']
 
 test('初始两畦都熟。点一次整园采收只收非留景畦，换种只改下茬', () => {
   const s = run(initial(), 'keep0', 'seed1')
@@ -25,7 +25,7 @@ test('初始两畦都熟。点一次整园采收只收非留景畦，换种只�
   same(ripe.beds.map(b => b.age), [0, 0])
 })
 
-test('连点左杯得到一淡一浓。自动续倒和最后一次手倒合在一起撤销', () => {
+test('连续提壶往左杯倒三口得到一淡一浓。自动续倒和最后一次手倒合在一起撤销', () => {
   const s = run(initial(), ...split)
   const info = teaInfo(s)
   same(info.cups, [[1, 1, 2], [2, 3, 3]])
@@ -33,16 +33,16 @@ test('连点左杯得到一淡一浓。自动续倒和最后一次手倒合在�
   same(info.labels, ['偏淡', '偏浓'])
   equal(info.equal, false)
   equal(info.next, 0)
-  same(act(s, 'cup1').tea, s.tea)
+  same(act(s, 'pour1').tea, s.tea)
   same(act(s, 'undoTea').tea, [0, 0])
-  same(run(initial(), 'cup0', 'cup1', 'undoTea').tea, [0])
-  const even = run(s, 'clearTea', 'cup0', 'cup1', 'cup0', 'cup1', 'cup0')
+  same(run(initial(), 'pour0', 'pour1', 'undoTea').tea, [0])
+  const even = run(s, 'clearTea', 'pour0', 'pour1', 'pour0', 'pour1', 'pour0')
   equal(teaInfo(even).equal, true)
   same(teaInfo(even).sums, [6, 6])
 })
 
 test('选味不改浓淡，未满一壶不扣料。三种口味都能各做两杯', () => {
-  let s = run(initial(), 'cup0', 'makeTea', 'clearTea')
+  let s = run(initial(), 'pour0', 'makeTea', 'clearTea')
   equal(s.spent, 0)
   same(s.stock, [3, 3, 3])
   for (const [i, name] of ['柚子茶', '清叶茶', '暖姜茶'].entries()) {
@@ -65,7 +65,7 @@ test('遍历每种手倒顺序。每步可撤销，20 种结果都恰好两杯�
       results.add(s.tea.join(''))
       return
     }
-    for (const id of ['cup0', 'cup1']) {
+    for (const id of ['pour0', 'pour1']) {
       const after = act(s, id)
       same(act(after, 'undoTea').tea, s.tea)
       visit(after)
@@ -76,10 +76,10 @@ test('遍历每种手倒顺序。每步可撤销，20 种结果都恰好两杯�
 })
 
 test('团子两面分别升降火候。停手、换酱和来车不会继续烤', () => {
-  const s = run(initial(), 'back', 'fire', 'fire', 'fire', 'flip', 'sauce0', 'makeDango')
+  const s = run(initial(), 'back', 'fire', 'fire', 'fire', 'flip', 'brush0', 'makeDango')
   same(s.heat, [2, 0])
   equal(s.skewers, 0)
-  const done = run(s, 'fire', 'fire', 'back', 'nextTrain', 'sauce2')
+  const done = run(s, 'fire', 'fire', 'back', 'nextTrain', 'brush2')
   same(done.heat, [2, 1])
   equal(dangoInfo(done).canMake, true)
   const made = run(done, 'makeDango', 'makeDango')
@@ -94,14 +94,14 @@ test('调汤可用两味或三味。改粗细后重新试香，顺序决定方�
   const a = run(initial(), ...evening)
   equal(herbInfo(a).name, '晚风汤')
   same(herbInfo(a).pick, [1, 0])
-  equal(herbInfo(run(initial(), 'bowl0', 'smell')).name, '回甘汤')
-  const warm = run(initial(), 'bowl1', 'bowl1', 'bowl1', 'bowl2', 'smell')
+  equal(herbInfo(run(initial(), 'add0', 'grind', 'add1', 'smell')).name, '回甘汤')
+  const warm = run(initial(), 'add0', 'add2', 'smell')
   equal(herbInfo(warm).same, true)
   equal(herbInfo(warm).name, '暖柚汤')
-  const changed = act(a, 'bowl1')
+  const changed = act(a, 'grind')
   equal(changed.tested, false)
   equal(act(changed, 'makeHerb').bags, 0)
-  const three = run(a, 'bowl2', 'smell')
+  const three = run(a, 'add2', 'smell')
   equal(herbInfo(three).ready, true)
   equal(act(three, 'makeHerb').bags, 1)
   const reset = act(a, 'clearHerb')

@@ -12,7 +12,7 @@ it('点单只指路，做对的两杯按浓淡分别预留，交给客人才收�
   expect(orderGuide(orders,empty).goal).toBe('garden')
   const basket=act(empty,'harvest')
   expect(orderGuide(orders,basket).goal).toBe('herbs')
-  const cups=doSteps(basket,'cup1','cup1','cup1')
+  const cups=doSteps(basket,'pour1','pour1','pour1')
   expect(previewMatch(orders,cups,'tea')?.map(t=>t.id)).toEqual([1,2])
   expect(deliver(orders,[1,2])).toBe(orders)
   const full=stockProduct(orders,productOf(cups,act(cups,'makeTea'))!)
@@ -27,7 +27,7 @@ it('点单只指路，做对的两杯按浓淡分别预留，交给客人才收�
 
 it('分错浓淡或刷错酱不交单。柜里的货可留给后面点同样口味的客人',()=>{
   const basket=act(trialStart(),'harvest')
-  const cups=doSteps(basket,'tea1','cup0','cup1','cup0','cup1','cup0')
+  const cups=doSteps(basket,'tea1','pour0','pour1','pour0','pour1','pour0')
   const orders=opening()
   expect(previewMatch(orders,cups,'tea')).toEqual([])
   const held=stockProduct(orders,productOf(cups,act(cups,'makeTea'))!)
@@ -60,9 +60,9 @@ it('三桌全用自种原料。先后加料、两味同磨、三味同磨分别�
     }
     if(i===1) s=act(s,'seed1')
     s=act(s,'harvest')
-    make('makeTea','tea'+i,...(i===1?['cup0','cup1','cup0','cup1','cup0']:['pour0','pour0','pour0']))
+    make('makeTea','tea'+i,...(i===1?['pour0','pour1','pour0','pour1','pour0']:['pour0','pour0','pour0']))
     make('makeDango',...(i===1?['fire','fire','flip','fire','fire']:['fire','flip','fire']),'dip'+i,'brush'+i)
-    make('makeHerb',...(i===0?['add1','grind','add0']:i===1?['add0','add1','grind']:['mortar','grind']),'smell')
+    make('makeHerb',...(i===0?['add1','grind','add0']:i===1?['add0','add1','grind']:['add0','add1','add2','grind']),'smell')
     expect(completed(b)).toBe(true)
     expect(b.income).toBe((i+1)*32)
     expect(b.shelf).toHaveLength((i+1)*2)

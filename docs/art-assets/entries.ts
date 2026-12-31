@@ -282,7 +282,7 @@ export const entries: Entry[] = [
       ['art-source/workshop/project.mjs','function project('],['art-source/workshop/pack.mjs','function pack('],
       ['art-source/workshop/archive.py','import bpy']],
   },
-  code(handoff, 'workshop.drag', '工位拖动和研磨动作', tables + 'drag.ts', 'export function beginWorkshopDrag(', '移动杯子、蘸刷、入钵和转杵。松手后按规则结算。', trial),
+  code(handoff, 'workshop.drag', '工位拖动和研磨动作', tables + 'drag.ts', 'export function beginWorkshopDrag(', '提壶倒茶、蘸酱刷串、投料和转杵。只接受拖动，松手后按规则结算。', trial),
   code(handoff, 'workshop.camera', '工位取景与拾取', tables + 'tables.ts', 'export const cameras', '固定视角、切镜和实物点选。', trial),
   code(handoff, 'workshop.album', '手作交接图册', workshop + 'index.html', '<title>潮见岛', '参考图、标注和工位试操作，与海岛存档分开。', '独立图册', '制作工具'),
 

@@ -120,7 +120,13 @@ export function workshopHud(order:readonly Station[],backend:string) {
       </div>` : controls(station,s,true)
     if(focused) panel.querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({preventScroll:true})
     let next=nextButton(book,route,station)
-    let feedback=message || '拖动实物，也可以直接点按钮。'
+    const tips={
+      garden:'点竹篮整园收菜，点作物选下一茬。',
+      tea:teaInfo(s).text,
+      dango:'刷子在右下角。蘸一次就能刷整串。',
+      herbs:'想让哪一味先出香，就先磨它，再加别的料。',
+    }
+    let feedback=message || tips[station]
     const matches=previewMatch(book,s,station)
     if(done) feedback=`这桌已交齐。累计净赚 ${book.income-s.spent} 文。`
     else if(product){

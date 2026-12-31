@@ -32,8 +32,8 @@ function contents(id:Station, state:State) {
 function animation(items:T.Group, cmd:string, state:State, old:State) {
   const frame = items.userData.animate as Motion|undefined
   if (!cmd || !frame) return
-  const pours = cmd==='spout' || /^(cup|pour)[01]$/.test(cmd) ? state.tea.length-old.tea.length : 0
-  if (!pours && !/^(sauce.|brush[012]?|flip|back|fire|smell|grind|add[012]|bowl.|makeHerb|seal|harvest|seed[01]|keep[01]|nextTrain)$/.test(cmd)) return
+  const pours = /^pour[01]$/.test(cmd) ? state.tea.length-old.tea.length : 0
+  if (!pours && !/^(flip|back|fire|smell|grind|add[012]|makeHerb|seal|harvest|seed[01]|keep[01]|nextTrain)$/.test(cmd)) return
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     frame(1,cmd,old)
     return

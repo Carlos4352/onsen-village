@@ -3,7 +3,7 @@ import {expect, test} from './guarded'
 test.use({reducedMotion:'reduce'})
 type XY={x:number,y:number}
 
-for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯、蘸刷、转杵，按四张单交付',async({page,baseURL})=>{
+for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，提壶、蘸刷、转杵，按四张单交付',async({page,baseURL})=>{
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error') errors.push(m.text())})
@@ -37,6 +37,7 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
 
   const press=(key:string)=>page.keyboard.press(key)
   const button=(id:string)=>hud.locator('[data-act="'+id+'"]')
+  const part=(id:string)=>hud.locator('[data-part="'+id+'"]')
   const stock=(...values:number[])=>expect(hud.locator('.ws-stock b')).toHaveText(values.map(String))
   const ticket=(n:number)=>hud.locator('[data-ticket="'+n+'"]')
   const snap=async(name:string)=>{
@@ -54,7 +55,7 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
   }
   // 用提示找到挂点，再对实际模型发鼠标事件。拾取、拖动和松手都用游戏的相机。
   async function locate(id:string){
-    await button(id).hover()
+    await button(id).or(part(id)).hover()
     await expect(tip,id).toBeVisible()
     const {x,y}=await tip.evaluate((t:HTMLElement)=>({x:parseFloat(t.style.left)/100,y:parseFloat(t.style.top)/100}))
     const box=(await canvas.boundingBox())!
@@ -68,7 +69,20 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
     await expect(tip,id).toHaveText(name!)
     await canvas.click({position})
   }
+  // 侧栏是读数和定位提示。点读数或点桌上的同一件物品都不能推进制作。
+  async function noClick(...ids:string[]){
+    const controls=hud.locator('.ws-controls')
+    const before=await controls.innerText()
+    for(const id of ids){
+      await expect(button(id)).toHaveCount(0)
+      await part(id).click()
+      expect(await controls.innerText(),id+' 侧栏').toBe(before)
+      await hit(id)
+      expect(await controls.innerText(),id+' 实物').toBe(before)
+    }
+  }
   const move=(pos:XY,steps=1)=>page.mouse.move(pos.x,pos.y,{steps})
+  let potShot=false
   async function drag(from:string,...to:string[]){
     const start=await locate(from)
     const route=[]
@@ -77,7 +91,11 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
     await page.mouse.down()
     for(const [i,pos] of route.entries()){
       await move(pos,5)
-      if(from==='brush' && i===0) await snap('05-蘸酱')
+      if(from==='spout' && to.length===1 && to[0]==='cup0' && !potShot){
+        await snap('03a-提壶对准左杯')
+        potShot=true
+      }
+      if(from==='brush' && to[0]==='sauce0' && i===0) await snap('05-蘸酱')
     }
     await page.mouse.up()
   }
@@ -104,17 +122,26 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
   await ticket(1).click()
   await enter('','tea')
   await snap('03-茶摊')
+  await noClick('spout','cup0','cup1')
   await drag('cup0','spout')
-  await expect(button('cup0')).toContainText('1/3')
-  await hit('cup0')
-  await hit('cup0')
-  await expect(button('cup1')).toContainText('3/3')
+  await drag('spout','cup0','tea0') // 途中掠过杯口，松手时已移开
+  for(const cup of ['cup0','cup1']) await expect(part(cup)).toContainText('0/3')
+  // 第一口保留完整倾壶、出水、收壶动画。后续走减少动态效果的路径。
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await drag('spout','cup0')
+  await snap('03b-提壶倒茶')
+  await expect(part('cup0')).toContainText('1/3')
+  await page.waitForTimeout(700)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await drag('spout','cup0')
+  await drag('spout','cup0')
+  await expect(part('cup1')).toContainText('3/3')
   await button('undoTea').click()
   await press('Escape')
   await press('f')
-  await expect(button('cup0')).toContainText('2/3')
-  await expect(button('cup1')).toContainText('0/3')
-  await drag('cup0','spout')
+  await expect(part('cup0')).toContainText('2/3')
+  await expect(part('cup1')).toContainText('0/3')
+  await drag('spout','cup0')
   await button('makeTea').click()
   await stock(2,3,0,2)
   await expect(hud.locator('.ws-made')).toContainText('左淡右浓')
@@ -126,11 +153,14 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
   await ticket(2).click()
   await expect(hud).toHaveAttribute('data-income','16')
   await hud.locator('[data-more]').click()
-  await expect(button('cup0')).toContainText('0/3')
+  await expect(part('cup0')).toContainText('0/3')
   await stock(2,3,0,2)
   await press('Escape')
   await enter('3','dango')
-  for(const cmd of ['fire','flip','fire','sauce2']) await hit(cmd)
+  for(const cmd of ['fire','flip','fire']) await hit(cmd)
+  await noClick('brush','sauce0','sauce1','sauce2')
+  await expect(button('makeDango')).toBeDisabled()
+  await drag('brush','sauce2','fire')
   await expect(button('makeDango')).toBeDisabled()
   await expect(hud.locator('.ws-response')).toContainText('还缺赤穗姜')
   await stock(2,3,0,2)
@@ -143,10 +173,13 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
   await expect(hud).toHaveAttribute('data-income','26')
   await enter('e','herbs')
   await snap('07-石钵')
+  await noClick('bowl0','bowl1','bowl2','mortar')
+  await expect(button('smell')).toBeDisabled()
   await drag('bowl1','mortar')
-  await expect(button('bowl1')).toContainText('整片')
+  await noClick('grind','bowl1')
+  await expect(part('bowl1')).toContainText('整片')
   await grind()
-  await expect(button('bowl1')).toContainText('轻捣')
+  await expect(part('bowl1')).toContainText('轻捣')
   await drag('bowl0','mortar')
   await hit('smell')
   await expect(hud.locator('.taste')).toContainText('晚风汤')
@@ -178,27 +211,45 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯�
   await hit('smell')
   await expect(hud.locator('.taste')).toContainText('三和汤')
   await expect(hud.locator('.ws-response')).toContainText('不符')
-  // 第二桌做错时重试不扣料，库存够用到第三桌。后两桌也覆盖按钮操作。
+  // 第二桌做错时重试不扣料，库存够用到第三桌。
   await stock(6,5,3,4)
-  const make=async(...cmds:string[])=>{
+  const click=async(...cmds:string[])=>{
     for(const cmd of cmds) await button(cmd).click()
+  }
+  const make=async(cmd:string)=>{
+    await click(cmd)
     await press('e')
     await press('Escape')
   }
-  await make('clearHerb','bowl0','bowl1','grind','smell','makeHerb')
+  await click('clearHerb')
+  for(const id of ['bowl0','bowl1']) await drag(id,'mortar')
+  await grind()
+  await click('smell')
+  await make('makeHerb')
   await enter('2','tea')
-  await make('tea1','cup0','cup1','cup0','cup1','cup0','makeTea')
+  await click('tea1')
+  for(const cup of [0,1,0,1,0]) await drag('spout','cup'+cup)
+  await make('makeTea')
   await enter('3','dango')
-  await make('fire','fire','flip','fire','fire','sauce1','makeDango')
+  await click('fire','fire','flip','fire','fire')
+  await drag('brush','sauce1')
+  await noClick('brush')
+  await expect(button('makeDango')).toBeDisabled()
+  await drag('brush','fire')
+  await make('makeDango')
   await expect(hud).toHaveAttribute('data-income','64')
   await hud.locator('.ws-yard [data-next]').click()
   await expect(hud).toHaveAttribute('data-round','3')
   await enter('2','tea')
-  await make('tea2','cup1','cup1','cup1','makeTea')
+  await click('tea2')
+  for(let i=0;i<3;i++) await drag('spout','cup1')
+  await make('makeTea')
   await enter('3','dango')
-  await make('fire','flip','fire','sauce2','makeDango')
+  await click('fire','flip','fire')
+  await drag('brush','sauce2','fire')
+  await make('makeDango')
   await enter('4','herbs')
-  await button('mortar').click()
+  for(const id of ['bowl0','bowl1','bowl2']) await drag(id,'mortar')
   await grind()
   await hit('smell')
   await expect(hud.locator('.taste')).toContainText('三和汤')

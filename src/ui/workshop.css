@@ -80,12 +80,17 @@
 .ws-wish{margin-top:10px;padding:9px 12px;border-radius:9px;background:#f2ead1;color:#73411d;line-height:1.6;font-size:13px}
 .ws .taste{font-size:13px;color:var(--ink);background:#e0ead7;border-radius:8px;padding:8px 12px}
 .ws .taste b{display:block}
-.ws .buttons,.ws .grinds,.ws .pours,.ws .confirm{display:flex;gap:6px;margin:10px 0}
+.ws .buttons,.ws .readings,.ws .pours,.ws .confirm{display:flex;gap:6px;margin:10px 0}
 .ws article button{flex:1;background:#fffdf5;border:1px solid #a498734f;padding:9px 3px;border-radius:8px;color:var(--ink);font-size:14px}
 .ws article .ws-title button,.ws article .textBtn{flex:none;font-size:13px;font-weight:500;background:none;border:0;padding:6px}
 .ws article button:disabled{cursor:default;opacity:.53}
 .ws article button.chosen{background:#e0ebd5;border-color:#6f926e}
-.ws .grinds b{display:block;font-weight:500;color:#527561;font-size:13px;padding-top:2px}
+.ws .readings{gap:0;padding:6px 0;line-height:1.45}
+.ws .readings span{flex:1;text-align:center;color:#576c60;font-size:13px}
+.ws .readings span+span{border-left:1px solid #8e774b40}
+.ws .readings b{display:block;font-weight:500;font-size:14px;padding-top:3px}
+.ws .readings .lit b{font-weight:700;color:var(--ink)}
+.ws [data-part]{cursor:default}
 .ws .stat{display:flex;justify-content:space-between;margin:10px 0 4px;line-height:1.6}
 .ws .pours{margin:14px 0}
 .ws .pours span{flex:1;background:#eee7d2;font-size:12px;text-align:center;padding:5px 0;border-radius:5px}
@@ -116,7 +121,7 @@
   .ws-detail article{padding:14px;max-height:calc(100% - 102px);top:calc(50% + 42px)}
   .ws article button{font-size:13px;padding:6px 3px}
   .ws h1{font-size:23px}
-  .ws .buttons,.ws .grinds,.ws .pours,.ws .confirm,.ws .goal,.ws .stat,.ws-response{margin:7px 0 0}
+  .ws .buttons,.ws .readings,.ws .pours,.ws .confirm,.ws .goal,.ws .stat,.ws-response{margin:7px 0 0}
   .ws .confirm{padding-top:7px}
   .ws article .ws-main{padding:8px 2px}
   .ws-wish,.ws-response{padding:7px 9px;margin-top:8px}
@@ -158,6 +163,6 @@
   .ws article .goal{line-height:1.5}
   .ws article .fine,.ws-shelf{display:none}
   .ws h1{font-size:22px}
-  .ws .buttons,.ws .grinds,.ws .stat,.ws .pours,.ws .confirm,.ws-response{margin:6px 0 0}
+  .ws .buttons,.ws .readings,.ws .stat,.ws .pours,.ws .confirm,.ws-response{margin:6px 0 0}
   .ws .confirm{padding-top:6px}
 }

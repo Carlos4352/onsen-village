@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest'
 import {trialPlaces, workshopScene} from '../app/workshopScene'
-import {trialGoal, type Station} from '../domain/workshop'
+import {accepts, trialGoal, type Station} from '../domain/workshop'
 import {WorkshopSession} from './workshopSession'
 
 function walk(game: WorkshopSession, id: Station) {
@@ -15,7 +15,7 @@ function walk(game: WorkshopSession, id: Station) {
 function use(game: WorkshopSession, id: Station, ...commands: string[]) {
   const yaw = walk(game, id)
   expect(game.enter(yaw)).toBe(id)
-  for (const cmd of commands) expect(game.perform(yaw, cmd), cmd).toBe(true)
+  for (const cmd of commands) expect(game.perform(yaw, cmd, accepts(id, cmd, 'drag')?'drag':'click'), cmd).toBe(true)
   return yaw
 }
 
@@ -29,7 +29,7 @@ it('助行只带人到台前，按 F 才能操作。提交时还要检查朝向�
   game.stop()
   expect(game.enter(yaw)).toBe('garden')
   expect(game.perform(yaw + Math.PI, 'harvest')).toBe(false)
-  expect(game.perform(yaw, 'cup0')).toBe(false)
+  expect(game.perform(yaw, 'pour0')).toBe(false)
   expect(game.perform(yaw, 'nextTrain')).toBe(false)
   expect(game.state.stock).toEqual([0, 0, 0])
 })
@@ -58,22 +58,23 @@ it('退镜保留半壶茶。确认只入库一次，再做和离开清掉展示�
   const game = new WorkshopSession(workshopScene(), trialPlaces)
   use(game, 'garden', 'harvest')
   game.leave()
-  use(game, 'tea', 'cup0', 'cup1', 'cup0')
+  use(game, 'tea', 'pour0', 'pour1', 'pour0')
   game.leave()
   use(game, 'herbs', 'add1', 'grind', 'add0', 'smell', 'makeHerb')
   expect(game.product).toMatchObject({kind: 'herbs', name: '晚风汤', count: 1, cost: 0})
   game.leave()
   expect(game.product).toBeUndefined()
   expect(game.state.tea).toEqual([0, 1, 0])
-  const yaw = use(game, 'tea', 'cup1', 'cup0', 'makeTea')
+  const yaw = use(game, 'tea', 'pour1', 'pour0', 'makeTea')
   expect(game.product).toMatchObject({kind: 'tea', cups: [[1, 2, 3], [1, 2, 3]], count: 2, cost: 2})
   expect(game.perform(yaw, 'makeTea')).toBe(false)
-  expect(game.perform(yaw, 'cup1')).toBe(false)
+  expect(game.perform(yaw, 'pour1', 'drag')).toBe(false)
   game.another()
   expect(game.product).toBeUndefined()
-  expect(game.perform(yaw, 'cup1')).toBe(true)
+  expect(game.perform(yaw, 'pour1')).toBe(false)
+  expect(game.perform(yaw, 'pour1', 'drag')).toBe(true)
   game.leave()
-  use(game, 'dango', 'fire', 'flip', 'fire', 'sauce0', 'makeDango')
+  use(game, 'dango', 'fire', 'flip', 'fire', 'brush0', 'makeDango')
   expect(game.product).toMatchObject({kind: 'dango', heat: [1, 1], count: 1, cost: 2})
   game.leave()
   expect(trialGoal(game.state)).toBe('done')

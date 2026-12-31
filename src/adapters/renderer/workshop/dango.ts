@@ -226,11 +226,11 @@ export function dango(s: State): THREE.Group {
   for(let i=0;i<3;i++)sauce(root,i,s.sauce===i)
   const {g:wand,tip}=brush(root)
   // 拖动时只试刷碰到的丸子，松手后才由领域层记录整串用的酱。
-  function preview(dip:number, touched:number, base=s.sauce) {
+  function preview(dip:number, touched:number) {
     tip.visible=dip>=0
     if(tip.visible) tip.material.color.setHex(syrup[dip])
     rice.forEach(({glaze},i)=>{
-      const id=touched & (1<<i) ? dip : base
+      const id=touched & (1<<i) ? dip : s.sauce
       glaze.visible=id>=0
       if(glaze.visible) glaze.traverse(o=>{
         if (o instanceof THREE.Mesh) o.material.color.setHex(syrup[id])
@@ -242,7 +242,7 @@ export function dango(s: State): THREE.Group {
   let lastHeat=s.heat
   root.userData.animate=(progress: number, cmd: string, old: State)=>{
     const t = min(1,max(0,progress))
-    const fire = cmd==='fire', flip = cmd==='flip', brushing = cmd.startsWith('sauce')&&s.sauce>=0
+    const fire = cmd==='fire', flip = cmd==='flip'
     const lift = sin(PI*t)
     // 先抬过搁架两边的挡块，再平移到炉心。回来时倒过来走。
     const travel = fire ? min(t,1-t) : 0
@@ -257,27 +257,8 @@ export function dango(s: State): THREE.Group {
       for(const ball of rice) ball.paint(heat)
       lastHeat=heat
     }
-
-    // 先蘸，再让刷毛沿三颗丸子的圆面扫过，最后送回瓷托。
-    const dip = brushing ? smoothstep(t,0,.22) : 0
-    const reach = smoothstep(t,.22,.40), sweep = smoothstep(t,.40,.8), back=smoothstep(t,.8,1)
-    const x = -.316+.632*sweep
-    const radial = max(0,abs(x-Math.round(x/step)*step)-.028)
-    const h = sqrt(radius**2-radial**2)
-    wand.position.set(...home)
-    wand.rotation.set(0,0,0)
-    if(brushing) {
-      const arc = sin(PI*dip)+sin(PI*reach)+sin(PI*back)
-      wand.position.x=lerp(lerp(lerp(home[0],sauceX[s.sauce],dip),cx+x,reach),home[0],back)
-      wand.position.y=lerp(lerp(lerp(home[1],.054,dip),restY+h*cos(display)+.007,reach),home[1],back)+.116*arc
-      wand.position.z=lerp(lerp(lerp(home[2],sauceZ,dip),restZ+h*sin(display),reach),home[2],back)
-      wand.rotation.x=display*reach*(1-back)
-      wand.rotation.z=(.76+.18*reach)*dip*(1-back)
-    }
-    const dipped = brushing && t<.22 ? old.dip : s.dip
-    const mask=brushing ? rice.reduce((bits,_,i)=>sweep<.24+i*.26?bits:bits|(1<<i),0) : 0
-    preview(dipped,mask,brushing?old.sauce:s.sauce)
   }
+  preview(s.dip,0)
   root.userData.animate(1,'',s)
   return root
 }

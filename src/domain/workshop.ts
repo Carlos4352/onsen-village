@@ -32,7 +32,7 @@ export function initial(): State {
   return {
     stock: [3, 3, 3], train: 0,
     beds: [0, 1].map(crop => ({ crop, age: 3, keep: false, next: null })),
-    tea: [], flavor: 0, heat: [0, 0], face: 0, sauce: -1, dip: -1, grind: [1, 1, 0], tested: false,
+    tea: [], flavor: 0, heat: [0, 0], face: 0, sauce: -1, dip: -1, grind: [0, 0, 0], tested: false,
     drinks: 0, skewers: 0, bags: 0, spent: 0, message: '',
   }
 }
@@ -57,7 +57,7 @@ export function teaInfo(s: State) {
   const name = teas[s.flavor]
   const result = equal ? '两杯一样浓' : sums[0] < sums[1] ? '左淡右浓' : '左浓右淡'
   const lack = missing(s, [s.flavor])
-  const text = full ? `${result}。${lack}` : `下一口${['', '偏淡', '浓淡适中', '偏浓'][next]}，拖杯或点杯接茶。`
+  const text = full ? `${result}。${lack}` : `下一口${['', '偏淡', '浓淡适中', '偏浓'][next]}。`
   return { cups, sums, labels, next, full, equal, name, text, canMake: full && !lack }
 }
 
@@ -111,7 +111,7 @@ function make(s: State, cmd: string): State {
   }
   if (cmd === 'makeDango') {
     if (s.heat.includes(0)) return { ...s, message: '两面都要烤一下。' }
-    if (s.sauce < 0 && s.dip < 0) return { ...s, message: '先选一碟酱。' }
+    if (s.sauce < 0 && s.dip < 0) return { ...s, message: '拖动刷子蘸酱，再刷过团子。' }
     const dango = dangoInfo(s)
     if (!dango.canMake) return { ...s, message: dango.text }
     stock[s.sauce]--
@@ -164,11 +164,7 @@ export function act(s: State, cmd: string): State {
     const tea = teaInfo(draft)
     return { ...draft, message: tea.full ? tea.text : `本壶做${teas[n]}。` }
   }
-  if (cmd === 'spout') {
-    const [left, right] = teaInfo(s).cups
-    return act(s, left.length <= right.length ? 'cup0' : 'cup1')
-  }
-  if (/^(cup|pour)[01]$/.test(cmd)) {
+  if (/^pour[01]$/.test(cmd)) {
     if (s.tea.length >= pours.length) return { ...s, message: '两杯都满了，可以退一步。' }
     const tea = [...s.tea, n]
     if (tea.filter(i => i === n).length === 3) {
@@ -178,7 +174,7 @@ export function act(s: State, cmd: string): State {
     return { ...draft, message: teaInfo(draft).text }
   }
   if (cmd === 'undoTea') {
-    // 从第一杯装满的那次点击开始，后面的续倒都属于同一个动作。
+    // 从第一杯装满的那次倾倒开始，后面的续倒都属于同一个动作。
     const levels = [0, 0]
     const fill = s.tea.findIndex(i => ++levels[i] === 3)
     return { ...s, tea: s.tea.slice(0, fill < 0 ? -1 : fill), message: s.tea.length ? '已退回上一步。' : '还没倒茶。' }
@@ -191,29 +187,22 @@ export function act(s: State, cmd: string): State {
     return { ...s, heat, message: `${s.face ? '背面' : '正面'} · ${roast[heat[s.face]]}` }
   }
   if (/^dip[012]$/.test(cmd)) return { ...s, dip: n, message: `蘸好了${sauces[n]}。拖动刷子抹到团子上。` }
-  if (cmd === 'brush') return s.dip < 0 ? { ...s, message: '先把刷子拖进一碟酱里。' } : act(s, 'brush' + s.dip)
-  if (/^(sauce|brush)[012]$/.test(cmd)) {
+  // 一笔蘸好再刷与分两次拖动，最后都按实际刷到的酱结算。
+  if (/^brush[012]$/.test(cmd)) {
     return { ...s, sauce: n, dip: n, message: missing(s, [n]) || `刷好了${sauces[n]}。` }
   }
   if (cmd === 'clearDango') return { ...s, heat: [0, 0], face: 0, sauce: -1, dip: -1, message: '换一串重新试。' }
-  if (cmd === 'mortar') {
-    const grind = s.grind.map((grade, i) => grade || (s.stock[i] > 0 ? 1 : 0))
-    if (grind.every((grade, i) => grade === s.grind[i])) {
-      return { ...s, message: grind.some(Boolean) ? '手边的原料都放进钵了。' : '原料篮空了，去药圃收一篮。' }
-    }
-    return { ...s, grind, tested: false, message: '手边的原料都放进去了，转动研磨棒一起磨。' }
-  }
   if (cmd === 'grind') {
     const info = herbInfo(s)
     if (!info.canGrind) return { ...s, message: info.pick.length ? '已经磨得很细了。' : '先往石钵里放些原料。' }
     const grind = s.grind.map(g => g ? Math.min(g + 1, grades.length - 1) : 0)
     return { ...s, grind, tested: false, message: `${info.pick.map(i => crops[i]).join('、')}磨好了。` }
   }
-  if (/^add[012]$/.test(cmd) && s.grind[n]) return { ...s, message: `钵里已经有${crops[n]}了。` }
-  if (/^(bowl|add)[012]$/.test(cmd)) {
+  if (/^add[012]$/.test(cmd)) {
+    if (s.grind[n]) return s
     const grind = s.grind.slice()
-    grind[n] = (grind[n] + 1) % grades.length
-    return { ...s, grind, tested: false, message: `${crops[n]} · ${grades[grind[n]]}` }
+    grind[n] = 1
+    return { ...s, grind, tested: false, message: `${crops[n]}已入钵。` }
   }
   if (cmd === 'smell') {
     const draft = { ...s, tested: herbInfo(s).ready }
@@ -226,19 +215,35 @@ export function act(s: State, cmd: string): State {
 
 // 试玩从收第一篮开始。图册仍用 initial()，打开任意工位都能试。
 export function trialStart(): State {
-  return { ...initial(), stock: [0, 0, 0], grind: [0, 0, 0] }
+  return { ...initial(), stock: [0, 0, 0] }
 }
 
-const actions: Record<Station, string[]> = {
-  garden: ['seed0', 'seed1', 'keep0', 'keep1', 'harvest'],
-  tea: ['tea0', 'tea1', 'tea2', 'cup0', 'cup1', 'pour0', 'pour1', 'spout', 'undoTea', 'clearTea', 'makeTea'],
-  dango: ['fire', 'flip', 'back', 'sauce0', 'sauce1', 'sauce2', 'dip0', 'dip1', 'dip2', 'brush', 'brush0', 'brush1', 'brush2', 'clearDango', 'makeDango'],
-  herbs: ['bowl0', 'bowl1', 'bowl2', 'add0', 'add1', 'add2', 'mortar', 'grind', 'smell', 'clearHerb', 'makeHerb'],
+export type WorkshopInput = 'click' | 'drag'
+
+// 桌上的物件名只用于拾取。只有拖到有效位置松手才能发出倒茶、蘸刷、投料和研磨指令。
+const actions: Record<Station, Record<WorkshopInput, string[]>> = {
+  garden: { click: ['seed0', 'seed1', 'keep0', 'keep1', 'harvest'], drag: [] },
+  tea: {
+    click: ['tea0', 'tea1', 'tea2', 'undoTea', 'clearTea', 'makeTea'],
+    drag: ['pour0', 'pour1'],
+  },
+  dango: {
+    click: ['fire', 'flip', 'back', 'clearDango', 'makeDango'],
+    drag: ['dip0', 'dip1', 'dip2', 'brush0', 'brush1', 'brush2'],
+  },
+  herbs: {
+    click: ['smell', 'clearHerb', 'makeHerb'],
+    drag: ['add0', 'add1', 'add2', 'grind'],
+  },
 }
 
-// 只接受当前工位的点击。列车到站由海岛时钟单独调用 act(s, 'nextTrain')。
-export function workAt(s: State, station: Station, cmd: string): State {
-  return actions[station].includes(cmd) ? act(s, cmd) : s
+export function accepts(station: Station, cmd: string, input: WorkshopInput) {
+  return actions[station][input].includes(cmd)
+}
+
+// 默认按点击处理，界面按钮不能代替拖动。列车到站由外层单独调用 act(s, 'nextTrain')。
+export function workAt(s: State, station: Station, cmd: string, input: WorkshopInput = 'click'): State {
+  return accepts(station, cmd, input) ? act(s, cmd) : s
 }
 
 // 只有确认并入库时才产生一份结果。售卖、挂池等可从这里读取，动画不会重复结算。

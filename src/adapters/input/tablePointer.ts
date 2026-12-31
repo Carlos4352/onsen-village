@@ -1,5 +1,5 @@
 import type { WorkshopTables } from '../renderer/workshop/tables.ts'
-import type { Station } from '../../domain/workshop.ts'
+import { accepts, type Station, type WorkshopInput } from '../../domain/workshop.ts'
 
 type Scene = {tables: WorkshopTables, station: Station}
 type Point = {x: number, y: number}
@@ -9,7 +9,7 @@ type Press = Point & {
 }
 type Hooks = {
   scene(): Scene | undefined
-  send(command: string): void
+  send(command: string, input: WorkshopInput): void
   point(id?: string, location?: Point, hint?: string): void
   redraw(): void
 }
@@ -36,14 +36,14 @@ export function tablePointer(canvas: HTMLCanvasElement, signal: AbortSignal, hoo
     }
     clear()
   }
-  const draggable = (cmd: string) => /^(cup[01]|brush|bowl[012]|grind)$/.test(cmd)
+  const draggable = (cmd: string) => /^(spout|brush|bowl[012]|grind)$/.test(cmd)
   canvas.addEventListener('pointerdown', e=>{
     if(press || !e.isPrimary || e.button!==0 || e.ctrlKey || e.altKey || e.metaKey) return
     const scene=hooks.scene()
     if(!scene) return
     const origin=cursor(e)
     const id=scene.tables.pick(scene.station,origin.x,origin.y)
-    if(!id) return
+    if(!id || (!draggable(id) && !accepts(scene.station,id,'click'))) return
     press={id,origin,x:e.clientX,y:e.clientY,pointer:e.pointerId,dragged:false}
     canvas.setPointerCapture(e.pointerId)
     e.preventDefault()
@@ -54,7 +54,7 @@ export function tablePointer(canvas: HTMLCanvasElement, signal: AbortSignal, hoo
     const pos=cursor(e)
     if(!press) {
       const id=scene.tables.pick(scene.station,pos.x,pos.y)
-      canvas.style.cursor=id ? draggable(id)?'grab':'pointer' : ''
+      canvas.style.cursor=id && draggable(id)?'grab':id && accepts(scene.station,id,'click')?'pointer':''
       hooks.point(id,id?scene.tables.marker(scene.station,id) ?? pos:undefined)
       return
     }
@@ -78,11 +78,11 @@ export function tablePointer(canvas: HTMLCanvasElement, signal: AbortSignal, hoo
     if(p.gesture) {
       cmd=p.gesture.end(pos.x,pos.y)
       hooks.redraw()
-    } else if(!p.dragged && Math.hypot(e.clientX-p.x,e.clientY-p.y)<5 && scene.tables.pick(scene.station,pos.x,pos.y)===p.id){
+    } else if(!p.dragged && !draggable(p.id) && Math.hypot(e.clientX-p.x,e.clientY-p.y)<5 && scene.tables.pick(scene.station,pos.x,pos.y)===p.id){
       cmd=p.id
     }
     clear()
-    if(cmd) hooks.send(cmd)
+    if(cmd) hooks.send(cmd,p.gesture?'drag':'click')
   },on)
   canvas.addEventListener('pointerleave',()=>{if(!press) clear()},on)
   canvas.addEventListener('pointercancel',cancel,on)

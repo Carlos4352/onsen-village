@@ -72,11 +72,16 @@ footer{border-top:1px solid var(--hair);margin-top:28px;padding:18px 0 28px;disp
 #pocket strong{color:#4b6b5d}
 .stat{margin:15px 0 6px;font-size:14px;color:var(--moss)}
 .stat b{color:var(--ink)}
-.buttons,.grinds,.confirm{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.buttons button,.grinds button,.confirm button:not(.primary){border:1px solid #bac8b6;padding:10px 7px;background:#fffefa;border-radius:7px;font-size:14px}
-.buttons .chosen,.grinds .chosen{border:1.5px solid var(--leaf);color:#1a4738;background:#dce9d6;font-weight:bold}
-.buttons button,.grinds button{flex:1}
-.grinds b{display:block;font-size:12px;font-weight:500;color:#577358;margin-top:3px}
+.buttons,.confirm{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.buttons button,.confirm button:not(.primary){border:1px solid #bac8b6;padding:10px 7px;background:#fffefa;border-radius:7px;font-size:14px}
+.buttons .chosen{border:1.5px solid var(--leaf);color:#1a4738;background:#dce9d6;font-weight:bold}
+.buttons button{flex:1}
+.readings{display:flex;align-items:center;margin:12px 0;text-align:center;color:var(--moss);font-size:13px}
+.readings span{flex:1}
+.readings span+span{border-left:1px solid #bac8b6}
+.readings b{display:block;margin-top:3px;font-weight:500;font-size:14px}
+.readings .lit b{color:var(--ink);font-weight:700}
+[data-part]{cursor:default}
 .confirm{margin-top:17px;padding-top:17px;border-top:1px solid var(--hair)}
 .confirm .primary{flex:1;padding:11px 9px}
 .confirm button.textBtn{background:none;border-color:transparent;color:var(--moss)}
