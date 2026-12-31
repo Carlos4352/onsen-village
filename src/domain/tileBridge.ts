@@ -42,9 +42,13 @@ export function bridgeGate(q:GridCell,side:number,road=false){
   const n=q.sides.length,next=(side+1)%n;
   const end=q.sides[side]===q.sides[next]?(next+1)%n:next;
   const at=crossing(q,side);
+  const tight=gap(q.points[side],q.points[end])<.625;
   const tip=(i:number)=>{
     const p=q.points[i],length=gap(at,p);
-    return offset(at,sub(p,at),Math.min(road?.30:.46,length*.8)/length);
+    // On short sides reserve up to 55 mm for the post before narrowing
+    // the walkway. Board width is capped independently of parcel size.
+    const reach=Math.min(road ? .30 : .46,tight ? Math.max(length*.8,length-.055) : length*.8);
+    return offset(at,sub(p,at),reach/length);
   };
   return [tip(side),tip(end)] as const;
 }
@@ -105,7 +109,13 @@ export function bridgePlan(grid:IslandGrid,ids:readonly number[],site:BridgeSite
   }
   const ready=connectedSpans(parts);
   const tiles=[...parts.values()].map(t=>ready.has(t.id)?{...t,walkable:true}:t);
-  const complete=!error&&ready.size>0&&tiles.every(t=>t.walkable);
+  // A dry landing is walkable on its own, but should not report a new
+  // crossing as finished just because a distant bridge already works.
+  const joined=new Set(ready);
+  for(const id of joined)for(const i of parts.get(id)!.links){
+    if(parts.get(i)!.kind==='end')joined.add(i);
+  }
+  const complete=!error&&ready.size>0&&joined.size===tiles.length;
   const message=error||(!tiles.length?'':complete?'桥面已接通，可以过桥。':'沿同一高度铺过沟渠，桥身两头都要接到岸上。');
   return {ok:!error,message,ids:selected,tiles,complete,invalid};
 }
@@ -126,14 +136,24 @@ export function bridgePlace(grid:IslandGrid,ids:readonly number[],add:readonly n
   const tiles=new Map(next.tiles.map(t=>[t.id,t]));
   const level=tiles.get(add[0])!.y;
   if(add.some(id=>Math.abs(tiles.get(id)!.y-level)>=1e-5))return reject('桥面需要等高，请在同一层铺桥。',sortIds(add));
-  for(const [index,id] of add.entries()){
+  // A narrow edge can sit inside a wider patch. Reject only a genuine
+  // break in the requested route, independent of the selection order.
+  const connected=(from:number,to:number)=>{
+    const seen=new Set([from]);
+    for(const id of seen){
+      if(id===to)return true;
+      for(const i of tiles.get(id)!.links)seen.add(i);
+    }
+    return false;
+  };
+  for(const id of sortIds(add)){
     const tile=tiles.get(id)!;
     for(const {i} of grid.adjacent(grid.cells[id].id)){
       const other=tiles.get(i);
       if(!other||tile.links.includes(i)||tile.kind==='end'&&other.kind==='end')continue;
-      if(tile.links.length&&i!==add[index-1]&&i!==add[index+1])continue;
-      if(Math.abs(tile.y-other.y)>=1e-5)return reject('桥面需要等高，请在同一层铺桥。',[id]);
-      return reject('这条共边太窄，请从相邻的宽边接桥。',[id,i]);
+      if(Math.abs(tile.y-other.y)>=1e-5){
+        if(!tile.links.length)return reject('桥面需要等高，请在同一层铺桥。',[id]);
+      }else if(!connected(id,i))return reject('这条共边太窄，请从相邻的宽边接桥。',[id,i]);
     }
   }
   return next;
