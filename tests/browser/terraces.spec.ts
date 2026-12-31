@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test';
+import {expect,test} from './guarded';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {OrthographicCamera,Vector3} from 'three/webgpu';

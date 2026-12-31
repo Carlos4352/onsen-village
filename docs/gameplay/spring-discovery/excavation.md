@@ -4,6 +4,8 @@
 
 **第一段看土壁，决定下一铲往哪修。第二段看整块岩面，决定翻哪块盖。** 潮见岛的首眼已做成独立练习。正式经营局仍按原来的土温和轰鸣探泉。
 
+修完岩面后的新变化见[鉴泉提案](appraisal.md)。下方独立练习只包含暖砂和通槽题。
+
 ## 打开围岩探泉
 
 在[开始页](../../../开始游戏.html)选择「围岩探泉」，也可直接双击 `本地交付/围岩探泉.html`。从源码生成这一份单文件，可以在安装依赖后运行 `node --experimental-strip-types scripts/build-spring-lab.ts`。开发服务用 `/src/app/springLab/index.html`，发布包用 `spring.html`，地址后可加 `?seed=7`。

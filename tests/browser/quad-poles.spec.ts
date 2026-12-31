@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test';
+import {expect,test} from './guarded';
 import {OrthographicCamera,Vector3} from 'three/webgpu';
 import {CoastSession,dualCoastKey} from '../../src/application/coastSession';
 import {baseY,rampAt,surfaceY} from '../../src/domain/coastElevation';

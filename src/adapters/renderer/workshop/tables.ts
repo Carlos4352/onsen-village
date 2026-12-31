@@ -4,6 +4,8 @@ import { counter, herbs, teaFlavors } from './props.ts'
 import { tea } from './tea.ts'
 import { dango } from './dango.ts'
 import { garden } from './garden.ts'
+import type { WorkshopKit } from './baked.ts'
+import { beginWorkshopDrag } from './drag.ts'
 
 export const cameras = {
   garden: { angle:55, width:3.18, height:1.92, look:.23 },
@@ -30,8 +32,8 @@ function contents(id:Station, state:State) {
 function animation(items:T.Group, cmd:string, state:State, old:State) {
   const frame = items.userData.animate as Motion|undefined
   if (!cmd || !frame) return
-  const pours = cmd.startsWith('cup') ? state.tea.length-old.tea.length : 0
-  if (!pours && !/^(sauce.|flip|back|fire|smell|bowl.|makeHerb|seal|harvest|seed[01]|keep[01]|nextTrain)$/.test(cmd)) return
+  const pours = cmd==='spout' || /^(cup|pour)[01]$/.test(cmd) ? state.tea.length-old.tea.length : 0
+  if (!pours && !/^(sauce.|brush[012]?|flip|back|fire|smell|grind|add[012]|bowl.|makeHerb|seal|harvest|seed[01]|keep[01]|nextTrain)$/.test(cmd)) return
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     frame(1,cmd,old)
     return
@@ -46,13 +48,13 @@ function animation(items:T.Group, cmd:string, state:State, old:State) {
   }
 }
 
-// 只释放本工位拥有的程序几何。若以后接入共享 GLB，归模型库管理。
+// 只释放本工位拥有的程序几何。共享 GLB 由工位套件统一释放。
 export function disposeParts(group:T.Group) {
   const materials = new Set<T.Material>()
   const shapes = new Set<T.BufferGeometry>()
   group.removeFromParent()
   group.traverse(node=>{
-    if (!(node instanceof T.Mesh)) return
+    if (!(node instanceof T.Mesh) || node.userData.workshopShared) return
     if (node instanceof T.InstancedMesh) node.dispose()
     shapes.add(node.geometry)
     const m=node.material
@@ -71,7 +73,7 @@ export class WorkshopTables {
   private lens = new T.PerspectiveCamera(33,1,.04,26)
   private ray = new T.Raycaster()
 
-  constructor(layout:readonly Placement[], state:State) {
+  constructor(layout:readonly Placement[], state:State, private kit?: WorkshopKit) {
     this.lens.name='__CAM'
     for (const {id,x,z,yaw} of layout) {
       const mount = new T.Group()
@@ -81,6 +83,7 @@ export class WorkshopTables {
       if (id!=='garden') mount.add(counter(id))
       const items = contents(id,state)
       mount.add(items)
+      this.kit?.apply(mount,id)
       this.root.add(mount)
       this.tables.set(id,{mount,items,state})
     }
@@ -92,6 +95,7 @@ export class WorkshopTables {
     disposeParts(table.items)
     table.items=contents(id,state)
     table.mount.add(table.items)
+    this.kit?.apply(table.items,id)
     table.play=animation(table.items,cmd,state,table.state)
     table.state=state
   }
@@ -123,6 +127,13 @@ export class WorkshopTables {
   }
 
   // 两个接口均使用整张画布的 NDC，直接复用最近一次取景（含侧栏偏移）。
+  beginDrag(id:Station,cmd:string,x:number,y:number) {
+    const table = this.tables.get(id)!
+    table.play?.(Infinity)
+    table.play = undefined
+    return beginWorkshopDrag(table.items,this.lens,cmd,table.state,x,y)
+  }
+
   pick(id:Station, x:number, y:number):string|undefined {
     const {items}=this.tables.get(id)!
     items.updateWorldMatrix(true,true)

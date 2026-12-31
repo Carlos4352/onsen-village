@@ -21,8 +21,11 @@
 |`app/coastField.ts`、`ui/coastActivity.ts`、`ui/coastVisitors.ts`、`ui/coastLabels.ts`|`waypoint` 提供现场方向，`poolName` 统一池号。营业播报和账单读快照。`labelSlot` 依次避让准星、面板、人物及已占位置。|
 |`application/coastSession.ts`|统一现场距离检查、角色行走和指令回放。`walkable(view, reserved?)` 和 `approach(view, from, target, range, reserved?)` 可传入临时禁行格集合。步行和自动走近沿坡口通行，手动操作还要检查可达距离与中间崖壁。仅独立样地用 `CoastSession.restore(config,save,true)`。|
 |`app/workshopScene.ts`、`application/workshopFloor.ts`|`workshopScene()` 用地图 1 的现有双客场景摆路和庭院。`trialPlaces` 定四个位置、朝向。`WorkshopFloor` 根据这些坐标算占地、走法和能上手的一面。移动或拆除工位后需重建占地。|
-|`domain/workshop.ts`、`application/workshopSession.ts`|`new WorkshopSession(island, places, state?)` 管一次试玩。`enter(yaw)` 和 `perform(yaw, cmd)` 检查距离与朝向。`workAt` 只接受所在工位的动作，确认后从 `product` 取数量、做法和花费。`step()` 只在现场推进岛上时钟，按实际靠站事件长作物。|
-|`adapters/renderer/workshop/tables.ts`、`ui/workshopHud.ts`|`WorkshopTables` 负责实物、镜头、动画和射线。`CoastRenderer.props` 接它的 `root`，由挂载方释放。`render` 的工具可传 `null` 表示空手，末尾可传近景相机 `detail` 隐藏店主。旧调用不变。点击实物和界面共用 `perform`。|
+|`domain/workshop.ts`、`application/workshopSession.ts`|`new WorkshopSession(island, places, state?)` 管一次试玩。`enter(yaw)` 和 `perform(yaw, cmd)` 检查距离与朝向。`workAt` 只接受所在工位的动作，确认后从 `product` 取数量、做法和花费。成品已自动分配，调用方不用再入库。`step()` 只在现场推进岛上时钟，按实际靠站事件长作物。|
+|`domain/workshopOrders.ts`、`ui/workshopHud.ts`|`game.orders` 记录餐桌、客人号、预留状态、柜中余货和收款。`select(id)` 选单，`serve([id])` 只收已预留的份数，返回本次收入，`nextTable()` 在交齐后开下一桌。原来的 `trialGoal` 只检查制作数量。界面用 `orderGuide` 取下一步。|
+|`adapters/input/tablePointer.ts`、`adapters/renderer/workshop/drag.ts`|试玩和图册共用。按下后区分点击与拖动，`beginWorkshopDrag` 返回移动、结束、取消三个动作。松手后最多发一条指令。取消、失焦、退镜或调整窗口都复原。|
+|`adapters/renderer/workshop/baked.ts`|`loadWorkshopKit()` 加载内嵌 GLB，把套件作为 `WorkshopTables` 的可选第三参。静态件共用网格与贴图，原来的挂点和动态件不变。销毁时先释放工位，再释放套件。见[低模与重烘](gameplay/workshop-3d/lowpoly.md)。|
+|`adapters/renderer/workshop/tables.ts`|`WorkshopTables` 负责实物、镜头、动画和射线。`CoastRenderer.props` 接它的 `root`，由挂载方释放。`render` 的工具可传 `null` 表示空手，末尾可传近景相机 `detail` 隐藏店主。旧调用不变。拖动、点实物和点按钮都用 `perform`。|
 |`ports/coastLens.ts`、`adapters/persistence/coastLens.ts`|现场镜头的范围、默认值、读写与校验。设置独立于地图，键为 `bor-onsen-field-camera-v1`。无设置或格式无效时逐项回退。|
 |`app/coastCameraScene.ts`、`app/coastWaterScene.ts`|按参数动态载入。`cameraScene(coastConfig)` 从双客共浴开始，暂停并展开 C 面板。`waterScene(coastConfig)` 从两池缺水、玩家已提满桶开始。两者保留固定布局与地块编号。`?preview=first` 默认用地图 1 的台地新局，`?preview=heights` 俯看台地全岛。|
 |`adapters/input/coastLook.ts`、`ui/coastCameraPanel.ts`|原生锁鼠与转向、镜头读数及预设。C 面板只上报参数，运行入口同步投影和本地偏好。|

@@ -80,9 +80,9 @@ function leave(){
   $('tip').hidden=true
   showTitle();anchors();hint('验收时看　'+current.test)
 }
-function tooltip(p:{id:string,x:number,y:number}|null){
+function tooltip(p:{id:string,x:number,y:number,hint?:string}|null){
   const tip=$('tip')
-  const text=p?describe(p.id,model):''
+  const text=p?p.hint || describe(p.id,model):''
   tip.hidden=!p||!text
   if(!p||!text)return
   tip.textContent=text

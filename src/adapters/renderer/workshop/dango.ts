@@ -178,7 +178,7 @@ function sauce(root: THREE.Group, i: number, selected: boolean) {
 
 function brush(root: THREE.Group) {
   board(root,[.417,.029,.324],[.137,.058,.219],jade,.018)
-  const g=node(root,home,'DG-04')
+  const g=action(node(root,home,'__BRUSH'),'brush',[home[0]+.25,home[1],home[2]])
   board(g,[.141,0,0],[.099,.041,.125],honey,.01)
   board(g,[.29,0,0],[.30,.032,.068],0xedab56,.014)
   // 柄尾挂绳孔，铜色孔沿。
@@ -192,6 +192,7 @@ function brush(root: THREE.Group) {
     bristle.rotation.y=i*.024
   }
   const tip=board(g,[.006,0,0],[.021,.031,.152],syrup[0],.007)
+  tip.name='__BRUSH_TIP'
   return { g, tip }
 }
 
@@ -224,6 +225,20 @@ export function dango(s: State): THREE.Group {
   })
   for(let i=0;i<3;i++)sauce(root,i,s.sauce===i)
   const {g:wand,tip}=brush(root)
+  // 拖动时只试刷碰到的丸子，松手后才由领域层记录整串用的酱。
+  function preview(dip:number, touched:number, base=s.sauce) {
+    tip.visible=dip>=0
+    if(tip.visible) tip.material.color.setHex(syrup[dip])
+    rice.forEach(({glaze},i)=>{
+      const id=touched & (1<<i) ? dip : base
+      glaze.visible=id>=0
+      if(glaze.visible) glaze.traverse(o=>{
+        if (o instanceof THREE.Mesh) o.material.color.setHex(syrup[id])
+      })
+    })
+  }
+  wand.userData.preview=preview
+  wand.userData.balls=rice.map(({glaze})=>[cx+glaze.position.x,restY,restZ])
   let lastHeat=s.heat
   root.userData.animate=(progress: number, cmd: string, old: State)=>{
     const t = min(1,max(0,progress))
@@ -259,16 +274,9 @@ export function dango(s: State): THREE.Group {
       wand.rotation.x=display*reach*(1-back)
       wand.rotation.z=(.76+.18*reach)*dip*(1-back)
     }
-    const dipped = brushing && t<.22 ? old.sauce : s.sauce
-    tip.visible=dipped>=0
-    if(tip.visible) tip.material.color.setHex(syrup[dipped])
-    rice.forEach(({glaze},i)=>{
-      const id = brushing && sweep < .24+i*.26 ? old.sauce : s.sauce
-      glaze.visible=id>=0
-      if(glaze.visible) glaze.traverse(o=>{
-        if (o instanceof THREE.Mesh) o.material.color.setHex(syrup[id])
-      })
-    })
+    const dipped = brushing && t<.22 ? old.dip : s.dip
+    const mask=brushing ? rice.reduce((bits,_,i)=>sweep<.24+i*.26?bits:bits|(1<<i),0) : 0
+    preview(dipped,mask,brushing?old.sauce:s.sauce)
   }
   root.userData.animate(1,'',s)
   return root

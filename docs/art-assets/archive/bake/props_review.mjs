@@ -6,8 +6,7 @@ import {createServer} from 'node:http'
 
 const require = createRequire(resolve('package.json'))
 const {build} = require('esbuild')
-import {artPage,closeArtBrowser,closeArtContext} from '../guard.mjs'
-const {chromium} = require('playwright')
+import {launchBrowser,artPage,closeArtBrowser,closeArtContext} from '../guard.mjs'
 const out = resolve('本地交付/低模烘焙'), work = resolve(out, 'props')
 const labels = {B03:'石灯',B04:'露天接待檐',G03:'翠竹',G04:'苔石组',G05:'手水钵'}
 const requested=process.argv.slice(2)
@@ -115,7 +114,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r))
 const url='http://127.0.0.1:'+server.address().port
 let browser
 try {
-  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||(process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':undefined),args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist']})
+  browser=await launchBrowser(['--enable-unsafe-webgpu','--ignore-gpu-blocklist'])
   const report={browser:browser.version(),samples:[]}
   for(const gl2 of [true,false]){
     const page=await artPage(browser,{viewport:{width:1152,height:686},deviceScaleFactor:1})

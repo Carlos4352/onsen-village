@@ -10,7 +10,7 @@
 
 [模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-173 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 114 · 制作工具 31 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
+176 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 116 · 制作工具 32 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
 
@@ -205,18 +205,21 @@
 |---|---|---|---|---|---|
 | 池畔手作入口茶杯 `workshop.entry` | 启动页 | 已接入 | 开始页的池畔手作入口。 | [开始游戏.html L292](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L292) | 项目源码 |
 | 摊前与入浴路 `workshop.yard` | 池畔手作试玩 | 已接入 | 地图 1 摆四处工位，用庭院原件和短路连接药圃与摊位。 | [workshopScene.ts L8](../../src/app/workshopScene.ts#L8) | 项目源码 |
-| 备货单与工位指引 `workshop.hud` | 池畔手作试玩 | 已接入 | 显示库存、工位名称、备货进度和实物操作提示。 | [workshopHud.ts L10](../../src/ui/workshopHud.ts#L10) | 项目源码 |
+| 客人订单与工位指引 `workshop.hud` | 池畔手作试玩 | 已接入 | 四张订单、手绘 SVG 品类图标、交付状态、库存和收款。 | [workshopHud.ts L50](../../src/ui/workshopHud.ts#L50) | 项目源码 |
 | 手作操作 `workshop.controls` | 池畔手作试玩 | 已接入 | 图册和试玩共用的操作、材料和反馈文字。 | [workshopControls.ts L14](../../src/ui/workshopControls.ts#L14) | 项目源码 |
-| 手作提示与近景布局 `workshop.style` | 池畔手作试玩 | 已接入 | 调整画幅，给可操作物件留出空间。 | [workshop.css L51](../../src/ui/workshop.css#L51) | 项目源码 |
+| 手作提示与近景布局 `workshop.style` | 池畔手作试玩 | 已接入 | 调整画幅，给可操作物件留出空间。 | [workshop.css L76](../../src/ui/workshop.css#L76) | 项目源码 |
 | 两畦药圃 `workshop.concept.garden` | 概念图 | 未接入 | 看成熟作物剪影、前侧木牌和收获篮位置。 | [garden.png](../../docs/gameplay/workshop-3d/concepts/garden.png) · [prompts.md L14](../../docs/gameplay/workshop-3d/concepts/prompts.md#L14) | BOR 原创 · 内置 ImageGen |
 | 炉架与团子串 `workshop.concept.dango` | 概念图 | 未接入 | 看竹签伸出、三碟酱和刷毛分件。 | [dango.png](../../docs/gameplay/workshop-3d/concepts/dango.png) · [prompts.md L20](../../docs/gameplay/workshop-3d/concepts/prompts.md#L20) | BOR 原创 · 内置 ImageGen |
 | 煮茶分杯 `workshop.concept.tea` | 概念图 | 未接入 | 看壶嘴落点、双杯水位和握柄。 | [tea.png](../../docs/gameplay/workshop-3d/concepts/tea.png) · [prompts.md L26](../../docs/gameplay/workshop-3d/concepts/prompts.md#L26) | BOR 原创 · 内置 ImageGen |
 | 调香案与药包 `workshop.concept.herbs` | 概念图 | 未接入 | 看三味、研磨、试香与扎包的关系。 | [herbs.png](../../docs/gameplay/workshop-3d/concepts/herbs.png) · [prompts.md L32](../../docs/gameplay/workshop-3d/concepts/prompts.md#L32) | BOR 原创 · 内置 ImageGen |
-| 药圃与试拍庭院 `workshop.garden` | 池畔手作试玩 | 已接入 | 两畦、三种作物、木牌、篮及环境程序几何。 | [garden.ts L362](../../src/adapters/renderer/workshop/garden.ts#L362) | 项目源码 |
-| 团子摊试拍 `workshop.dango` | 池畔手作试玩 | 已接入 | 串、炉架、酱碟和翻串动作。 | [dango.ts L198](../../src/adapters/renderer/workshop/dango.ts#L198) | 项目源码 |
-| 茶摊试拍 `workshop.tea` | 池畔手作试玩 | 已接入 | 提梁壶、杯、茶水和倾壶动作。 | [tea.ts L297](../../src/adapters/renderer/workshop/tea.ts#L297) | 项目源码 |
-| 调香案与台面试拍 `workshop.herbs` | 池畔手作试玩 | 已接入 | 共用木案和料碟、研钵、试杯、袋口和束绳。 | [props.ts L200](../../src/adapters/renderer/workshop/props.ts#L200) | 项目源码 |
-| 工位取景与拾取 `workshop.camera` | 池畔手作试玩 | 已接入 | 固定视角、切镜和实物点选。 | [tables.ts L8](../../src/adapters/renderer/workshop/tables.ts#L8) | 项目源码 |
+| 药圃和作物生长 `workshop.garden` | 池畔手作试玩 | 已接入 | 两畦、三种作物、木牌、篮及环境程序几何。 | [garden.ts L362](../../src/adapters/renderer/workshop/garden.ts#L362) | 项目源码 |
+| 团子摊和酱色 `workshop.dango` | 池畔手作试玩 | 已接入 | 串、炉架、酱碟和翻串动作。 | [dango.ts L199](../../src/adapters/renderer/workshop/dango.ts#L199) | 项目源码 |
+| 茶摊和茶水 `workshop.tea` | 池畔手作试玩 | 已接入 | 提梁壶、杯、茶水和倾壶动作。 | [tea.ts L297](../../src/adapters/renderer/workshop/tea.ts#L297) | 项目源码 |
+| 石钵和药料 `workshop.herbs` | 池畔手作试玩 | 已接入 | 共用木案和料碟、研钵、试杯、袋口和束绳。 | [props.ts L200](../../src/adapters/renderer/workshop/props.ts#L200) | 项目源码 |
+| 手作工位低模和烘焙贴图 `workshop.kit` | 池畔手作试玩 | 已接入 | 21 个部件，颜色、切线空间法线、遮蔽与粗糙度及金属度图共用一套 UV。图册和试玩共用。 | [workshop.glb](../../src/adapters/renderer/workshop/assets/workshop.glb) · [baked.ts L5](../../src/adapters/renderer/workshop/baked.ts#L5) · [bakedParts.ts L14](../../src/adapters/renderer/workshop/bakedParts.ts#L14) · [baked-url.d.ts L1](../../src/adapters/renderer/workshop/baked-url.d.ts#L1) · [tables.ts L7](../../src/adapters/renderer/workshop/tables.ts#L7) | BOR 原创 · 从手作工位程序模型重新拓扑 |
+| 工位重拓扑和烘焙源 `workshop.bake` | 离线 | 制作工具 | 提取原模型、重建低模、排 UV、投射并打包 GLB。 | [bake.mjs L14](../../art-source/workshop/bake.mjs#L14) · [source.mjs L9](../../art-source/workshop/source.mjs#L9) · [retopo.mjs L8](../../art-source/workshop/retopo.mjs#L8) · [atlas.mjs L32](../../art-source/workshop/atlas.mjs#L32) · [project.mjs L111](../../art-source/workshop/project.mjs#L111) · [pack.mjs L101](../../art-source/workshop/pack.mjs#L101) · [archive.py L7](../../art-source/workshop/archive.py#L7) | 项目源码 |
+| 工位拖动和研磨动作 `workshop.drag` | 池畔手作试玩 | 已接入 | 移动杯子、蘸刷、入钵和转杵。松手后按规则结算。 | [drag.ts L15](../../src/adapters/renderer/workshop/drag.ts#L15) | 项目源码 |
+| 工位取景与拾取 `workshop.camera` | 池畔手作试玩 | 已接入 | 固定视角、切镜和实物点选。 | [tables.ts L10](../../src/adapters/renderer/workshop/tables.ts#L10) | 项目源码 |
 | 手作交接图册 `workshop.album` | 独立图册 | 制作工具 | 参考图、标注和工位试操作，与海岛存档分开。 | [index.html L7](../../docs/gameplay/workshop-3d/index.html#L7) | 项目源码 |
 
 ## 叠翠岛归档
@@ -274,3 +277,4 @@
 | [pail](../../public/assets/coast/pail-lod1.glb) | 10196 | 1 | 2 | 底色、金属粗糙度 | 0 | 359.1 | bd53c8dc1013 |
 | [lamp_high](../../art-source/lamp-high.glb) | 11227 | 3 | 3 | 底色、金属粗糙度、法线、自发光 | 0 | 694.3 | 6b46a360fce9 |
 | [desk_high](../../art-source/desk-high.glb) | 20795 | 10 | 10 | 底色 | 0 | 1798.1 | ae6bc1011d8e |
+| [workshop.kit](../../src/adapters/renderer/workshop/assets/workshop.glb) | 8768 | 1 | 3 | 底色、金属粗糙度、法线、遮蔽 | 0 | 4887.4 | 20f568c36f49 |

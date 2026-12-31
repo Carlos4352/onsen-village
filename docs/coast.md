@@ -81,10 +81,9 @@
 
 从仓库根目录运行 `npm ci`、`npm run typecheck`、`npm test`、`npm run build`。Windows 按[后台验收步骤](../AI_WORKFLOW.md#验证命令)运行受保护的脚本。其他系统安装好 Playwright Chromium 后执行 `npm run test:e2e`。若使用已安装的 Chrome，可在 macOS 运行 `BROWSER_CHANNEL=chrome npm run test:e2e`。单独检查海岛加 `-- tests/browser/coast.spec.ts`。自动图形模式应记录实际后端，另测强制 WebGL 2。
 
-本地交付专项用 `npm run build:offline` 生成文件，再在已配置指针保护的 Windows PowerShell 里执行以下命令。测试页使用临时上下文和模拟指针锁，不验收原生鼠标捕获。
+本地交付专项用 `npm run build:offline` 生成文件，再在 Windows PowerShell 里执行以下命令。后台入口自动加载仓库内的指针保护。测试页使用临时上下文和模拟指针锁，不验收原生鼠标捕获。
 
 ```powershell
-if ($env:NODE_OPTIONS -notlike '*pointer-guard/preload.cjs*') { throw '先核对指针保护配置' }
 $env:BOR_LOCAL_HTML = '1'
 python -X utf8 scripts/test-background.py tests/browser/coast-launcher.spec.ts tests/browser/terraces.spec.ts tests/browser/spring-discovery.spec.ts --output=test-results/local-coast
 Remove-Item Env:BOR_LOCAL_HTML

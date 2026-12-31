@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { act, harvestCount, trialGoal, trialStart, workAt, type State, type Station } from './workshop'
+import { act, dangoInfo, harvestCount, herbInfo, productOf, teaInfo, trialGoal, trialStart, workAt, type State, type Station } from './workshop'
 
 const use = (s: State, station: Station, ...commands: string[]) =>
   commands.reduce((prev, cmd) => workAt(prev, station, cmd), s)
@@ -15,7 +15,7 @@ test('空篮开局，一次收两畦就够备齐茶、团子和晚风汤，重�
   expect(trialGoal(tea)).toBe('dango')
   const dango = use(tea, 'dango', 'fire', 'flip', 'fire', 'sauce0', 'makeDango', 'makeDango')
   expect(trialGoal(dango)).toBe('herbs')
-  const done = use(dango, 'herbs', 'bowl1', 'smell', 'makeHerb', 'makeHerb')
+  const done = use(dango, 'herbs', 'bowl1', 'grind', 'bowl0', 'smell', 'makeHerb', 'makeHerb')
   expect(trialGoal(done)).toBe('done')
   expect(done).toMatchObject({ stock: [0, 2, 0], drinks: 2, skewers: 1, bags: 1, spent: 4 })
   expect(start).toEqual(trialStart())
@@ -49,10 +49,59 @@ test('留景跳收，没熟不采，缺料保留草稿，第三班到站后可�
 
 test('先调汤也行，换茶和团子的口味不影响完成', () => {
   const basket = use(trialStart(), 'garden', 'harvest')
-  const bags = use(basket, 'herbs', 'bowl0', 'smell', 'makeHerb')
+  const bags = use(basket, 'herbs', 'bowl0', 'grind', 'bowl1', 'smell', 'makeHerb')
   const dango = use(bags, 'dango', 'sauce1', 'fire', 'flip', 'fire', 'makeDango')
   expect(trialGoal(dango)).toBe('tea')
   const tea = use(dango, 'tea', 'tea1', 'cup1', 'cup1', 'cup1', 'makeTea')
   expect(trialGoal(tea)).toBe('done')
   expect(tea.stock).toEqual([2, 0, 0])
+})
+
+test('拖杯接一口、自动续倒和撤销与点杯一致，补少的一杯能均分', () => {
+  const start = use(trialStart(), 'garden', 'harvest')
+  const held = use(start, 'tea', 'pour1', 'pour1', 'pour1')
+  expect(held).toEqual(use(start, 'tea', 'cup1', 'cup1', 'cup1'))
+  expect(act(held, 'undoTea').tea).toEqual([1, 1])
+  const equal = use(start, 'tea', 'spout', 'spout', 'spout', 'spout', 'spout')
+  expect(teaInfo(equal).equal).toBe(true)
+  expect(productOf(held, act(held, 'makeTea'))).toMatchObject({strengths: ['偏浓', '偏淡']})
+})
+
+test('蘸酱单独保留，刷上才算。蘸新口味后旧酱不会替客人交单', () => {
+  const start = use(trialStart(), 'garden', 'harvest')
+  const dipped = use(start, 'dango', 'fire', 'flip', 'fire', 'dip1')
+  expect(dipped).toMatchObject({sauce: -1, dip: 1, spent: 0})
+  expect(dangoInfo(dipped).canMake).toBe(false)
+  const brushed = use(dipped, 'dango', 'brush')
+  expect(brushed).toMatchObject({sauce: 1, dip: 1, spent: 0})
+  expect(dangoInfo(brushed).canMake).toBe(true)
+  expect(dangoInfo(act(brushed, 'dip0')).canMake).toBe(false)
+  const made = use(brushed, 'dango', 'brush0', 'makeDango')
+  expect(made).toMatchObject({sauce: -1, dip: -1, spent: 2, stock: [2, 3, 0]})
+})
+
+test('石钵先磨一味和两味同磨成汤不同，改料清掉试香，扎包才扣料', () => {
+  const start = use(trialStart(), 'garden', 'harvest')
+  const evening = use(start, 'herbs', 'add1', 'grind', 'add0', 'add0', 'smell')
+  expect(evening.grind).toEqual([1, 2, 0])
+  expect(herbInfo(evening).name).toBe('晚风汤')
+  const next = use(evening, 'herbs', 'grind', 'makeHerb')
+  expect(next).toMatchObject({grind: [2, 3, 0], tested: false, bags: 0, stock: start.stock})
+  const clear = use(next, 'herbs', 'clearHerb', 'mortar', 'grind', 'smell')
+  expect(clear.grind).toEqual([2, 2, 0])
+  expect(herbInfo(clear).name).toBe('清柚汤')
+  const made = act(clear, 'makeHerb')
+  expect(made).toMatchObject({grind:[0, 0, 0], bags:1, stock:[2, 2, 0]})
+})
+
+test('三味可同磨，同步变细，到细末为止。缺料不能部分扣掉', () => {
+  const start = use(trialStart(), 'garden', 'harvest')
+  const draft = use(start, 'herbs', 'add0', 'add1', 'add2', 'grind', 'smell')
+  expect(herbInfo(draft)).toMatchObject({same:true, name:'三和汤', canMake:false})
+  expect(act(draft, 'makeHerb')).toMatchObject({bags:0, stock:start.stock})
+  const supplied = {...start, stock:[3,3,3]}
+  const all = use(supplied, 'herbs', 'mortar', 'grind', 'grind', 'grind', 'smell')
+  expect(all.grind).toEqual([3,3,3])
+  expect(herbInfo(all)).toMatchObject({name:'三和汤', canMake:true, canGrind:false})
+  expect(act(all, 'makeHerb')).toMatchObject({bags:1, stock:[2,2,2]})
 })

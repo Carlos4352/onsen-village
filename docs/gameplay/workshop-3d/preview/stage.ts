@@ -1,11 +1,13 @@
 import * as T from 'three/webgpu'
 import type { State, Station } from '../../../../src/domain/workshop.ts'
+import { loadWorkshopKit } from '../../../../src/adapters/renderer/workshop/baked.ts'
+import { tablePointer } from '../../../../src/adapters/input/tablePointer.ts'
 import { courtyard } from '../../../../src/adapters/renderer/workshop/garden.ts'
 import { WorkshopTables, disposeParts } from '../../../../src/adapters/renderer/workshop/tables.ts'
 
 export { cameras } from '../../../../src/adapters/renderer/workshop/tables.ts'
 export type { Station }
-type Hit = {id:string, x:number, y:number} // 画布内的百分比
+type Hit = {id:string, x:number, y:number,hint?:string} // 画布内的百分比
 
 export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, point:(pick:Hit|null)=>void) {
   const flags=new URLSearchParams(location.search)
@@ -14,7 +16,9 @@ export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, p
     canvas, antialias:!low, forceWebGL:flags.get('backend')==='webgl2',
   })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1:1.8))
-  await renderer.init()
+  const [kit]=await Promise.all([loadWorkshopKit(),renderer.init()])
+  canvas.dataset.workshopParts=kit.ids.join(',')
+  canvas.style.touchAction='none'
   const backend=(renderer.backend as {isWebGLBackend?:boolean}).isWebGLBackend?'WebGL 2':'WebGPU'
   const scene=new T.Scene()
   scene.background=new T.Color(0xf8eac5)
@@ -39,7 +43,7 @@ export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, p
   let station:Station='garden'
   let tables:WorkshopTables|undefined
   let active=false, animation=0, enterStart=0, enterTime=0
-  let press:{id:string,x:number,y:number,pointerId:number}|null=null
+
 
   function draw(now:number) {
     cancelAnimationFrame(animation)
@@ -52,13 +56,6 @@ export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, p
     renderer.render(scene,tables.camera(station,w/h,pullback))
     if(moving||pullback) animation=requestAnimationFrame(draw)
   }
-  function pick(event:PointerEvent):Hit|null {
-    if(!active) return null
-    const bounds=canvas.getBoundingClientRect()
-    const x=(event.clientX-bounds.left)/bounds.width,y=(event.clientY-bounds.top)/bounds.height
-    const id=tables?.pick(station,x*2-1,1-y*2)
-    return id ? {id,x:x*100,y:y*100} : null
-  }
   function show(which:Station, s:State, cmd='') {
     cancel()
     const entering=!active||station!==which
@@ -66,7 +63,7 @@ export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, p
     enterTime=entering&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches ? (active?350:520) : 0
     if(!tables||entering){
       tables?.dispose()
-      tables=new WorkshopTables([{id:which,x:0,z:0,yaw:0}],s)
+      tables=new WorkshopTables([{id:which,x:0,z:0,yaw:0}],s,kit)
       scene.add(tables.root)
     }else tables.update(which,s,cmd)
     station=which
@@ -76,27 +73,12 @@ export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, p
   const resize=new ResizeObserver(()=>draw(performance.now()))
   resize.observe(canvas)
   const off=new AbortController()
-  const on={signal:off.signal}
-  function cancel(){ press=null;point(null);canvas.style.cursor='' }
-  canvas.addEventListener('pointermove',e=>{
-    const hit=pick(e)
-    canvas.style.cursor=hit?'pointer':''
-    point(hit)
-  },on)
-  canvas.addEventListener('pointerleave',cancel,on)
-  canvas.addEventListener('pointercancel',cancel,on)
-  window.addEventListener('blur',cancel,on)
-  canvas.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary||e.button!==0) return
-    const hit=pick(e)
-    press=hit?{id:hit.id,x:e.clientX,y:e.clientY,pointerId:e.pointerId}:null
-  },on)
-  canvas.addEventListener('pointerup',e=>{
-    const p=press
-    cancel()
-    if(!p||e.pointerId!==p.pointerId||Math.hypot(e.clientX-p.x,e.clientY-p.y)>8)return
-    if(pick(e)?.id===p.id)send(p.id)
-  },on)
+  const {cancel}=tablePointer(canvas,off.signal,{
+    scene:()=>active && tables?{tables,station}:undefined,
+    send,
+    redraw:()=>draw(performance.now()),
+    point:(id,v,hint)=>point(id&&v?{id,x:(v.x+1)*50,y:(1-v.y)*50,hint}:null)
+  })
   return {
     backend,show,
     leave(){cancelAnimationFrame(animation);active=false;cancel()},
@@ -110,6 +92,7 @@ export async function stage(canvas:HTMLCanvasElement, send:(cmd:string)=>void, p
       off.abort()
       resize.disconnect()
       tables?.dispose()
+      kit.dispose()
       disposeParts(terrain)
       sun.shadow.dispose()
       renderer.dispose()

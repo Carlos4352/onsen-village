@@ -6,8 +6,8 @@ type V3 = [number, number, number]
 type Profile = [number, number][]
 const { cos, sin, PI } = Math
 const V = THREE.Vector3
-const cupX = [-.115, .345]
-const cupZ = .22
+const cupX = [-.365, .345]
+const cupZ = .257
 const rest = new V(.20, .065, -.19)
 const tip = new V(-.348, .183, 0)
 const rim: Profile = [[0,.044],[.076,.045],[.1,.051],[.117,.066],[.13,.092],[.138,.121],[.138,.146],[.139,.157]]
@@ -299,8 +299,18 @@ export function tea(s:State):THREE.Group {
   const root=group(assembly,'煮茶分茶',[0,0,0])
   brazier(root)
   const pot=kettle(root), flow=teaArc(root), steam=vapor(root)
-  steam(tip.clone().applyQuaternion(pot.quaternion).add(rest),0)
+  const spoutAt=tip.clone().applyQuaternion(pot.quaternion).add(rest)
+  steam(spoutAt,0)
+  pot.userData.action='spout'
+  pot.userData.focus=spoutAt.toArray()
   const liquids=[cup(root,0),cup(root,1)]
+  // 壶下单独留一个接茶位。金圈只在拖杯时出现，不参与拾取。
+  const dock=group(root,'__CATCH',[-.171,.002,-.015])
+  const guide=ring(dock,[0,0,0],.164,.006,0xffc947)
+  guide.material.emissive.setHex(0x94692c)
+  guide.castShadow=false
+  guide.raycast=()=>{}
+  dock.visible=false
   // 壶盖、提梁和茶流按固定顺序绘制，显隐时保持父子变换同步。
   let order=0
   root.traverse(o=>{o.renderOrder=100+order++})
@@ -308,7 +318,7 @@ export function tea(s:State):THREE.Group {
   liquids.forEach((set,i)=>set(cups[i],cups[i].length,0))
   // 用户点满一杯时，后续自动续倒的几口也属于同一个动作。只读前后两个快照。
   assembly.userData.animate=(progress:number,cmd:string,old:State)=>{
-    if(cmd!=='cup0'&&cmd!=='cup1') return
+    if(!/^(?:cup[01]|pour[01]|spout)$/.test(cmd)) return
     const extra=s.tea.slice(old.tea.length)
     if(!extra.length) return
     const t=THREE.MathUtils.clamp(progress,0,1)
@@ -322,7 +332,18 @@ export function tea(s:State):THREE.Group {
     const yaw=.29+(.48+side*.24)*lift
     pot.rotation.set(0,yaw,pitch,'YXZ')
     const offset=tip.clone().applyQuaternion(pot.quaternion)
-    const target=new V(cupX[0]+.46*side,.259+.02*sin(move*PI),cupZ).add(drift)
+    const target=new V(THREE.MathUtils.lerp(cupX[0],cupX[1],side),.259+.02*sin(move*PI),cupZ)
+    if(cmd.startsWith('pour')) {
+      // 从手指放杯的位置开始注水。接完送回原处，另一杯仍由壶自动续满。
+      const returnToTray=swap?smooth((t-.38)/.4):smooth((t-.72)/.28)
+      const glass=root.getObjectByName(start?'__CUP_R':'__CUP_L')!
+      glass.position.copy(dock.position).lerp(new V(cupX[start],0,cupZ),returnToTray)
+      glass.position.y+=.032*sin(returnToTray*PI)
+      if(start===1) glass.position.z+=.085*sin(returnToTray*PI)
+      target.x=THREE.MathUtils.lerp(dock.position.x,cupX[end],move)
+      target.z=THREE.MathUtils.lerp(dock.position.z,cupZ,move)
+    }
+    target.add(drift)
     pot.position.copy(rest).lerp(target.sub(offset),lift)
     pot.position.y+=.048*sin(lift*PI)
     const outlet=offset.add(pot.position)

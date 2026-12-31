@@ -1,0 +1,164 @@
+import * as T from 'three/webgpu'
+import { crops, sauces, herbInfo, teaInfo, type State } from '../../../domain/workshop.ts'
+
+export interface WorkshopDrag {
+  move(x:number, y:number):string
+  end(x:number, y:number):string | undefined
+  cancel():void
+}
+type Preview = (ray:T.Ray, x:number, y:number) => [hint:string, command?:string]
+const V = T.Vector3
+const atHeight = (ray:T.Ray, y:number) => ray.at((y-ray.origin.y)/ray.direction.y,new V())
+const clamp = T.MathUtils.clamp
+
+// 近景射线转到工位局部空间。拖动只摆模型，松开才发一条指令，取消只还原姿态。
+export function beginWorkshopDrag(items:T.Group, camera:T.Camera, cmd:string, state:State,
+                                  x:number, y:number):WorkshopDrag|undefined {
+  if(!/^(cup[01]|brush|bowl[012]|grind)$/.test(cmd)) return
+  items.updateWorldMatrix(true,true)
+  const inverse=new T.Matrix4().copy(items.matrixWorld).invert()
+  const pointer=new T.Raycaster()
+  const rayAt=(u:number,v:number)=>{
+    pointer.setFromCamera(new T.Vector2(u,v),camera)
+    return pointer.ray.applyMatrix4(inverse)
+  }
+  const find=(name:string)=>items.getObjectByName(name)!
+  const focus=(o:T.Object3D)=>new V().fromArray(o.userData.focus)
+  function hold(object:T.Object3D, preview:Preview, undo?:()=>void):WorkshopDrag {
+    const before=object.position.clone(), rotation=object.quaternion.clone()
+    let active=true
+    function restore(){
+      if(!active) return
+      active=false
+      object.position.copy(before)
+      object.quaternion.copy(rotation)
+      undo?.()
+    }
+    return {
+      move:(u,v)=>active ? preview(rayAt(u,v),u,v)[0] : '',
+      end(u,v){
+        if(!active) return
+        const command=preview(rayAt(u,v),u,v)[1]
+        restore()
+        return command
+      },
+      cancel:restore,
+    }
+  }
+
+  const index=Number(cmd.at(-1))
+  if(cmd.startsWith('cup')) {
+    if(teaInfo(state).full) return
+    const cup=find(index?'__CUP_R':'__CUP_L'), dock=find('__CATCH')
+    const tip=focus(find('月纹提梁壶')), opening=dock.position.clone()
+    opening.y+=.117
+    const offset=atHeight(rayAt(x,y),.117).sub(cup.position)
+    return hold(cup,ray=>{
+      dock.visible=true
+      // 从杯沿抓起也能放准。壶嘴和下方的金圈都能接茶。
+      if(ray.distanceToPoint(tip)<.12 || ray.distanceToPoint(opening)<.135) {
+        cup.position.copy(dock.position)
+        return ['松手接一口','pour'+index]
+      }
+      const point=atHeight(ray,.19).sub(offset)
+      cup.position.set(clamp(point.x,-.65,.65),.073,clamp(point.z,-.32,.34))
+      return ['把杯子拖到壶嘴下']
+    },()=>{dock.visible=false})
+  }
+
+  if(cmd==='brush') {
+    const brush=find('__BRUSH')
+    const dishes=sauces.map((_,i)=>focus(find('__SAUCE_'+(i+1))))
+    const balls=(brush.userData.balls as number[][]).map(p=>new V().fromArray(p))
+    const paint=brush.userData.preview as (dip:number,touched:number)=>void
+    let dip=state.dip, touched=0
+    return hold(brush,ray=>{
+      const dish=atHeight(ray,.052)
+      const hit=dishes.findIndex(p=>p.distanceTo(dish)<.145)
+      if(hit>=0) {
+        if(hit!==dip) touched=0
+        dip=hit
+        brush.position.copy(dish)
+        brush.rotation.set(0,0,.75)
+        paint(dip,touched)
+        return ['蘸了'+sauces[dip]+'，拖到团子上','dip'+dip]
+      }
+      // 让刷毛落在团子的球面上，扫过哪一颗就先给哪一颗上色。
+      const ball=balls.findIndex(p=>ray.distanceToPoint(p)<.137)
+      if(ball>=0) {
+        const contact=ray.intersectSphere(new T.Sphere(balls[ball],.124),new V())
+        brush.position.copy(contact ?? ray.closestPointToPoint(balls[ball],new V()))
+        brush.rotation.set(.59,0,.93)
+        if(dip>=0) {
+          touched |= 1<<ball
+          paint(dip,touched)
+          return ['松手刷好整串'+sauces[dip],'brush'+dip]
+        }
+        return ['刷子还没蘸酱']
+      }
+      // 横扫两颗以上后，允许在串的两端稍微收过头。甩到台面远处仍然取消。
+      const swept=touched!==0 && (touched & (touched-1))!==0
+      if(swept && balls.some(p=>ray.distanceToPoint(p)<.207)){
+        brush.position.copy(ray.closestPointToPoint(balls[1],new V()))
+        brush.rotation.set(.59,0,.93)
+        return ['松手刷好整串'+sauces[dip],'brush'+dip]
+      }
+      const point=atHeight(ray,.23)
+      brush.position.set(clamp(point.x,-.73,.63),.23,clamp(point.z,-.39,.48))
+      brush.rotation.set(0,0,.73)
+      return [dip<0?'拖到酱碟里蘸酱':'已蘸'+sauces[dip]+'，扫过团子']
+    },()=>paint(state.dip,0))
+  }
+
+  const center=focus(find('__MORTAR'))
+  if(cmd.startsWith('bowl')) {
+    const bowl=find('__BOWL_'+(index+1))
+    const dose=bowl.getObjectByName('__DOSE')!
+    return hold(dose,ray=>{
+      const caught=ray.distanceToPoint(center)<.244
+      const point=caught ? center.clone() : atHeight(ray,.19)
+      point.x=clamp(point.x,-.69,.69)
+      point.z=clamp(point.z,-.39,.4)
+      if(caught) point.y=.26
+      dose.position.copy(bowl.worldToLocal(items.localToWorld(point)))
+      if(state.grind[index]) return ['石钵里已经有'+crops[index]+'了']
+      return caught ? ['松手放入'+crops[index],'add'+index] : ['把'+crops[index]+'拖进石钵']
+    })
+  }
+
+  const pestle=find('__PESTLE'), grist=find('__GRIST')
+  const ready=herbInfo(state).canGrind
+  const mid=items.localToWorld(center.clone()).project(camera)
+  const [sx,sy]=[camera.projectionMatrix.elements[0],camera.projectionMatrix.elements[5]]
+  const arc=Math.PI*2/3
+  let previous:number|undefined, angle=0, done=false
+  // 用投影后的钵心算角度，屏幕长宽比和侧栏偏移都不会改变手感。
+  function rotate(u:number,v:number) {
+    const dx=(u-mid.x)/sx, dy=(v-mid.y)/sy
+    if(Math.hypot(dx,dy)<.02) { previous=undefined; return }
+    const a=Math.atan2(dy,dx)
+    if(previous!==undefined) {
+      const delta=a-previous
+      const step=Math.atan2(Math.sin(delta),Math.cos(delta))
+      // 快速直穿钵心会跳近半圈，不算研磨。
+      if(Math.abs(step)<Math.PI*.72) angle+=step
+    }
+    previous=a
+    done ||= Math.abs(angle)>=arc-1e-6
+    return a
+  }
+  rotate(x,y)
+  return hold(pestle,(ray,u,v)=>{
+    const a=rotate(u,v)
+    if(a!==undefined) {
+      const dx=Math.cos(a), dz=-Math.sin(a)
+      pestle.position.set(.048*dx,.093,.048*dz)
+      pestle.quaternion.setFromUnitVectors(new V(0,1,0),new V(.56*dx,.83,.56*dz).normalize())
+      grist.rotation.y=angle*.5
+      grist.scale.y=1-.24*(done ? 1 : Math.abs(angle)/arc)
+    }
+    if(!ready) return [state.grind.some(Boolean)?'已经磨到细末了':'先把原料放进石钵']
+    if(ray.distanceToPoint(center)>.62) return ['移回钵边再松手']
+    return done ? ['松手，钵里的料一起磨一档','grind'] : ['绕钵心转半圈 · '+Math.floor(Math.abs(angle)/arc*100)+'%']
+  },()=>{grist.rotation.y=0;grist.scale.y=1})
+}

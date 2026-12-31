@@ -1,4 +1,4 @@
-import {test,expect} from '@playwright/test';
+import {test,expect} from './guarded';
 import {dualCoastKey} from '../../src/application/coastSession';
 
 for(const backend of ['auto','webgl2'])test(backend+' · 共用角件样地可切换、整格挖建、还原且不写经营存档',async({page},info)=>{

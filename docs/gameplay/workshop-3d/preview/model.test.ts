@@ -90,7 +90,7 @@ test('团子两面分别升降火候。停手、换酱和来车不会继续烤',
   equal(made.sauce, -1)
 })
 
-test('调汤只留两味。改粗细后重新试香，顺序决定方名', () => {
+test('调汤可用两味或三味。改粗细后重新试香，顺序决定方名', () => {
   const a = run(initial(), ...evening)
   equal(herbInfo(a).name, '晚风汤')
   same(herbInfo(a).pick, [1, 0])
@@ -102,10 +102,10 @@ test('调汤只留两味。改粗细后重新试香，顺序决定方名', () =>
   equal(changed.tested, false)
   equal(act(changed, 'makeHerb').bags, 0)
   const three = run(a, 'bowl2', 'smell')
-  equal(herbInfo(three).ready, false)
-  equal(act(three, 'makeHerb').bags, 0)
+  equal(herbInfo(three).ready, true)
+  equal(act(three, 'makeHerb').bags, 1)
   const reset = act(a, 'clearHerb')
-  same(reset.grind, initial().grind)
+  same(reset.grind, [0, 0, 0])
   equal(reset.tested, false)
 })
 

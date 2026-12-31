@@ -1,76 +1,130 @@
-import {expect, test} from '@playwright/test'
+import {expect, test} from './guarded'
 
 test.use({reducedMotion:'reduce'})
+type XY={x:number,y:number}
 
-for (const backend of ['auto','webgl2']) test(backend+' · 池畔手作从两畦收成到备齐茶点和药包', async ({page}) => {
+for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯、蘸刷、转杵，按四张单交付',async({page,baseURL})=>{
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error') errors.push(m.text())})
   const key='bor-onsen-coast-v3'
   await page.addInitScript(k=>{
-    if (!sessionStorage.getItem('seeded')) {
+    if(!sessionStorage.getItem('seeded')){
       localStorage.setItem(k,'保留原岛')
       sessionStorage.setItem('seeded','1')
     }
   },key)
-  await page.goto('?preview=workshop'+(backend==='webgl2'?'&backend=webgl2&quality=low':''))
-  const hud=page.locator('.ws'), canvas=page.locator('canvas'), tip=hud.locator('.ws-pointer')
+  const url=new URL(baseURL!)
+  if(url.protocol==='file:') {
+    await page.context().setOffline(true)
+    page.on('request',r=>{if(/^https?:/.test(r.url())) errors.push(r.url())})
+  } else url.searchParams.set('preview','workshop')
+  if(backend==='webgl2'){url.searchParams.set('backend','webgl2');url.searchParams.set('quality','low')}
+  await page.goto(url.href)
+  const hud=page.locator('.ws'),canvas=page.locator('canvas'),tip=hud.locator('.ws-pointer')
   await expect(hud).toBeVisible({timeout:30000})
   const actual=await canvas.evaluate((el:HTMLCanvasElement)=>{
-    if (el.getContext('webgl2')) return 'webgl2'
+    if(el.getContext('webgl2')) return 'webgl2'
     const gpu=el.getContext('webgpu')
-    if (gpu && 'getConfiguration' in gpu && typeof gpu.getConfiguration==='function' && gpu.getConfiguration()?.device) return 'webgpu'
+    if(gpu && 'getConfiguration' in gpu && typeof gpu.getConfiguration==='function' && gpu.getConfiguration()?.device) return 'webgpu'
     throw Error('工位画布未初始化')
   })
-  console.log('池畔手作实际后端',actual)
-  if (backend==='webgl2') expect(actual).toBe('webgl2')
+  const parts=Number(await canvas.getAttribute('data-baked'))
+  console.log('池畔手作实际后端',actual,'低模实例',parts)
+  expect(parts).toBeGreaterThan(20)
+  if(backend==='webgl2') expect(actual).toBe('webgl2')
   await expect(hud).toHaveAttribute('data-backend',actual)
 
   const press=(key:string)=>page.keyboard.press(key)
   const button=(id:string)=>hud.locator('[data-act="'+id+'"]')
   const stock=(...values:number[])=>expect(hud.locator('.ws-stock b')).toHaveText(values.map(String))
-  async function enter(shortcut:string, station:string) {
-    await press(shortcut)
+  const ticket=(n:number)=>hud.locator('[data-ticket="'+n+'"]')
+  const snap=async(name:string)=>{
+    if(!process.env.BOR_WORKSHOP_SHOTS) return
+    await page.waitForTimeout(130)
+    await page.screenshot({path:`本地交付/池畔手作验收/点单/${actual}-${name}.png`})
+  }
+  async function enter(shortcut:string,station:string){
+    if(shortcut) await press(shortcut)
     await expect(hud).toHaveAttribute('data-near',station,{timeout:20000})
     await expect(hud.locator('[data-enter]')).toBeVisible({timeout:15000})
     await expect(hud).toHaveAttribute('data-station','yard')
     await press('f')
     await expect(hud).toHaveAttribute('data-station',station)
   }
-  // 辅助按钮只用来找位置。再移到画布核对射线命中，直接点 3D 实物。
-  async function hit(id:string) {
+  // 用提示找到挂点，再对实际模型发鼠标事件。拾取、拖动和松手都用游戏的相机。
+  async function locate(id:string){
     await button(id).hover()
     await expect(tip,id).toBeVisible()
-    const {name,x,y}=await tip.evaluate((t:HTMLElement)=>({
-      name:t.textContent!,x:parseFloat(t.style.left)/100,y:parseFloat(t.style.top)/100,
-    }))
+    const {x,y}=await tip.evaluate((t:HTMLElement)=>({x:parseFloat(t.style.left)/100,y:parseFloat(t.style.top)/100}))
     const box=(await canvas.boundingBox())!
-    const position={x:box.width*x,y:box.height*y}
+    return {x:box.width*x,y:box.height*y}
+  }
+  async function hit(id:string){
+    const position=await locate(id)
+    const name=await tip.textContent()
     await canvas.hover({position})
     await expect(tip,id).toBeVisible()
-    await expect(tip,id).toHaveText(name)
+    await expect(tip,id).toHaveText(name!)
     await canvas.click({position})
   }
+  const move=(pos:XY,steps=1)=>page.mouse.move(pos.x,pos.y,{steps})
+  async function drag(from:string,...to:string[]){
+    const start=await locate(from)
+    const route=[]
+    for(const cmd of to) route.push(await locate(cmd))
+    await move(start)
+    await page.mouse.down()
+    for(const [i,pos] of route.entries()){
+      await move(pos,5)
+      if(from==='brush' && i===0) await snap('05-蘸酱')
+    }
+    await page.mouse.up()
+  }
+  async function grind(){
+    const mid=await locate('mortar'), start=await locate('grind')
+    const a=Math.atan2(start.y-mid.y,start.x-mid.x)
+    const r=Math.hypot(start.x-mid.x,start.y-mid.y)*.78
+    await move(start)
+    await page.mouse.down()
+    for(let i=1;i<=14;i++) await move({x:mid.x+r*Math.cos(a+i*.225),y:mid.y+r*Math.sin(a+i*.225)})
+    await expect(tip).toContainText('松手')
+    await page.mouse.up()
+  }
 
+  await expect(hud.locator('.ws-ticket')).toHaveCount(4)
   await stock(0,0,0,0)
+  await snap('01-客人点单')
   await press('f')
   await expect(hud).toHaveAttribute('data-station','yard')
   await enter('e','garden')
+  await snap('02-药圃')
   await hit('harvest')
   await stock(3,3,0,0)
-  await press('Escape')
-  await enter('2','tea')
-  for(let i=0;i<3;i++) await hit('cup0')
+  await ticket(1).click()
+  await enter('','tea')
+  await snap('03-茶摊')
+  await drag('cup0','spout')
+  await expect(button('cup0')).toContainText('1/3')
+  await hit('cup0')
+  await hit('cup0')
   await expect(button('cup1')).toContainText('3/3')
   await button('undoTea').click()
   await press('Escape')
   await press('f')
   await expect(button('cup0')).toContainText('2/3')
   await expect(button('cup1')).toContainText('0/3')
-  await hit('cup0')
+  await drag('cup0','spout')
   await button('makeTea').click()
   await stock(2,3,0,2)
   await expect(hud.locator('.ws-made')).toContainText('左淡右浓')
+  await expect(ticket(1)).toHaveAttribute('data-status','ready')
+  await snap('04-分杯')
+  await ticket(1).click()
+  await expect(hud).toHaveAttribute('data-income','8')
+  await expect(ticket(1)).toBeDisabled()
+  await ticket(2).click()
+  await expect(hud).toHaveAttribute('data-income','16')
   await hud.locator('[data-more]').click()
   await expect(button('cup0')).toContainText('0/3')
   await stock(2,3,0,2)
@@ -80,24 +134,82 @@ for (const backend of ['auto','webgl2']) test(backend+' · 池畔手作从两畦
   await expect(button('makeDango')).toBeDisabled()
   await expect(hud.locator('.ws-response')).toContainText('还缺赤穗姜')
   await stock(2,3,0,2)
-  await hit('sauce0')
+  await drag('brush','sauce0','fire')
+  await expect(button('makeDango')).toBeEnabled()
+  await snap('06-刷酱')
   await button('makeDango').click()
   await stock(1,3,0,4)
-  await press('Escape')
-  await enter('4','herbs')
-  await hit('bowl1')
+  await hud.locator('[data-serve]').click()
+  await expect(hud).toHaveAttribute('data-income','26')
+  await enter('e','herbs')
+  await snap('07-石钵')
+  await drag('bowl1','mortar')
+  await expect(button('bowl1')).toContainText('整片')
+  await grind()
+  await expect(button('bowl1')).toContainText('轻捣')
+  await drag('bowl0','mortar')
   await hit('smell')
   await expect(hud.locator('.taste')).toContainText('晚风汤')
+  await snap('08-试香')
   await hit('makeHerb')
   await stock(0,2,0,4)
-  await expect(hud).toHaveAttribute('data-goal','done')
   await expect(hud.locator('.ws-made')).toContainText('晚风汤')
-  await expect(hud.locator('.ws-response')).toContainText('备货完成，共花了 4 文')
-  await expect(hud.locator('.ws-order b')).toHaveText(['2','1','1'])
-  await press('Escape')
-  for(let i=0;i<3;i++) await hud.locator('[data-wait]').click()
+  await press('e')
+  await expect(hud).toHaveAttribute('data-goal','done')
+  await expect(hud).toHaveAttribute('data-income','32')
+  await expect(hud).toHaveAttribute('data-shelf','2')
+  await expect(hud.locator('.ws-response')).toContainText('净赚 28 文')
+  await snap('09-交齐')
+  await hud.locator('.ws-detail [data-next]').click()
+  await expect(hud).toHaveAttribute('data-round','2')
+  for(let i=0;i<3;i++) await hud.locator('.ws-links [data-wait]').click()
   await enter('1','garden')
   await expect(button('harvest')).toContainText('6 份')
+  await hit('seed1')
+  await hit('harvest')
+  await press('Escape')
+  for(let i=0;i<3;i++) await hud.locator('.ws-links [data-wait]').click()
+  await enter('1','garden')
+  await hit('harvest')
+  await press('Escape')
+  await enter('4','herbs')
+  for(const id of ['bowl0','bowl1','bowl2']) await drag(id,'mortar')
+  await grind()
+  await hit('smell')
+  await expect(hud.locator('.taste')).toContainText('三和汤')
+  await expect(hud.locator('.ws-response')).toContainText('不符')
+  // 第二桌做错时重试不扣料，库存够用到第三桌。后两桌也覆盖按钮操作。
+  await stock(6,5,3,4)
+  const make=async(...cmds:string[])=>{
+    for(const cmd of cmds) await button(cmd).click()
+    await press('e')
+    await press('Escape')
+  }
+  await make('clearHerb','bowl0','bowl1','grind','smell','makeHerb')
+  await enter('2','tea')
+  await make('tea1','cup0','cup1','cup0','cup1','cup0','makeTea')
+  await enter('3','dango')
+  await make('fire','fire','flip','fire','fire','sauce1','makeDango')
+  await expect(hud).toHaveAttribute('data-income','64')
+  await hud.locator('.ws-yard [data-next]').click()
+  await expect(hud).toHaveAttribute('data-round','3')
+  await enter('2','tea')
+  await make('tea2','cup1','cup1','cup1','makeTea')
+  await enter('3','dango')
+  await make('fire','flip','fire','sauce2','makeDango')
+  await enter('4','herbs')
+  await button('mortar').click()
+  await grind()
+  await hit('smell')
+  await expect(hud.locator('.taste')).toContainText('三和汤')
+  await expect(hud.locator('.ws-response')).toContainText('符合 1 张单')
+  await snap('10-三味同磨')
+  await make('makeHerb')
+  await stock(4,1,0,12)
+  await expect(hud).toHaveAttribute('data-income','96')
+  await expect(hud).toHaveAttribute('data-shelf','6')
+  await expect(hud.locator('.ws-yard [data-replay]')).toBeVisible()
+  await snap('11-三桌收工')
   await page.reload()
   await expect(hud).toHaveAttribute('data-goal','garden',{timeout:30000})
   await stock(0,0,0,0)
