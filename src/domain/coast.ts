@@ -1,3 +1,4 @@
+import {districts,landOffer,landPrice,grading,type DistrictRecord,type LandOrder} from './coastLand';
 import {IslandWorks,bridgeCrossing,type WorkOrder} from './islandWorks';
 import {CoastSupply,type SupplyOrder,type Receiver} from './coastSupply';
 import {commissionSite,springSite} from './supplyRoute';
@@ -27,7 +28,7 @@ export const tools = ['dig','build','bucket','road','erase','entry','lamp','brus
 export {bucketIntent,bucketPreview} from './coastWater';
 export type CoastTool = typeof tools[number];
 type ToolAction={tool:CoastTool;tile:Tile;survey?:FieldAction;side?:number;edge?:string;span?:readonly number[];remove?:true;decoration?:DecorationId;turn?:number;discard?:boolean;positionOnly?:true;care?:CareOp;patch?:number};
-export type CoastOrder=SupplyOrder|VillageOrder;
+export type CoastOrder=SupplyOrder|VillageOrder|LandOrder;
 export type CoastAction =
   | {tool:'project';order:CoastOrder}
   | { tool:'move'; from:Tile; tile:Tile; turn:number }
@@ -86,11 +87,11 @@ function terraceError(site:Pick<Coast,'grid'|'elevations'|'ramps'>,shape:Footpri
 
 /** Pure simulation. All changes, including entry relocation and billing, happen here. */
 export class Coast {
-  readonly grid:IslandGrid;
-  readonly elevations:readonly number[];
-  readonly ramps:readonly (Ramp|undefined)[];
-  private readonly dual:DualGrid;
-  private readonly junctions?:DualGrid;
+  grid:IslandGrid;
+  elevations:readonly number[];
+  ramps:readonly (Ramp|undefined)[];
+  private dual:DualGrid;
+  private junctions?:DualGrid;
   // Guest route revisions also redraw shores, but never change dual occupancy.
   private readonly edits=new Map<string,Tile>();
   private dualTiles:readonly DualTile[]=[];
@@ -110,7 +111,8 @@ export class Coast {
   private readonly tech=new CoastTech();
   private readonly supply:CoastSupply;
   private readonly village?:CoastVillage;
-  readonly works?:IslandWorks;
+  works?:IslandWorks;
+  private readonly districts:DistrictRecord[]=[];
   private discovered?:number;
   private revision=0;
   private open=true;
@@ -220,7 +222,7 @@ export class Coast {
     if(!this.village)return;
     const taken=[...this.lamps.values(),...this.sites(),...this.pools.flatMap(p=>p.shape.cells),
       ...this.pools.flatMap(p=>p.door?[p.door.dry]:[])].map(t=>t.i);
-    for(const {id} of this.grid.cells)if(this.land.heightAt(id)!<0)taken.push(id.i);
+    for(const {id} of this.grid.cells)if(this.land.heightAt(id)!<0||this.inDeposit(id.i))taken.push(id.i);
     const sources=this.supply.active?this.supply.wells.map(w=>w.id):this.survey?this.survey.sources.map(s=>s.id):this.discovered===undefined?[]:[this.source!.i];
     if(this.supply.pending)sources.push(this.supply.pending.id);
     this.village.refresh([...this.roads.values()],this.works!.bridges.ids,taken,sources,this.routes());
@@ -231,9 +233,45 @@ export class Coast {
         !p.care?.working&&!p.care?.inside&&!p.care?.red(p.bath.dirtyLoad),
     })),this.tech.has('station'),i=>this.guests.blocks(this.grid.cells[i].id));
   }
+  private develop(order:LandOrder):ActionResult {
+    const v=this.snapshot();
+    if(v.field?.deep&&v.field.deep.stage!=='flowing')return err('????????????');
+    let message:string;
+    let bridge:readonly number[]|undefined;
+    if(order.kind==='land'){
+      const offer=landOffer(v,order.district);
+      if(!offer||offer.plot.bridge[0]!==order.head)return err('????????????????');
+      const {plot,grid,elevations,ramps}=offer;
+      if(!cashier(this.economy)(landPrice,'?? ? '+districts[plot.kind]))return err('?????? '+landPrice+' ?');
+      this.grid=grid;this.elevations=elevations;this.ramps=ramps;
+      this.districts.push(plot);
+      this.land.extend(grid.cells.length);
+      for(const id of plot.channel)this.land.dig(grid.cells[id].id,1);
+      this.dual=new DualGrid(grid);this.junctions=new DualGrid(grid,'junctions');
+      this.dualTiles=[];this.groundTiles=[];this.proposal=undefined;
+      this.village!.regrid(grid);
+      bridge=plot.bridge;
+      message= districts[plot.kind]+'??? ? ? '+order.head+' ??????????';
+    }else{
+      if(!this.tech.has('grade'))return err('????????');
+      const plan=grading(v);
+      if(!plan.length||!Array.isArray(order.tiles)||plan.length!==order.tiles.length||
+        plan.some((r,i)=>r.tile.i!==order.tiles[i]))return err('?????????????');
+      const ramps=this.ramps.slice();
+      for(const r of plan)ramps[r.tile.i]=r;
+      this.ramps=ramps;this.elevations=this.elevations.slice();
+      message='??? '+plan.length+' ????????????';
+    }
+    this.works=new IslandWorks(this.grid,this.elevations,this.ramps,this.works);
+    this.updateBeds();
+    if(bridge)this.works.act({tool:'bridge',tile:this.grid.cells[bridge[0]].id,span:bridge});
+    this.changed();
+    return ok(message);
+  }
   private project(order:CoastOrder):ActionResult {
     if(!this.works||!order||typeof order!=='object')return err('此处无法办理水务');
     if(!this.guests.paid||this.discovered===undefined)return err('收到第一笔浴资后开放科技手册');
+    if(order.kind==='land'||order.kind==='grade')return this.develop(order);
     if(order.kind==='street'||order.kind==='market'||order.kind==='mail'){
       if(!order.action||typeof order.action!=='object'||typeof order.action.kind!=='string')return err('经营指令无效');
       const result=this.village!.order(order,this.businessSite()!,cashier(this.economy),this.supply.wells.map(w=>w.type));
@@ -243,7 +281,7 @@ export class Coast {
       }
       return result;
     }
-    if(order.kind==='buy'&&(order.id==='station'||order.id==='wide')){
+    if(order.kind==='buy'&&(order.id==='station'||order.id==='wide'||order.id==='grade')){
       const result=this.tech.buy(order.id,this.guests.paid,cashier(this.economy));
       if(result.ok&&order.id==='station'){this.guests.train={limit:6,count:this.supply.perTrain};this.revision++;}
       return result;
@@ -370,14 +408,16 @@ export class Coast {
     if(needsCleaning(p.bath,b.guests.minimumQuality))return 'dirty' as const;
     return 'ready' as const;
   }
-  private center() {
+  private center(region=this.grid.station) {
     // The station is the permanent first road. Do not count it twice.
-    return tileCenter(this.grid,[...this.roads.values(),...this.lamps.values(),...this.sites(),...this.pools.flatMap(p=>p.shape.cells)]);
+    const district=(t:Tile)=>this.districts.find(d=>t.i>=d.from&&t.i<=d.to);
+    const tiles=[...this.roads.values(),...this.lamps.values(),...this.sites(),...this.pools.flatMap(p=>p.shape.cells)];
+    return tileCenter(this.grid,this.districts.length?tiles.filter(t=>district(t)===district(region)):tiles);
   }
   private ready() {
     const stops:Stop[]=[],center=this.center();
     for(const pool of this.pools)if(this.status(pool)==='ready'&&pool.route){
-      const profile=poolProfile(this.grid,pool.shape,center,this.config.coast.guests);
+      const profile=poolProfile(this.grid,pool.shape,this.districts.length?this.center(pool.shape.cells[0]):center,this.config.coast.guests);
       const taken=this.guests.taken(pool.bath.id);
       if(taken.size>=profile.seats)continue;
       const {door,path}=pool.route;
@@ -879,7 +919,7 @@ export class Coast {
     });
     const center=this.center();
     const pools=this.pools.map(p=>({
-      ...poolProfile(this.grid,p.shape,center,c.guests),waitReason:this.obstacle(p)?.reason,
+      ...poolProfile(this.grid,p.shape,this.districts.length?this.center(p.shape.cells[0]):center,c.guests),waitReason:this.obstacle(p)?.reason,
       occupied:this.guests.taken(p.bath.id).size,bathing:p.bath.guestIds.length,
       id:p.bath.id,number:p.number,shape:p.shape,volume:p.bath.volumeL,capacity:p.bath.capacityL,
       ...(this.supply.active?{temperatureC:this.supply.mix(p.bath).temperature}:this.survey?{temperatureC:p.bath.volumeL?p.bath.temperatureC:undefined}:{}),
@@ -900,7 +940,7 @@ export class Coast {
     const marketSite=this.businessSite();
     return {tick:this.clock,seed:this.seed,maintenance:this.config.maintenance,grid:this.grid,station:this.grid.station,elevations:this.elevations,ramps:this.ramps,
       supply:this.works?this.supply.snapshot():undefined,tech:this.tech.snapshot(this.guests.paid),
-      buildings:this.sites(),marketSite,market:this.village?.market.snapshot(),street:this.village?.street.snapshot(marketSite!),mail:this.village?.letters.snapshot(),
+      districts:this.districts.slice(),buildings:this.sites(),marketSite,market:this.village?.market.snapshot(),street:this.village?.street.snapshot(marketSite!),mail:this.village?.letters.snapshot(),
       revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.survey?[]:this.grid.survey,holes,
       ...(this.survey?{field:this.survey.view}:{}),
       center,seatAreaM2:c.guests.seatAreaM2,centerRadiusM:c.guests.centerRadiusM,

@@ -97,7 +97,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     failed=true;
     app=new CoastSession(coastConfig,seed??randomSeed());
   }
-  const grid=app.view.grid;
+  let grid=app.view.grid;
   const canvas=document.createElement('canvas');
   canvas.className='co-canvas';canvas.tabIndex=0;canvas.setAttribute('aria-label','潮见岛露天温泉');
   const renderer=new CoastRenderer(canvas,grid,coastConfig.coast,app.view);
@@ -350,6 +350,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const transfer=a.tool==='bucket'&&!a.discard?bucketIntent(app.view,a.tile):undefined;
     const result=app.perform(a);
     if(result.ok){
+      grid=app.view.grid;
       survey?.completed(a);
       if(sketch.next!==undefined)sketch.trim(app.view);
       let message=result.value;

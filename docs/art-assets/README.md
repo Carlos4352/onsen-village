@@ -68,8 +68,8 @@
 | 坑内蓄水与草地漫流 `terrain.runoff` | 海岛 | 已接入 | 坑面共享水位，薄层在草地上淡出。按每条共边的净流量绘制方向水纹和入海落水，关闸分开液面。 | [waterline.ts L189](../../src/adapters/renderer/waterline.ts#L189) | 项目源码 |
 | 动作光圈与工具摆动 `impact` | 海岛 | 已接入 | 操作后观察淡出的金环、挥铲和倾桶。 | [coastMotion.ts L144](../../src/adapters/renderer/coastMotion.ts#L144) | 项目源码 |
 | 灵客行动 `travel` | 海岛 | 已接入 | 按实际路径、候客、入池与付款回程阶段驱动。 | [coastMotion.ts L48](../../src/adapters/renderer/coastMotion.ts#L48) | 项目源码 |
-| 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L71](../../src/adapters/renderer/coastRenderer.ts#L71) | 项目源码 |
-| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L173](../../src/adapters/renderer/coastRenderer.ts#L173) | 项目源码 |
+| 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L86](../../src/adapters/renderer/coastRenderer.ts#L86) | 项目源码 |
+| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L179](../../src/adapters/renderer/coastRenderer.ts#L179) | 项目源码 |
 | 第一人称镜头 `field_camera` | 海岛 | 已接入 | 台阶间平滑过渡。用 C 校验角色眼高、工具和准星。 | [coastCamera.ts L84](../../src/adapters/renderer/coastCamera.ts#L84) | 项目源码 |
 | 台面与立面选格 `coast_pick` | 海岛 | 已接入 | 准星、俯视沿同一射线选择最近台面或台阶立面。挖深时保留坑口目标。 | [coastPicking.ts L11](../../src/adapters/renderer/coastPicking.ts#L11) | 项目源码 |
 | 俯视镜头构图 `camera` | 海岛 | 已接入 | 调整正交取景和缩放，检查全岛边界。 | [coastCamera.ts L22](../../src/adapters/renderer/coastCamera.ts#L22) | 项目源码 |
@@ -151,7 +151,7 @@
 | 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L187](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L187) | 项目源码 |
 | 清池换水入口 `ui.bath-launch` | 启动页 | 已接入 | 原创线描池刷与水纹图标。直接进入台地红牌池，可走入温泉、刷洗和换水。 | [开始游戏.html L274](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L274) | 项目源码 |
 | 引水与净化入口 `ui.supply-launch` | 启动页 | 已接入 | 原创管口水滴图标，进入手动清池复业后的独立存档。 | [开始游戏.html L288](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L288) | 项目源码 |
-| 经营科技手册 `ui.waterworks` | 海岛 | 已接入 | 查看经营里程碑、工具、混水配比和泵管报价，确认后施工。 | [coastBook.ts L48](../../src/ui/coastBook.ts#L48) | 项目源码 |
+| 经营科技手册 `ui.waterworks` | 海岛 | 已接入 | 查看经营里程碑、工具、混水配比和泵管报价，确认后施工。 | [coastBook.ts L49](../../src/ui/coastBook.ts#L49) | 项目源码 |
 | 科技路线、廊道与来信 `ui.techPaths` | 海岛 | 已接入 | 按真实进度显示四条路线、列车与来信，点击查看详细条件。 | [coastPaths.ts L11](../../src/ui/coastPaths.ts#L11) | 项目源码 |
 | 科技手册样式 `ui.bookStyle` | 海岛 | 已接入 | 暖纸与深绿按钮，施工时显示路线、价格和确认栏。 | [coastBook.css L35](../../src/ui/coastBook.css#L35) | 项目源码 |
 | 调香案、药圃与柜台 `ui.market` | 海岛 | 已接入 | 经营岛手作和供应管理，显示库存、条件、费用和实际订单。 | [coastMarket.ts L195](../../src/ui/coastMarket.ts#L195) | 项目源码 |
@@ -174,16 +174,16 @@
 
 | 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
 |---|---|---|---|---|---|
-| 挖掘 `icon.dig` | 海岛 | 已接入 | 工具栏 1 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 砌池 `icon.build` | 海岛 | 已接入 | 工具栏 2 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 架桥 `icon.bridge` | 海岛 | 已接入 | 工具栏 J | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 水闸 `icon.gate` | 海岛 | 已接入 | 工具栏 K | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 木桶 `icon.bucket` | 海岛 | 已接入 | 工具栏 3 和桶量提示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 铺路 `icon.road` | 海岛 | 已接入 | 工具栏 4 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 拆填 `icon.erase` | 海岛 | 已接入 | 工具栏 5 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 梯位 `icon.entry` | 海岛 | 已接入 | 工具栏 6 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 庭院装饰 `icon.lamp` | 海岛 | 已接入 | 工具栏 7 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
-| 刷洗 `icon.brush` | 海岛 | 已接入 | 工具栏 8，手持刷由 coastAttendant.ts 的 makeTool 生成 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L26](../../src/domain/coast.ts#L26) | 项目源码 |
+| 挖掘 `icon.dig` | 海岛 | 已接入 | 工具栏 1 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 砌池 `icon.build` | 海岛 | 已接入 | 工具栏 2 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 架桥 `icon.bridge` | 海岛 | 已接入 | 工具栏 J | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 水闸 `icon.gate` | 海岛 | 已接入 | 工具栏 K | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 木桶 `icon.bucket` | 海岛 | 已接入 | 工具栏 3 和桶量提示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 铺路 `icon.road` | 海岛 | 已接入 | 工具栏 4 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 拆填 `icon.erase` | 海岛 | 已接入 | 工具栏 5 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 梯位 `icon.entry` | 海岛 | 已接入 | 工具栏 6 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 庭院装饰 `icon.lamp` | 海岛 | 已接入 | 工具栏 7 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
+| 刷洗 `icon.brush` | 海岛 | 已接入 | 工具栏 8，手持刷由 coastAttendant.ts 的 makeTool 生成 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L107](../../src/ui/coastHud.ts#L107) · [coast.ts L27](../../src/domain/coast.ts#L27) | 项目源码 |
 | 温泉 `icon.steam` | 海岛 | 已接入 | 标题标志 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L110](../../src/ui/coastHud.ts#L110) | 项目源码 |
 | 铜钱 `icon.coin` | 海岛 | 已接入 | 资金栏 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L123](../../src/ui/coastHud.ts#L123) | 项目源码 |
 | 列车 `icon.train` | 海岛 | 已接入 | 时刻表 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L129](../../src/ui/coastHud.ts#L129) | 项目源码 |

@@ -6,6 +6,7 @@ import type {CareOp} from './coastMaintenance';
 
 export const islandTools=[
   {id:'wide',name:'宽铲',price:60,description:'普通池基一铲挖至半米，追泉仍用小铲。',requires:'paid'},
+  {id:'grade',name:'????',price:0,description:'?????????????????????????',requires:'wide'},
   {id:'bucket',name:'大水桶',price:90,description:'单桶装 500 升。原有桶水和井储不变。',requires:'poured'},
   {id:'cart',name:'运水车',price:0,description:'两桶分装，换桶不混水，随时切换。',requires:'bucket'},
   {id:'double',name:'双面刷',price:96,description:'一笔刷净当前一片，不能隔岸或隔水刷。',requires:'reopened'},
@@ -40,9 +41,9 @@ export class CoastTech {
   }
   remove(id:string){this.cycle.delete(id);}
   tools(paid:number){
-    const needs={paid:'收到第一笔浴资',poured:'亲手往池里倒一次水',reopened:'亲手清池并翻牌复业',bucket:'先换大水桶',piped:'先铺好第一条管道'};
+    const needs={wide:'????',paid:'收到第一笔浴资',poured:'亲手往池里倒一次水',reopened:'亲手清池并翻牌复业',bucket:'先换大水桶',piped:'先铺好第一条管道'};
     return islandTools.map(t=>{
-      const ready={paid:!!paid,poured:this.poured,reopened:this.reopened,bucket:this.has('bucket'),piped:this.piped};
+      const ready={wide:this.has('wide'),paid:!!paid,poured:this.poured,reopened:this.reopened,bucket:this.has('bucket'),piped:this.piped};
       const reason=!paid?needs.paid:!ready[t.requires]?needs[t.requires]:undefined;
       return {...t,owned:this.has(t.id),condition:needs[t.requires],reason};
     });

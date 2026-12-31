@@ -1,3 +1,4 @@
+import {landOffer,districts,landPrice,grading,type District} from '../domain/coastLand';
 import type {CoastOrder,CoastView} from '../domain/coast';
 import {marketOrder,marketPage} from './coastMarket';
 import {mailPage,pathOrder,paths,streetPage} from './coastPaths';
@@ -164,25 +165,38 @@ export class CoastBook {
     this.dialog.querySelector('.wu-body')!.scrollTop=oldTop;
     this.refreshQuote();
   }
+  private parcels(v:CoastView){
+    if(!v.tech.paid)return '';
+    const slopes=v.tech.tools.find(t=>t.id==='grade')?.owned?grading(v):[];
+    const plots=(Object.keys(districts) as District[]).map(k=>{
+      const owned=v.districts.find(d=>d.kind===k);
+      if(owned)return card(header(districts[k],'??? ? ?? '+owned.bridge[0]+' ?')+btn('locate-'+owned.outlet,'????'));
+      const offer=landOffer(v,k);
+      return card(header(districts[k]+' ? '+landPrice+' ?',offer?'?????? '+offer.plot.bridge[0]+' ? ? ?? '+offer.available+' ?':'??????????')+
+        btn('land-'+k,'??'+districts[k],!offer||v.money.cashMon<landPrice));
+    }).join('');
+    return '<div class="wu-grid">'+plots+(slopes.length?card(header('????','?? '+slopes.map(r=>r.tile.i).join('?'))+btn('grade','????')):'')+'</div>';
+  }
   private tools(v:CoastView){
     const active=v.supply!.active;
     return `<div class="wu-grid">${v.tech.tools.map(t=>{
       const price=t.price?t.price+' 文':'免费试用';
-      const disabled=(!active&&t.id!=='wide'&&t.id!=='station')||!!t.reason||v.money.cashMon<t.price;
+      const disabled=(!active&&t.id!=='wide'&&t.id!=='grade'&&t.id!=='station')||!!t.reason||v.money.cashMon<t.price;
       const label=t.owned?'已启用':t.reason?'未解锁':v.money.cashMon<t.price?'还差 '+(t.price-v.money.cashMon)+' 文':'启用'+t.name;
       return card(`<div class="wu-pair"><h3>${t.name}</h3><b>${price}</b></div><p>${t.description}</p>
         <div class="wu-pair"><small>${t.reason??'✓ '+t.condition}</small>${btn('buy-'+t.id,label,disabled||t.owned,t.owned?'owned':'')}</div>`);
     }).join('')}${card(header('管道与净水器','送水并清池复业后，进入引水与净化为每口池单独置办。')+btn('tab-water','查看设备 →'))}</div>
-      ${v.tech.tools.find(t=>t.id==='station')?.owned?card(header('列车定额','每班最多接待 '+v.supply!.train+' 位。')+btn('train2','改为两位')+btn('train3','改为三位')):''}`;
+      ${this.parcels(v)}${v.tech.tools.find(t=>t.id==='station')?.owned?card(header('列车定额','每班最多接待 '+v.supply!.train+' 位。')+btn('train2','改为两位')+btn('train3','改为三位')):''}`;
   }
   private springs(v:CoastView){
     const s=v.supply!;
     const options=waterKinds.map(k=>{
       const w=s.wells.find(x=>x.type===k),item=waters[k],marked=s.candidate?.type===k;
-      const label=w?'带我去取水':marked?'沿泉脉找泉':'标记露头 · 免费';
+      const locked=!w&&!!v.field&&v.field.deep?.stage!=='flowing';
+      const label=locked?'? Y ??????':w?'带我去取水':marked?'沿泉脉找泉':'标记露头 · 免费';
       return card(`<div class="wu-pair"><h3>${item.name}泉</h3><b>${item.temperature} ℃</b></div>
         <p>${item.rate} 升/步 · ${({mist:'安眠客加 3 文',ember:'42–43 ℃ 驱寒客加 6 文',wind:'38–40 ℃ 赶车客只泡 6 步',moss:'护石客少积 10 点垢'})[k]}</p>
-        <div class="wu-pair"><small>${w?'井储 '+L(w.reserve)+' 升':marked?'还需亲手开泉':'首单后寻泉'}</small>${btn('well-'+k,label,!s.active)}</div>`);
+        <div class="wu-pair"><small>${w?'井储 '+L(w.reserve)+' 升':marked?'还需亲手开泉':'首单后寻泉'}</small>${btn('well-'+k,label,!s.active||locked)}</div>`);
     }).join('');
     return `<div class="wu-grid">${options}</div>${card(header('混泉调温','每种泉水占到三分之一就亮泉纹。500 升暖雾配 250 升风铃是 39 ℃。装水和倒水始终要走到现场，按 3 拿桶，F 操作。')+
       `<div class="wu-row">${s.buckets.map((b,i)=>i&&!v.tech.tools.find(t=>t.id==='cart')?.owned?'':btn('bucket'+i,
@@ -261,6 +275,12 @@ export class CoastBook {
     let order:CoastOrder;
     const branch=pathOrder(cmd);
     if(branch)order=branch;
+    else if(cmd==='grade')order={kind:'grade',tiles:grading(v).map(r=>r.tile.i)};
+    else if(cmd.startsWith('land-')){
+      const district=cmd.slice(5) as District,offer=landOffer(v,district);
+      if(!offer)return;
+      order={kind:'land',district,head:offer.plot.bridge[0]};
+    }
     else if(cmd.startsWith('mk-')){
       const action=marketOrder(cmd);
       if(!action)return;
