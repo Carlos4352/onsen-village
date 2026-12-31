@@ -4,12 +4,15 @@ import {CoastAssets,modelIds} from '../src/adapters/renderer/coastAssets'
 import {CoastTerrain} from '../src/adapters/renderer/coastTerrain'
 import {DuoCorner} from '../src/adapters/renderer/duoCorner'
 import {DuoSurface,turfDrop} from '../src/adapters/renderer/duoSurface'
+import {SpringScenery} from '../src/adapters/renderer/spring3d'
 import {SpringSoil} from '../src/adapters/renderer/spring3d/soil'
 import {SpringSession} from '../src/application/springSession'
 import {terraceConfig} from '../src/content/load'
 import {islandRelief} from '../src/domain/coastElevation'
 import {DualGrid} from '../src/domain/dualGrid'
 import {coastGrid} from '../src/domain/dualIsland'
+import {pointInPolygon} from '../src/domain/geometry'
+import {SpringField} from '../src/domain/springDiscovery/field'
 import {key} from '../src/domain/tilemap'
 import {bankSource,groundSource} from './coastTile'
 import {cornerSource} from './duoKit'
@@ -97,4 +100,43 @@ it('原草地只在揭土后多一个土面材质分组，回填还原，再揭�
     refresh()
     expect(materials()[1]).toBe(mud)
   }finally{terrain.dispose();soil.dispose();kit.dispose()}
+})
+
+it.each([
+  {seed:218,id:270,exposed:[],neighbour:309},
+  {seed:462,id:119,exposed:[103,99,55],neighbour:120},
+])('岩床 $seed 在窄格旁继续揭土，已露出的板岩和碎屑仍在原位',({seed,id,exposed,neighbour})=>{
+  const grid=coastGrid(seed,terraceConfig.coast.grid)
+  const {ramps,elevations}=islandRelief(grid),master=new DuoCorner(cornerSource())
+  const dual=new DualGrid(grid,'junctions'),q=grid.cells[id]
+  const original=new SpringField(grid).snapshot().shallow
+  const base={warm:false,vent:false,edges:[],grooves:[],broken:false}
+  const sample=(open:boolean)=>{
+    const holes=new Set([id,...exposed])
+    if(open)holes.add(neighbour)
+    const rocks=[...holes].map(n=>({...base,id:n,cap:n===id?'石' as const:undefined}))
+    const states=dual.resolve(t=>holes.has(t.i)?'dug':'land')
+    const paint=new Map(grid.cells.map(({id:t})=>[key(t),{
+      height:elevations[t.i]-turfDrop-(holes.has(t.i) ? .5 : 0),color:0x956041,tint:1}]))
+    const surface=new DuoSurface(master,grid,states,paint,seed,false,ramps,true).build()
+    const rim=surface.outline(q.id)!
+    const scene=new SpringScenery(grid,elevations,n=>surface.outline(grid.cells[n].id)!,seed)
+    try{
+      scene.update({shallow:{...original,hotStone:id,depthM:.5,rocks},points:0,unlocked:false})
+      const vertices:number[]=[]
+      for(const item of scene.root.children){
+        if(!(item instanceof Mesh))continue
+        const p=item.geometry.getAttribute('position')
+        for(let i=0;i<p.count;i++){
+          if(!pointInPolygon({x:p.getX(i),z:p.getZ(i)},rim))throw Error('板岩或碎片超出开挖轮廓')
+          vertices.push(p.getX(i),p.getY(i),p.getZ(i))
+        }
+      }
+      expect(vertices.length).toBeGreaterThan(100)
+      return {rim,vertices}
+    }finally{scene.dispose();surface.deck.dispose();surface.edge.dispose()}
+  }
+  const before=sample(false),after=sample(true)
+  expect(before.rim).not.toEqual(after.rim)
+  expect(after.vertices).toEqual(before.vertices)
 })

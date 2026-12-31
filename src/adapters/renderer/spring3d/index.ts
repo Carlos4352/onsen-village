@@ -85,7 +85,9 @@ export class SpringScenery {
       const {id}=rock,p=center(id,view.depthM);
       if(rock.vent)this.water.steam(p,.48);
       if(!rock.cap)continue;
-      const radius=Math.min(.474,clearance(p,this.rim(id))*.876);
+      // 邻格开挖会改变坑底的圆角。用原格定尺，给边上的碎屑和圆角留出余量。
+      // 碎屑最远 1.116 倍半径。异常窄的自定义轮廓仍以实际坑壁为限。
+      const radius=Math.min(.474,clearance(p,cells[id].points)*.83,clearance(p,this.rim(id))*.89);
       const strokes=id===view.source?view.strokes:0;
       const {spout,gap}=cover(s,this.root,this.relief,this.seed,rock,p,radius,strokes,
         id===view.marked,view.excluded.includes(id));
