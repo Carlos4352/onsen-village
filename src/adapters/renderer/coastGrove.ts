@@ -58,7 +58,8 @@ export function groveSites(view:CoastView):Plant[]{
     sites.push({...at,tile:q.id.i,model,scale,y:h-turfDrop+.02*scale,
       yaw:Math.PI*2*variation(salt,'yaw')/0x100000000});
   }
-  const busy=new Set([...view.roads,...view.holes,...view.lamps,...view.pools.flatMap(p=>p.shape.cells)].map(t=>t.i));
+  const busy=new Set([...view.roads,...view.holes,...view.lamps,...view.buildings,
+    ...view.pools.flatMap(p=>p.shape.cells)].map(t=>t.i));
   return sites.filter(p=>!busy.has(p.tile)&&!grid.adjacent(grid.cells[p.tile].id).some(t=>busy.has(t.i)));
 }
 

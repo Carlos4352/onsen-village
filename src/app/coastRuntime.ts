@@ -138,6 +138,23 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   let eyeFloor=ground();
   const inland=app.view.elevations.length>0;
   const home=()=>mapHome(grid.width,grid.depth,app.position,ground(),inland);
+  function focusCell(id:number){
+    const cell=grid.cells[id],point=standingPoint(cell);
+    return mapHome(grid.width,grid.depth,point,groundY(app.view,cell.id,point),inland);
+  }
+  // Expansion keeps the original camera origin and dimensions. Extend the
+  // drag limits to include the new shore, with the same margin as the island.
+  function panBounds(){
+    const {width,depth}=grid;
+    let left=-width*.6,right=width*.6,top=-depth*.6,bottom=depth*.6;
+    for(const {from,to} of app.view.districts)for(let i=from;i<=to;i++){
+      const p=focusCell(i);
+      left=Math.min(left,p.x-width*.1);right=Math.max(right,p.x+width*.1);
+      top=Math.min(top,p.z-depth*.1);bottom=Math.max(bottom,p.z+depth*.1);
+    }
+    return {left,right,top,bottom};
+  }
+  let bounds=panBounds();
   const nearStart=()=>app.view.elevations.length>0&&!app.view.source&&gap(app.position,grid.center(grid.station))<app.reach;
   const mapStart=()=>nearStart()?{x:0,z:0}:home();
   let paused=terrain||preview==='camera',speed=1,zoom=overview?1.12:1,pan=overview?{x:0,z:0}:mapStart();
@@ -350,7 +367,10 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const transfer=a.tool==='bucket'&&!a.discard?bucketIntent(app.view,a.tile):undefined;
     const result=app.perform(a);
     if(result.ok){
-      grid=app.view.grid;
+      if(grid!==app.view.grid){
+        grid=app.view.grid;
+        bounds=panBounds();
+      }
       survey?.completed(a);
       if(sketch.next!==undefined)sketch.trim(app.view);
       let message=result.value;
@@ -523,8 +543,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     },
     locate:id=>{
       if(mode!=='map')camera('map');else setGarden();
-      const cell=grid.cells[id];
-      pan=mapHome(grid.width,grid.depth,cell.center,groundY(app.view,cell.id,cell.center),inland);
+      pan=focusCell(id);
       zoom=3.1;dirty=true;hud.message('已定位到 '+id+' 格 · M 回到店主身边');
     },
     seek:(id,next)=>{
@@ -829,7 +848,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   }
   function panBy(dx:number,dz:number){
     const sign=inland?-1:1;
-    pan={x:clamp(pan.x+sign*dx,-grid.width*.6,grid.width*.6),z:clamp(pan.z+sign*dz,-grid.depth*.6,grid.depth*.6)};
+    pan={x:clamp(pan.x+sign*dx,bounds.left,bounds.right),z:clamp(pan.z+sign*dz,bounds.top,bounds.bottom)};
   }
   canvas.addEventListener('pointermove',e=>{
     if(mode!=='map'||pointer!==undefined&&pointer!==e.pointerId)return;

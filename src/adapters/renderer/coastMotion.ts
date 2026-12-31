@@ -9,22 +9,10 @@ import type {Visit} from '../../domain/coastGuests';
 import {crossing,gap,offset,standingPoint,sub,type Quad} from '../../domain/quadGrid';
 import {same,variation} from '../../domain/tilemap';
 import type {Vec2} from '../../domain/types';
-import {railZ} from './coastSea';
+import {GuestPlatform,platformPlace,railZ} from './coastSea';
 import {sprayVisibility} from './coastCamera';
-
-// B01 faces +Z and its feet sit at the local origin. B12 is a separate ring
-// above the two leaves. Both use the same asset library across all visitors.
-const mossScale=1.41,haloHeight=.576;
-export function createMoss(kit:CoastAssets,seed:number,id:string){
-  const spirit=kit.model('moss');
-  const halo=new T.Mesh(kit.ring,kit.material(variation(seed,id)%2?0xffc465:0xadebda));
-  halo.rotation.x=Math.PI/2;
-  halo.position.y=haloHeight;
-  halo.scale.setScalar(.24);
-  spirit.add(halo);
-  spirit.scale.setScalar(mossScale);
-  return spirit;
-}
+import {MossBatch} from './coastMoss';
+export {createMoss} from './coastMoss';
 
 // Bathers occupy the centre of each quad. Keep the visible inlet inside the
 // source cell but away from that seat and the landing, even after an expansion.
@@ -45,16 +33,58 @@ function leg(view:CoastView,guest:Visit,index:number,step:number,alpha:number){
   const d=sub(b,a);
   return {position,yaw:Math.atan2(d.x,d.z),onSteps:!!slot};
 }
-export function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:number) {
+type Stop={stage:Visit['stage'];column:number};
+const onDeck=(stage:Visit['stage'])=>stage==='waiting'||stage==='boarding';
+
+// A clear lane between the lamp and the outer mooring post. Running it in
+// reverse serves a returning guest without cutting diagonally across water.
+function gangway(at:Vec2,pier:number,slot:Vec2,t:number,outbound:boolean){
+  const path=[slot,{x:pier-1.49,z:slot.z},{x:pier-1.24,z:-.84},{x:pier,z:-.84},{x:pier,z:0},at];
+  if(!outbound)path.reverse();
+  const lengths=path.slice(1).map((p,i)=>gap(path[i],p));
+  let left=t*lengths.reduce((a,b)=>a+b,0);
+  for(const [i,length] of lengths.entries()){
+    if(left<=length||i===lengths.length-1){
+      const d=sub(path[i+1],path[i]);
+      return {position:offset(path[i],d,left/length),yaw:Math.atan2(d.x,d.z)};
+    }
+    left-=length;
+  }
+  throw Error('栈桥行程为空');
+}
+
+export function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:number,column=0,before?:Stop) {
   const at=standingPoint(view.grid.cell(g.steps[g.index])),phase=variation(7,g.id)*.01;
   const float=Math.sin(time*3+phase)*.046;
   const bathHeight=(surfaceY:number)=>surfaceY-.16+float*.36;
   const startY=baseY(view,g.steps[g.index]);
   let yaw=.18*Math.sin(time+phase),y=startY+.13+float,position=at;
-  if(g.age===1) {
-    const boat={x:pier,z:railZ+.38};
-    position=offset(boat,sub(at,boat),alpha);
-    y+=.25*Math.sin(Math.PI*alpha);
+  const previous=before&&onDeck(before.stage)?platformPlace(pier,before.column,before.stage==='boarding'):undefined;
+  const departing=g.stage==='boarding'&&view.train.phase==='stopped'&&view.train.toDeparture===1;
+  const outbound=previous&&g.stage==='walking'&&g.index===0;
+  if(outbound||before&&!previous&&onDeck(g.stage)){
+    // A dispatch shares this tick with the first road step. A late return
+    // may also need to board before departure during the very same tick.
+    const share=outbound ? .65 : departing ? .36 : 1;
+    const slot=previous??platformPlace(pier,column,g.stage==='boarding');
+    if(alpha<share)return {...gangway(at,pier,slot,alpha/share,!!outbound),y};
+    alpha=share===1?1:(alpha-share)/(1-share);
+  }
+  if(g.stage==='waiting'||g.stage==='boarding'){
+    const boarding=g.stage==='boarding';
+    position=platformPlace(pier,column,boarding);
+    if(previous)position=offset(previous,sub(position,previous),alpha*alpha*(3-2*alpha));
+    if(boarding)yaw=Math.PI;
+    const transfer=departing?alpha:!boarding&&g.age===1?1-alpha:0;
+    if(transfer>0){
+      // Cross the rail-side edge together, then fan out inside the carriage.
+      // Moving sideways first would cut through the outer mooring post.
+      const rear=view.queueLimit>4?3.73:1.65;
+      const seat=pier+T.MathUtils.clamp((view.queueLimit-column)*.78-rear,-rear,1.65);
+      position={x:T.MathUtils.lerp(position.x,seat,T.MathUtils.smoothstep(transfer,.57,1)),
+        z:T.MathUtils.lerp(position.z,railZ,Math.min(1,transfer/.78))};
+      y+=.36*Math.sin(Math.PI*transfer);
+    }
   } else if(g.blocked) {
     // The final step into the bath is withheld until cleaning is complete.
     yaw=0;
@@ -77,23 +107,23 @@ export function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:nu
     const pool=view.pools.find(p=>p.id===g.poolId)!;
     y=bathHeight(pool.surfaceY);
     if(g.landing)yaw+=Math.atan2(g.landing.x-at.x,g.landing.z-at.z);
-  } else if(g.stage==='boarding') {
-    const boat={x:pier+.23,z:railZ+.75};
-    position=offset(at,sub(boat,at),Math.min(1,(view.train.phase==='stopped'?.88:.45)));
-    yaw=Math.PI;
-  } else position={x:at.x-.22,z:at.z};
+  }
   return {position,yaw,y};
 }
 
 export class CoastMotion {
   readonly root=new T.Group();
   private readonly attendant:CoastAttendant;
+  private readonly platform:GuestPlatform;
+  private columnTick=-1;
+  private lastColumns=new Map<string,Stop>();
+  private columns=new Map<string,Stop>();
   get firstHand(){return this.attendant.firstHand;}
   private readonly column=new T.Group();
   private readonly plume=new T.Group();
   private readonly particles:T.Mesh[]=[];
   private readonly sprites:T.Sprite[]=[];
-  private readonly spirits=new Map<string,T.Group>();
+  private readonly spirits:MossBatch;
   private readonly ripples:T.Mesh[]=[];
   private readonly foam=new T.MeshBasicMaterial({color:0xcdfff3,transparent:true,opacity:.59,depthWrite:false});
   private readonly vapor:T.SpriteMaterial;
@@ -102,8 +132,11 @@ export class CoastMotion {
   private readonly flash=new T.MeshBasicMaterial({color:0xffde88,transparent:true,opacity:.83,depthWrite:false});
   private readonly impact:T.Mesh;
   private actionTime=-10;
-  constructor(private kit:CoastAssets) {
+  constructor(kit:CoastAssets) {
     this.attendant=new CoastAttendant(kit);
+    this.platform=new GuestPlatform(kit);
+    this.spirits=new MossBatch(kit);
+    this.root.add(this.platform.root,this.spirits.root);
     this.impact=new T.Mesh(kit.ring,this.flash);this.impact.rotation.x=-Math.PI/2;
     this.root.add(this.attendant.avatar,this.column,this.impact);this.column.add(this.plume);
     const mist=document.createElement('canvas');mist.width=64;mist.height=64;
@@ -130,10 +163,7 @@ export class CoastMotion {
       const p=new T.Mesh(kit.ball,this.jetMat);this.particles.push(p);this.column.add(p);
     }
   }
-  guestHead(id:string) {
-    const p=this.spirits.get(id)?.position;
-    if(p)return {x:p.x,y:p.y+haloHeight*mossScale+.068,z:p.z};
-  }
+  guestHead(id:string) {return this.spirits.head(id);}
   action(point:Vec2,time:number,groundY=0,showRing=true){
     this.actionTime=time;
     this.flash.visible=showRing;
@@ -193,26 +223,22 @@ export class CoastMotion {
         s.scale.setScalar(Math.sin(t*Math.PI)*.86);
       });
     }
-    for(const [id,guest] of this.spirits)if(!view.guests.some(g=>g.id===id)){
-      this.root.remove(guest);this.spirits.delete(id);
+    this.platform.update(pier,view);
+    if(view.tick!==this.columnTick){
+      this.lastColumns=view.tick===this.columnTick+1?this.columns:new Map();
+      this.columns=new Map();this.columnTick=view.tick;
     }
     let queueIndex=0,boardingIndex=0;
-    const departing=view.guests.filter(g=>g.stage==='boarding').length;
-    view.guests.forEach(g=>{
-      let spirit=this.spirits.get(g.id);
-      if(!spirit){
-        spirit=createMoss(this.kit,view.seed,g.id);
-        this.spirits.set(g.id,spirit);this.root.add(spirit);
-      }
-      const {position,yaw,y}=traveler(view,g,time,alpha,pier);
-      // Stand in two lines at the station, leaving the walking path clear.
-      const dx=g.stage==='waiting' ? (queueIndex++-(view.waiting-1)/2)*.74 :
-        g.stage==='boarding' ? (boardingIndex++-(departing-1)/2)*.74 : 0;
-      spirit.position.set(position.x+dx,y,position.z);spirit.rotation.y=yaw;
+    this.spirits.update(view.seed,view.guests,g=>{
+      const column=g.stage==='waiting'?queueIndex++:g.stage==='boarding'?boardingIndex++:0;
+      const current=this.columns.get(g.id);
+      if(current?.stage!==g.stage||current.column!==column)this.columns.set(g.id,{stage:g.stage,column});
+      return traveler(view,g,time,alpha,pier,column,this.lastColumns.get(g.id));
     });
   }
   dispose(){
-    this.spirits.forEach(guest=>this.root.remove(guest));this.spirits.clear();
+    this.platform.dispose();
+    this.spirits.dispose();
     this.attendant.dispose();
     this.plume.traverse(m=>{if(m instanceof T.Mesh)m.geometry.dispose();});
     this.foam.dispose();this.jetMat.dispose();this.flash.dispose();this.vapor.map?.dispose();this.vapor.dispose();
