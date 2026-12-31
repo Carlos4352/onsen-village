@@ -236,3 +236,69 @@ test('普通台地入口 · 红牌存档隔离、自挖泉池、手动接客、�
   expect(await page.evaluate(k=>localStorage.getItem(k),dualCoastKey)).toBeNull();
   expect(errors).toEqual([]);
 });
+
+for(const backend of ['auto','webgl2'])test(backend+' · WASD 从平岸走进温泉、涉水续玩、走出和空池检修',async({page,context},info)=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url());});
+  await context.setOffline(true);
+  const url=new URL(file(local?'本地交付/潮见岛清池换水.html':'dist/onsen.html'));
+  if(!local){url.searchParams.set('preview','heights');url.searchParams.set('bath','red');}
+  if(backend==='webgl2'){url.searchParams.set('backend','webgl2');url.searchParams.set('quality','low');}
+  await page.goto(url.href);
+  const game=page.locator('.co-game'),pool=page.locator('.co-pool'),level=page.locator('.co-level');
+  const press=(key:string)=>page.keyboard.press(key);
+  const walk=async (key:string,basin:string)=>{
+    await page.keyboard.down(key);
+    try{await page.locator('.co-game[data-basin='+basin+']').waitFor({state:'visible',timeout:8000});}
+    finally{await page.keyboard.up(key);}
+  };
+  const spot=async()=>{
+    await press('e');
+    await expect(page.locator('.co-hint')).not.toContainText('正在绕行',{timeout:12000});
+    await press('r');
+  };
+  await expect(game).toHaveAttribute('data-basin','shore',{timeout:45000});
+  const actual=await backendUsed(page);
+  console.log('现场涉水',backend,actual);
+  if(backend==='webgl2')expect(actual).toBe('webgl2');
+  const before=await journal(page);
+  await walk('w','water');
+  await expect(page.locator('.co-title')).toContainText('泡汤中');
+  await expect(page.locator('.co-instruction')).toContainText('43 厘米');
+  await expect(game).not.toContainText('店主正在池内刷洗');
+  await expect(level).toContainText('750 /');
+  await spot();
+  await expect(game).toHaveAttribute('data-basin','water');
+  await page.waitForTimeout(700);
+  await page.screenshot({path:info.outputPath('11-wading-'+backend+'.png')});
+  await press('3');await expect(page.locator('.co-toast')).toContainText('走出温泉');
+  await press('m');await expect(game).toHaveAttribute('data-view','map');
+  await press('m');
+  await page.reload();
+  await expect(game).toHaveAttribute('data-basin','water',{timeout:45000});
+  await expect(pool).toHaveAttribute('data-stage','closed');
+  await walk('w','shore');
+  await expect(level).toContainText('750 /');
+  expect((await journal(page)).actions.slice(before.actions.length).map(r=>r.action.tool==='brush'&&r.action.care))
+    .toEqual(['walkIn','exit']);
+  await press('8');await spot();
+  await expect(page.locator('.co-action')).toContainText('开栓排水');
+  await press('f');await expect(pool).toHaveAttribute('data-stage','draining');
+  await page.keyboard.down('w');await page.waitForTimeout(600);await page.keyboard.up('w');
+  await expect(game).toHaveAttribute('data-basin','shore');
+  await expect(pool).toHaveAttribute('data-stage','dry',{timeout:22000});
+  await walk('w','floor');
+  await expect(game).toHaveAttribute('data-basin','floor');
+  await spot();
+  await expect(page.locator('.co-action')).toContainText('辅助一笔');
+  await press('f');
+  await expect(page.locator('.co-strata span')).toHaveText(['1','2','2']);
+  await press('Shift+e');
+  await expect(page.locator('.co-hint')).not.toContainText('正在绕行',{timeout:12000});
+  await walk('w','shore');
+  await expect(pool).toHaveAttribute('data-inside','false');
+  await expect(level).toContainText('0 /');
+  await expect(pool).toHaveAttribute('data-plate','red');
+  expect(errors).toEqual([]);
+});

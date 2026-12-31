@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {gap} from '../../domain/quadGrid';
+import {bathFootHeight} from '../../domain/coastWashFloor';
 import {tangent,variation} from '../../domain/tilemap';
 import type {CoastView} from '../../domain/coast';
 import type {DirtPatch,MaintenanceView} from '../../domain/coastMaintenance';
@@ -203,6 +204,12 @@ export class CoastMaintenance {
   private readonly pieces=new Map<string,T.BufferGeometry>();
   private readonly timber=new T.MeshStandardMaterial({vertexColors:true,roughness:.73});
   private readonly foam=new T.MeshBasicMaterial({color:0xd4fff0});
+  private readonly wake=[0,1].map(()=>{
+    const mesh=new T.Mesh(this.piece('wake',()=>new T.RingGeometry(.963,1,40,1,0,4.85)),
+      new T.MeshBasicMaterial({color:0xe8fffb,transparent:true,depthWrite:false}));
+    mesh.name='bath_wake';mesh.rotation.x=-Math.PI/2;mesh.visible=false;
+    return mesh;
+  });
   private pigment?:T.MeshStandardMaterial;
 
   private piece(key:string,create:()=>T.BufferGeometry){
@@ -241,6 +248,7 @@ export class CoastMaintenance {
   }
 
   update(view:CoastView,time:number,hover?:number,pressing=false,position?:Vec2){
+    for(const rim of this.wake)rim.visible=false;
     for(const [id,bay] of this.bays)if(!view.pools.some(p=>p.id===id&&p.maintenance&&p.door)){
       this.root.remove(bay.local);this.clearMarks(bay);this.bays.delete(id);
     }
@@ -248,6 +256,19 @@ export class CoastMaintenance {
       const m=pool.maintenance;
       if(!m||!pool.door)continue;
       const bay=this.entrance(pool,m,time);
+      if(position&&m.inside&&m.floor&&pool.volume>0){
+        // The owner stands on the actual floor. Rings fade out on the step
+        // where the soles come back out of the water.
+        const depth=pool.surfaceY-bathFootHeight(m.floor,position,pool.baseY);
+        if(depth>.015)this.wake.forEach((rim,i)=>{
+          const phase=(time*.82+i*.5)%1,size=.138+.218*phase;
+          if(!rim.parent)this.root.add(rim);
+          rim.visible=true;rim.position.set(position.x,pool.surfaceY+.006,position.z);
+          rim.rotation.z=time*.35+i*3.14;
+          rim.scale.set(size,size*.95,1);
+          rim.material.opacity=.68*Math.sin(phase*Math.PI)*Math.min(1,depth*9);
+        });
+      }
       if(bay.marks&&bay.marks.patches!==m.patches)this.clearMarks(bay);
       if(!m.remaining)continue;
       if(!bay.marks){
@@ -257,6 +278,7 @@ export class CoastMaintenance {
       }
       bay.marks.aim(time,m.inside?hover:undefined,pressing,m.inside?position:undefined);
     }
+    for(const rim of this.wake)if(!rim.visible&&rim.parent)this.root.remove(rim);
   }
   private clearMarks(bay:Bay){
     if(!bay.marks)return;
@@ -267,6 +289,7 @@ export class CoastMaintenance {
   dispose(){
     for(const bay of this.bays.values())this.clearMarks(bay);
     this.bays.clear();this.root.clear();
+    this.wake.forEach(r=>r.material.dispose());
     this.pieces.forEach(g=>g.dispose());this.pieces.clear();
     this.timber.dispose();this.foam.dispose();this.pigment?.map?.dispose();this.pigment?.dispose();
   }

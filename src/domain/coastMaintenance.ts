@@ -4,7 +4,7 @@ export {patchCount,type DirtPatch,type MaintenanceRules} from './coastStains';
 import {err,ok} from './types';
 import type {BathAccess} from './coastWashFloor';
 
-export type CareOp='open'|'close'|'drain'|'pause'|'enter'|'scrub'|'exit'|'seal';
+export type CareOp='open'|'close'|'drain'|'pause'|'enter'|'walkIn'|'scrub'|'exit'|'seal';
 export type CareStage='filling'|'serving'|'closed'|'draining'|'paused'|'dry';
 export interface BathConditions {
   busy:boolean;
@@ -30,7 +30,7 @@ export class BathCare {
   get unwashed(){return this.stains.some(p=>p.layers>0);}
   get inletOpen(){return this.stage==='filling'||this.serving;}
   get fillError(){
-    if(this.inside)return '店主还在池中，先沿梯上岸';
+    if(this.inside)return '店主还在池中，先走上岸';
     if(this.unwashed)return '污迹还没刷净，不能补水';
     if(this.drainOpen)return '排栓还开着，不能补水';
     if(!this.inletOpen)return '进水已关，按 8 到梯前继续检修';
@@ -66,7 +66,7 @@ export class BathCare {
   }
   check(op:CareOp|undefined,b:BathState,c:BathConditions,patch?:number):string|undefined {
     if(op!=='scrub'&&patch!==undefined)return '只有刷洗可指定污迹';
-    if(this.inside&&op!=='scrub'&&op!=='exit')return '先沿梯上岸';
+    if(this.inside&&op!=='scrub'&&op!=='exit')return '请先走上岸';
     switch(op){
       case 'open':return this.openError(b,c);
       case 'close':
@@ -80,6 +80,10 @@ export class BathCare {
         if(!b.volumeL)return '池水已经排空';
         return;
       case 'pause':return this.stage==='draining'?undefined:'排栓未在排水';
+      case 'walkIn':
+        if(!c.access)return '本池缺少安全的上岸位置';
+        if(this.stage==='draining'||this.stage==='paused')return '排水尚未结束，等池水排空再下池';
+        return;
       case 'enter':
         if(b.volumeL>0)return '还剩 '+b.volumeL+' 升，排到 0 升才能下池';
         if(this.stage!=='dry'||!c.access||c.busy)return '请在排空后从本池梯口下池';
@@ -107,8 +111,10 @@ export class BathCare {
       case 'close':this.stage='closed';return ok(c.busy?'已谢客、关进水 · 等灵客回站':'已谢客、关进水 · 可开栓排水');
       case 'drain':this.stage='draining';return ok('排栓已开 · 每步排 '+this.rules.drainLPerTick+' 升');
       case 'pause':this.stage='paused';return ok('暂停排水 · 还剩 '+b.volumeL+' 升');
+      case 'walkIn':this.inside=true;return ok(b.volumeL?'走进温泉 · 沿平岸走出':'走入池底 · 沿平岸走出');
       case 'enter':this.inside=true;return ok('已下池 · R 对准污迹，左键拖刷或 F 辅助一笔');
-      case 'exit':this.inside=false;return ok(this.unwashed?'已上岸 · 保留刷洗进度':'已上岸 · 关栓后再提水');
+      case 'exit':this.inside=false;return ok(this.unwashed?'已上岸 · 保留刷洗进度':
+        this.drainOpen?'已上岸 · 关栓后再提水':'已上岸');
       case 'seal':
         this.stage='filling';this.stains=[];this.load=0;
         return ok('排栓已关、进水已开 · 按 3 提水，达线后用 8 翻牌');

@@ -5,7 +5,7 @@ import type {CareOp,MaintenanceRules,MaintenanceView} from '../domain/coastMaint
 type Pool=CoastView['pools'][number];
 export const careVerbs:Record<CareOp,string>={
   close:'谢客关水',drain:'开栓排水',pause:'暂停排水',enter:'沿梯下池',scrub:'辅助刷一笔',
-  exit:'沿梯上岸',seal:'关栓开进水',open:'翻牌迎客'
+  exit:'沿梯上岸',seal:'关栓开进水',open:'翻牌迎客',walkIn:'走进温泉'
 };
 export const dirtText=(d:number)=>String(Math.round(d*10)/10);
 export function signText(m:MaintenanceView){
@@ -18,6 +18,11 @@ export function signText(m:MaintenanceView){
 }
 export function careHelp(v:CoastView,p:Pool,paused:boolean):[string,string,string]{
   const m=p.maintenance!,rules=v.maintenance!;
+  if(m.inside&&m.stage!=='dry'){
+    const depth=Math.round(100*(p.surfaceY-p.baseY+.5));
+    return ['04',p.volume?'泡汤中 · '+m.temperature+' ℃':'站在池底',
+      (p.volume?'水深 '+depth+' 厘米。':'')+'沿平岸走出去，或按 E 回到梯旁，F 上岸。上岸后再调整水位。'];
+  }
   switch(m.stage){
     case 'serving':{
       if(!v.open)return ['04','暂停迎客','菜单里恢复全岛迎客。单独换水可用 8 在梯前给本池谢客。'];
@@ -27,15 +32,15 @@ export function careHelp(v:CoastView,p:Pool,paused:boolean):[string,string,strin
     }
     case 'closed':
       if(p.busy)return ['01','等灵客回站',paused?'空格恢复时间。灵客回站后才能排水。':'已入水的客人可以泡完，途中客人沿原路返回。'];
-      return ['01',m.plate==='red'?'红牌池换水':'排掉旧水','按 8 拿刷子，在梯前按 F 开栓。水退到底后，沿梯下池。'];
+      return ['01',m.plate==='red'?'红牌池换水':'排掉旧水','可用 WASD 直接走进池里。换水时在梯前按 8、F 开栓，排空后再下池。'];
     case 'draining':
       return ['01',paused?'排水已暂停':'排水中 · '+p.volume+' 升',paused?'按空格继续排水。':
-        '每步排 '+rules.drainLPerTick+' 升，约剩 '+Math.ceil(p.volume/rules.drainLPerTick)+' 步。水退后才能看清污迹。'];
+        '每步排 '+rules.drainLPerTick+' 升，约剩 '+Math.ceil(p.volume/rules.drainLPerTick)+' 步。排到 0 升才能走进池里。'];
     case 'paused':return ['01','排栓暂关','按 F 继续排水。'+(m.alternative?'只换部分水可按 Shift + F 重新开进水。':'红牌池需要彻底排空。')];
     case 'dry':{
-      if(!m.inside)return m.remaining?['02','水已排空','按 F 从'+(p.entry==='steps'?'折叠检修梯':'木梯')+'下池。还有 '+m.remaining+' 片污迹。']:
+      if(!m.inside)return m.remaining?['02','水已排空','直接走下池底，或按 F 从'+(p.entry==='steps'?'折叠检修梯':'木梯')+'下池。还有 '+m.remaining+' 片污迹。']:
         ['03','关上排栓','在梯前按 F 关栓、开进水，再按 3 拿木桶。'];
-      if(!m.remaining)return ['03','池底已刷净','按 E 回梯旁，再按 F 上岸。关上排栓才能补水。'];
+      if(!m.remaining)return ['03','池底已刷净','沿平岸走出去，或按 E 回梯旁再按 F 上岸。关上排栓才能补水。'];
       const last=m.patches.find(s=>s.layers)!;
       return ['02',m.remaining===1?'最后一片 · '+last.label:'刷净 '+m.remaining+' 片污迹',
         'R 对准，E 走近。按住左键横刷后松开，或按 F 辅助刷一笔。每片要刷 '+rules.strokesPerPatch+' 笔。'];
@@ -56,6 +61,8 @@ export function careHelp(v:CoastView,p:Pool,paused:boolean):[string,string,strin
 export function careTip(p:Pool,rules:MaintenanceRules,tool:CoastTool,contact:BrushContact|undefined,error?:string){
   const m=p.maintenance!;
   if(tool!=='brush')return;
+  if(m.inside&&!m.remaining)
+    return {hint:'WASD 沿平岸走出　·　E 到梯旁　·　F 上岸',action:error?'':'F 沿梯上岸'};
   if(m.inside&&m.remaining){
     const s=m.patches.find(a=>a.id===contact?.id);
     return {hint:s&&!error?s.label+' · 剩 '+s.layers+' 笔　/　左键拖刷 '+Math.round(rules.minStrokeM*100)+' 厘米，保持 '+rules.minStrokeS+' 秒':

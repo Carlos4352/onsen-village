@@ -81,6 +81,7 @@
 - `CoastView` 新增池位、片区、接待计数、`events` 和 `receipts`。池的 `surfaceY` 统一驱动水面、泉口与角色入水高度。已挖地格的 `hot` 只公开玩家实际挖出的热土，`roadWork(view, focus)` 为手记、金点与准星返回同一施工池和待清理障碍。[程序拆分](gameplay/outdoor-code.md)给出最小调用示例、状态时序和扩展方式。[交接入口](gameplay/handoff.md)列出职责与回归场景。
 - 潮见岛默认从 `terraceConfig` 开局，存档键为 `bor-onsen-coast-slopes`，指定种子时追加 `-<seed>`，载荷中的 `layout` 为 `slopes`。高程与坡道由种子重算，指令只记录挖建等改动。旧台地与平面图不迁移、不删除、不跨布局重放。`grid=legacy` 保留 `bor-onsen-coast-v3` 键。台地漫游与地形验收不读写经营进度。
 - 只有台地漫游和清池换水使用 `maintenanceConfig`。两者共用 `slopes` 布局和版本 4 指令日志，各用 `bor-onsen-coast-heights-maintenance-v4-free-<seed>` 与 `bor-onsen-coast-heights-maintenance-v4-red-1`。按原顺序重放 `brush` 指令和每个时步，恢复已完成的层数和位置。拖动中的半笔不入档。普通经营保留版本 3。
+- `domain/coastWading.ts` 与 `CoastSession.move` 检查手动跨岸方向、邻接与池内通路，步行进出记 `walkIn`、`exit`。`bathFootHeight` 由实际池底和梯口推导店主高度，水面高度只取决于水量。营业客与店主使用独立的进出判定。
 
 ## 1. 旧版经营的策划基线
 

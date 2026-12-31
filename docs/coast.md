@@ -11,7 +11,7 @@
 |参数|开局与操作|
 |---|---|
 |`?preview=heights`|台地漫游。打开整岛俯视，指向地格看高度和面积。滚轮缩放、G 看格线、M 回现场。可用 `&seed=7` 选择其他岛。|
-|`?preview=heights&bath=red`|[清池换水](gameplay/bath-maintenance.md)。8 号刷在梯前操作。F 排水，下池后拖刷，回梯上岸、关栓、3 提水、8 翻牌。可在菜单切换和重开。|
+|`?preview=heights&bath=red`|[清池换水](gameplay/bath-maintenance.md)。WASD 可直接从同高的平岸走进温泉。8 号刷在梯前操作。F 排水，下池后拖刷，回梯上岸、关栓、3 提水、8 翻牌。可在菜单切换和重开。|
 |`?preview=terrain&seed=1`|俯视[草岩角件验收](terrain-map/duo-corner.md)。三、四、五角地块分别由同一模型拼合。查看海岸及不同坑深，切换分色后也可挖建。|
 |`?preview=first`|新店主从站台出发，只有 240 文。全程用第一人称找泉、接通第一座池，收到第一笔浴资。|
 |`?preview=water`|手中已提满 500 升，两个空池均通站台。瞄准右边 2 号池，按 E 走近，停下后 F 倒水。按 R、E、F 回泉提水，再用这三个键补满同一池。余下的水可送去左边。|

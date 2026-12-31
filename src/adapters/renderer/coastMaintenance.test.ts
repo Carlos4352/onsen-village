@@ -126,6 +126,25 @@ it('已派但未入水的客人不改变水色，实际积垢变浊，最后一�
   }finally{terrain.dispose();kit.dispose();}
 });
 
+it('涉水弧纹只在玩家脚下有水时出现，高度跟随本池，离开或拆池后移除',()=>{
+  const {sim,tile,act}=summit(),show=new CoastMaintenance();
+  try{
+    const wake=()=>show.root.children.filter(c=>c.name==='bath_wake');
+    const p=sim.snapshot().pools[0],foot=p.maintenance!.foot!;
+    show.update(sim.snapshot(),.2,undefined,false,foot);
+    expect(wake()).toHaveLength(0);
+    act({tool:'brush',tile,care:'walkIn'});
+    show.update(sim.snapshot(),.4,undefined,false,foot);
+    expect(wake()).toHaveLength(2);
+    for(const arc of wake())expect(arc.position.y).toBeCloseTo(p.surfaceY+.006);
+    act({tool:'brush',tile,care:'exit'});
+    show.update(sim.snapshot(),.5,undefined,false,foot);
+    expect(wake()).toHaveLength(0);
+    show.update({...sim.snapshot(),pools:[]},.6);
+    expect(show.root.children).toHaveLength(0);
+  }finally{show.dispose();}
+});
+
 it('刷毛受压并复位，切换工具后移除活动刷头，所有状态都让开准星',async()=>{
   const kit=new CoastAssets();
   await kit.load(['pail'],async()=>new T.Group().add(new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial())));

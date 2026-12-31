@@ -150,6 +150,7 @@ export class CoastHud {
         <p>灵客喜欢的大小与位置各算一项。两项都满足时赏钱最多。候客没有时限，满座后在站台等空位。动身占座，出浴付款让座，回站才可改岸。</p>
         <p class="co-rules"></p>
         ${care?`<h3>清池与换水</h3>
+        <p>直接用 WASD 从同高的平岸走进或走出温泉。池内可涉水，排水中或暂停排水时要等到 0 升。排空后也能走进去刷洗。按 E 回梯旁，F 上岸。</p>
         <p>用 3 逐桶送水，接通道路，水量达线后用 8 在梯前翻牌。每池积垢单独计算，75 点亮黄牌，100 点亮红牌并谢客。想提前清池，也可以用 8 在梯前手动谢客。</p>
         <p>等灵客全部回站，再按 F 开栓。水退到 0 升，按 F 下梯。按 R 对准污迹，E 走近。左键按住横刷再松开，或按一次 F 刷一笔。两笔刷净一片。</p>
         <p>Shift + E 回到梯旁，Shift + F 可提前上岸。全部刷净后，按 F 上岸，再按 F 关栓。用 3 重新提水，最后用 8 翻牌。清池和补水都免费。</p>
@@ -288,6 +289,7 @@ export class CoastHud {
     if(selected)this.currentPool=selected.id;
     const p=v.pools.find(q=>q.maintenance?.inside)??v.pools.find(q=>q.id===this.currentPool)??v.pools.at(-1);
     const m=p?.maintenance;
+    if(v.maintenance)this.root.dataset.basin=m?.inside?p?.volume?'water':'floor':'shore';
     const [number,title,text]=instruction(v,p,editing,paused);
     let help=text;
     if(field&&!v.source&&!v.holes.length)help='你是潮见岛的新店主。先到金色区域找泉，再接待第一位灵客。按 E 走近，F 或左键挖掘。';
