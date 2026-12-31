@@ -3,6 +3,9 @@
   position:absolute;inset:0;pointer-events:none;overflow:hidden;color:var(--paper);font:500 14px/1.5 "Microsoft YaHei","Noto Sans SC",sans-serif;
   background:linear-gradient(to top,#08292266,transparent 20%);font-variant-numeric:tabular-nums;
 }
+.spring-field[data-clean=true]{display:none}
+.sf-clean{position:absolute;bottom:calc(var(--pad) + 3px);right:var(--pad);font-size:13px;text-shadow:0 1px 4px #082319,0 0 3px #183725}
+.spring-field .sf-clean button{text-shadow:inherit}
 .spring-field [hidden]{display:none!important}
 .spring-field button{pointer-events:auto;cursor:pointer;appearance:none;font:inherit;color:inherit;border:1px solid transparent;border-radius:9px;padding:7px 10px;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .spring-field button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -35,20 +38,17 @@
 .spring-field[data-stage=choose]:not([data-marked=""]) [data-do=work] kbd{background:#ebeed91a;color:var(--paper);border-color:#fdf2d576}
 .sf-world{position:absolute;inset:0}
 .sf-pin{position:absolute;top:0;left:0;white-space:nowrap;font-size:14px;font-weight:600;letter-spacing:.06em;background:#183b35eb;border:1px solid #fff2ccba;border-radius:15px;box-shadow:0 2px 9px #162b2852;padding:3px 11px}
-.sf-pin:not(.edge):after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:currentColor}
-.sf-pin.stone,.sf-pin.cap[data-active=true]{color:#213e35;background:var(--gold);border-color:#ffeba9}
+.sf-pin:after{content:"";position:absolute;left:50%;top:100%;width:1px;height:10px;background:currentColor}
+.sf-pin.stone{color:#213e35;background:var(--gold);border-color:#ffeba9}
 .sf-pin.water,.sf-pin.bank{color:#ddfff4;border-color:#9decd7}
-.sf-pin.break{color:#ffcfad;background:#783d2a}
-.sf-pin.edge{width:13px;height:13px;margin:0;padding:0;border-radius:2px;rotate:0deg;background:#0000;border:0;box-shadow:none}
-.sf-pin.edge:before{content:"";display:block;width:100%;height:100%;rotate:45deg;border:2px solid #fff8d1;box-shadow:0 0 0 1px #2b524788,0 2px 5px #13261e77;background:#2442377d;border-radius:3px;box-sizing:border-box}
-.sf-pin.edge[data-active=true]:before{background:var(--gold);border-color:white}
 .sf-cross{position:absolute;top:50%;left:50%;width:9px;height:9px;transform:translate(-50%,-50%);border:2px solid #fffced;border-radius:50%;box-shadow:0 0 0 1px #06211990,0 2px 6px #162f28a1}
 .spring-field[data-mode=map] .sf-cross,.spring-field[data-stage=search] .sf-cross{display:none}
-.sf-caps{position:absolute;top:calc(var(--pad) + 61px);right:var(--pad);width:252px;padding:13px}
+.sf-caps{position:absolute;top:calc(var(--pad) + 61px);right:var(--pad);width:266px;padding:13px}
 .sf-caps header{font-weight:bold;color:var(--gold);margin:1px 5px 10px;display:flex;justify-content:space-between;align-items:center}
 .sf-caps small{font-weight:400;font-size:12px;color:var(--mist)}
 .spring-field .sf-caps button{display:flex;width:100%;justify-content:flex-start;padding:9px 7px;gap:8px;white-space:nowrap}
 .sf-caps button+button{margin-top:4px}
+.spring-field .sf-caps button canvas{position:static;width:27px;height:27px;flex-shrink:0;pointer-events:none}
 .sf-caps button span{font-size:13px;margin-left:auto;color:#f5f3e3}
 .sf-caps button em{font-style:normal;color:#ffcd6f}
 .sf-caps button[data-active=true]{border-color:#f9d682bf;background:#fff5be19}
@@ -87,7 +87,9 @@
   .spring-field{--pad:10px;font-size:13px}
   .sf-task{width:246px;padding:10px 13px}.sf-task header i{width:36px;height:36px}.sf-task header svg{width:32px}
   .sf-task h1{font-size:16px}.sf-task p,.sf-progress{font-size:12px;margin-top:7px}
-  .spring-field button{padding:5px 7px;gap:5px}.sf-look{display:none}.sf-caps{top:60px;width:218px;padding:6px}
+  .spring-field button{padding:5px 7px;gap:5px}.sf-look,.sf-clean{display:none}.sf-caps{top:60px;width:232px;padding:6px}
+  .spring-field .sf-caps button{gap:5px;padding:6px 5px}
+  .spring-field .sf-caps button canvas{width:23px;height:23px}
   .sf-caps button span{font-size:12px}.sf-pin{font-size:12px}.sf-rod{top:62px;left:auto;right:10px;width:196px;transform:none}
   .sf-bottom{width:98vw;gap:5px}.sf-tools{flex-wrap:wrap;justify-content:center}.sf-prompt,.sf-flash{font-size:12px;padding:4px 10px}
 }

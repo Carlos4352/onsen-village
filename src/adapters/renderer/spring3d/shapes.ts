@@ -8,17 +8,25 @@ const up=new T.Vector3(0,1,0);
 type V=T.Vector3;
 type Layer=[height:number,radius:number,tint:number];
 
-// A handful of colour batches per site, including the small inlays.
+// A handful of colour batches per site for the untextured mineral faces and props.
 // Each ring runs in increasing angle from +X towards +Z.
 export class Shapes {
   private readonly position:number[]=[];
   private readonly color:number[]=[];
   private readonly pigment=new T.Color();
 
-  tri(a:V,b:V,c:V,tint:number){
+  private vertexColor(tint:number){
+    const {r,g,b}=this.pigment.setHex(tint);
+    this.color.push(r,g,b);
+  }
+
+  tri(a:V,b:V,c:V,tint:number,tintB=tint,tintC=tint){
     this.position.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z);
-    const {r,g,b:blue}=this.pigment.setHex(tint);
-    for(let i=0;i<3;i++)this.color.push(r,g,blue);
+    this.vertexColor(tint);
+    if(tintB===tint&&tintC===tint){
+      const {r,g,b:blue}=this.pigment;
+      this.color.push(r,g,blue,r,g,blue);
+    }else{this.vertexColor(tintB);this.vertexColor(tintC);}
   }
 
   quad(a:V,b:V,c:V,d:V,tint:number){
@@ -68,7 +76,7 @@ export class Shapes {
       b.clone().addScaledVector(v,-to/2),a.clone().addScaledVector(v,-width/2),tint);
   }
 
-  /** Tilt the whole lid, including its emblem and deposits, around the wedged edge. */
+  /** Place one group of newly drawn parts in the shared world-space batch. */
   transform(pose:T.Matrix4,draw:()=>void){
     const start=this.position.length;
     draw();

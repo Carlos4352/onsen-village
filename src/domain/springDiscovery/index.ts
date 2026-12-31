@@ -1,3 +1,4 @@
+import {diagramClues} from './clues';
 import type {IslandGrid} from '../quadGrid';
 import {makePuzzle,type SpringPuzzle} from './puzzle';
 import {creek} from './stream';
@@ -31,7 +32,8 @@ export class SpringDiscovery {
   #partial=false;
   get partial(){return this.#partial?this.#puzzle.hotStone:undefined;}
 
-  constructor(private readonly grid:IslandGrid,private readonly site:SpringSite={},puzzle=makePuzzle(grid)) {
+  constructor(private readonly grid:IslandGrid,private readonly site:SpringSite={},puzzle=makePuzzle(grid),
+    private readonly clues=diagramClues) {
     this.#puzzle=puzzle;
   }
 
@@ -73,13 +75,13 @@ export class SpringDiscovery {
       this.#contradiction=undefined;
       this.#excluded.delete(id);
       if(id===view.hotStone)return accept(deep?'草皮已放回，尺印仍在':'草皮已放回，热石回到原位');
-      return accept('草皮已放回，沿白岩边可以再揭开');
+      return accept(this.clues.restored);
     }
     if(type==='reveal'){
-      if(here)return reject('铲尖已经触到岩面，沿白岩边往旁边修');
+      if(here)return reject(this.clues.exposed);
       if(!view.frontier.includes(id)){
-        if(view.rocks.length)return reject('岩边到头了，请跟着白岩伸入草下的方向修');
-        return reject(deep?'从寻龙尺留下的印记下铲':'先从冒热气的石头旁揭土');
+        if(view.rocks.length)return reject(this.clues.outside);
+        return reject(deep?'从寻龙尺留下的印记下铲':this.clues.start);
       }
       // 深泉先在尺印下方挖穿两层，再贴着岩层侧边平铲相邻覆土。
       if(deep&&!view.rocks.length&&!this.#partial){
@@ -91,16 +93,14 @@ export class SpringDiscovery {
       this.#exposed.add(id);
       this.#digs++;
       const next=this.snapshot();
-      if(next.stage==='choose')return accept(deep?
-        '围岩已清。找出长着赤晶、涌水又高的盖，插签后再定眼':
-        '围岩已清。找出暖砂里、水槽通到气孔的盖，插签后再定眼');
+      if(next.stage==='choose')return accept(deep?this.clues.deep:this.clues.compare);
       const found=next.rocks.find(r=>r.id===id)!;
-      if(found.cap)return accept('露出'+found.cap+'盖，沿白岩边继续揭土');
-      if(found.vent)return accept('气孔露出来了，顺着石槽看它通向哪里');
-      if(found.broken)return accept('这里有两截槽头，中间隔着实心石');
-      return accept(found.grooves.length?'露出一道浅槽，白岩伸入草下的地方还能修':'岩面已露出，再看看土壁根部的白岩');
+      if(found.cap)return accept('露出'+found.cap+'盖，'+this.clues.next);
+      if(found.vent)return accept(this.clues.vent);
+      if(found.broken)return accept(this.clues.gap);
+      return accept(found.grooves.length?this.clues.trail:this.clues.plain);
     }
-    if(view.stage==='dig')return reject('还有草皮压着围岩，修全后才能插签定眼');
+    if(view.stage==='dig')return reject(this.clues.covered);
     if(!here?.cap)return reject('请选一块已露出的岩盖');
     if(type==='exclude'){
       this.#contradiction=undefined;
@@ -127,7 +127,7 @@ export class SpringDiscovery {
         return accept(here.cap+'盖'+(here.crystal?'有赤晶，涌水却太低':'水涌得高，却没有赤晶')+'，再看看另外两盖');
       }
       this.#contradiction=here.warm?view.rocks.find(r=>r.broken)!.id:id;
-      return accept(here.cap+'盖'+(here.warm?'的两截槽没接上':'在暖砂外')+'。围岩还在，换一块盖再试');
+      return accept(here.cap+'盖'+(here.warm?this.clues.broken:this.clues.cold)+'。'+this.clues.retry);
     }
     this.#confirmed=true;
     return accept(here.cap+'盖定眼成功。第一铲挑土，露出盖缝');

@@ -5,8 +5,15 @@ import {pathToFileURL} from 'node:url';
 
 const local=process.env.BOR_LOCAL_HTML==='1';
 const field=(page:Page)=>page.locator('[aria-label="探泉现场"]');
-const paint=(page:Page)=>page.evaluate(()=>new Promise<void>(done=>
-  requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+const capture=process.env.BOR_SPRING_SHOTS==='1';
+const paint=(page:Page,settleMs=0)=>page.evaluate(delay=>new Promise<void>(done=>{
+  const until=performance.now()+delay;
+  function frame(time:number){
+    if(time<until)requestAnimationFrame(frame);
+    else requestAnimationFrame(()=>done());
+  }
+  requestAnimationFrame(frame);
+}),settleMs);
 
 function controls(page:Page){
   const hud=field(page),key=(code:string)=>page.keyboard.press(code);
@@ -59,11 +66,34 @@ for(const backend of ['auto','webgl2'])test(backend+' · 站姿辨认两眼泉�
   const lens=async()=>{
     await check('eye','1.48');await check('fov','64');
   };
+  const pins=hud.locator('.sf-world > :visible');
   const shot=async(name:string)=>{
-    await paint(page);
-    const path=process.env.BOR_SPRING_SHOTS==='1'
-      ?resolve('本地交付/验收','探泉-'+backend,name+'.png'):info.outputPath(name+'.png');
+    // Let the shovel and eye height settle before taking the optional review photos.
+    await paint(page,capture?700:0);
+    if(await hud.getAttribute('data-mode')==='first')await expect(pins).toHaveCount(0);
+    const path=capture?resolve('本地交付/验收','探泉-'+backend,name+'.png'):info.outputPath(name+'.png');
     await page.screenshot({path});
+  };
+  const state=()=>hud.evaluate(el=>{
+    const {mode,stage,spring,tool,count,partial,marked,strokes,eye,fov}=(el as HTMLElement).dataset;
+    return {mode,stage,spring,tool,count,partial,marked,strokes,eye,fov};
+  });
+  const cleanView=async(name:string)=>{
+    const task=hud.locator('.sf-task'),cross=hud.locator('.sf-cross');
+    await check('mode','first');
+    await expect(task).toBeVisible();await expect(cross).toBeVisible();
+    await expect(pins).toHaveCount(0);
+    const before=await state();
+    await key('h');await check('clean','true');await paint(page);
+    await expect(task).toBeHidden();await expect(cross).toBeHidden();
+    await expect(hud.locator('nav:visible,.sf-bottom:visible,.sf-look:visible,.sf-caps:visible,.sf-rod:visible')).toHaveCount(0);
+    await expect(page.locator('canvas').first()).toBeVisible();
+    expect(await state()).toEqual(before);
+    if(capture)await shot('clean-'+name);
+    await key('h');await paint(page);
+    await expect(hud).not.toHaveAttribute('data-clean','true');
+    await expect(task).toBeVisible();await expect(cross).toBeVisible();
+    expect(await state()).toEqual(before);
   };
   const mapCheck=async()=>{
     await key('m');await check('mode','map');
@@ -73,6 +103,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 站姿辨认两眼泉�
   const dig=async(deep:boolean)=>{
     await check('stage','dig');
     await check('count',0);
+    const photographed=new Set<string>();
     for(let i=1;i<=9;i++){
       await walk();
       await check('count',i-1);
@@ -85,6 +116,16 @@ for(const backend of ['auto','webgl2'])test(backend+' · 站姿辨认两眼泉�
       }
       await key('f');
       await check('count',i);
+      await expect(pins).toHaveCount(0);
+      if(capture&&!deep&&i<9){
+        const message=await hud.locator('[role="status"]').textContent()??'';
+        const scene=/露出[松竹石]盖/.test(message)?'first-cap':message.includes('干土')?'dry-gap':
+          message.includes('水痕')?'water-trace':undefined;
+        if(scene&&!photographed.has(scene)){
+          await cleanView(scene);
+          photographed.add(scene);
+        }
+      }
       if(i===1){
         await lens();
         await shot(deep?'deep-first':'shallow-first');
@@ -96,15 +137,32 @@ for(const backend of ['auto','webgl2'])test(backend+' · 站姿辨认两眼泉�
   const choose=async(deep:boolean)=>{
     const caps=page.getByRole('button',{name:/^查看[松竹石]盖$/});
     await expect(caps).toHaveCount(3);
-    const a=page.locator(deep?'[data-evidence*="赤晶"]':'[data-evidence*="暖砂内"]');
-    const b=page.locator(deep?'[data-evidence*="高涌"]':'[data-evidence*="槽相通"]');
+    const prints=caps.locator('canvas');
+    await expect(prints).toHaveCount(3);
+    for(const print of await prints.all())await expect(print).toBeVisible();
+    const a=page.locator(deep?'[data-evidence*="赤晶"]':'[data-evidence*="暖土内"]');
+    const b=page.locator(deep?'[data-evidence*="高涌"]':'[data-evidence*="水痕连通"]');
     await expect(caps.and(a)).toHaveCount(2);await expect(caps.and(b)).toHaveCount(2);
+    if(!deep){
+      const clues=await caps.evaluateAll(buttons=>buttons.map(b=>b.getAttribute('data-evidence')));
+      expect(clues.sort()).toEqual(['暖土内 · 水痕连通','暖土内 · 水痕中断','暖土外 · 水痕连通'].sort());
+    }
     const match=caps.and(a).and(b);
     await expect(match).toHaveCount(1);
     const label=await match.getAttribute('aria-label');
     expect(label).toMatch(/^查看[松竹石]盖$/);
     const cap=label!.slice(2,3);
     await shot(deep?'deep-caps':'shallow-caps');
+    if(!deep){
+      await cleanView('shallow-caps');
+      await expect(caps).toHaveCount(3);
+      if(capture)for(let n=1;n<=3;n++){
+        await key(String(n));
+        await expect(caps.nth(n-1)).toHaveAttribute('data-active','true');
+        await walk();await check('marked','');await check('stage','choose');
+        await cleanView('cap-'+n);
+      }
+    }
     await match.click();
     await walk();
     await check('stage','choose');
@@ -125,7 +183,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 站姿辨认两眼泉�
   await lens();await shot('start');
   await mapCheck();
   await check('reach','true');
-  await walk();await shot('hot-stone');
+  await walk();await shot('hot-stone');await cleanView('hot-stone');
   await dig(false);await choose(false);
   await key('t');
   const unlock=page.getByRole('button',{name:/解锁寻龙尺/});
@@ -151,7 +209,8 @@ for(const backend of ['auto','webgl2'])test(backend+' · 站姿辨认两眼泉�
   await key('f');await check('spring','deep');await check('tool','dig');
   await mapCheck();
   await dig(true);await choose(true);
-  await key('m');await check('mode','map');await shot('both-springs');
+  await key('m');await check('mode','map');await expect(pins.first()).toBeVisible();
+  await shot('both-springs');
   await key('m');await check('mode','first');await lens();
   expect(errors).toEqual([]);
 });
@@ -196,7 +255,7 @@ test('入口 · 地图禁工，回填复挖、确认前换签、失误补救和�
   }
   const cap=(clue:string)=>hud.getByRole('button',{name:/^查看[松竹石]盖$/})
     .and(page.locator('[data-evidence="'+clue+'"]'));
-  const correct=cap('暖砂内 · 槽相通'),broken=cap('暖砂内 · 槽断开');
+  const correct=cap('暖土内 · 水痕连通'),broken=cap('暖土内 · 水痕中断');
   const mark=async(button:ReturnType<typeof cap>)=>{
     await button.click();await walk();await key('f');
     await expect(button).toHaveAttribute('data-signed','true');
@@ -216,7 +275,7 @@ test('入口 · 地图禁工，回填复挖、确认前换签、失误补救和�
   await mark(broken);
   await expect(correct).toHaveAttribute('data-signed','false');
   await key('Enter');
-  await expect(hud.getByRole('status')).toContainText('两截槽没接上');
+  await expect(hud.getByRole('status')).toContainText('水痕在中途断了');
   await check('marked','');await check('stage','choose');await check('count',9);
   await page.screenshot({path:info.outputPath('wrong-cap.png')});
   await mark(correct);await key('Enter');await check('stage','opening');

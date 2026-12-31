@@ -10,7 +10,7 @@
 
 [模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-185 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 125 · 制作工具 32 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
+190 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 130 · 制作工具 32 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
 
@@ -65,14 +65,14 @@
 | 喷柱与水滴 `jet` | 海岛 | 已接入 | 挖出泉后出现，喷流由曲线管和水滴组成。 | [coastMotion.ts L99](../../src/adapters/renderer/coastMotion.ts#L99) | 项目源码 |
 | 蒸汽贴图 `mist` | 海岛 | 已接入 | 64×64 径向渐变生成精灵贴图，调 vapor 控制透明度。 | [coastMotion.ts L112](../../src/adapters/renderer/coastMotion.ts#L112) | 项目源码 |
 | 水面波圈 `foam` | 海岛 | 已接入 | 泉上砌池且有水后显示，跟随液面。 | [coastMotion.ts L97](../../src/adapters/renderer/coastMotion.ts#L97) | 项目源码 |
-| 动作光圈与工具摆动 `impact` | 海岛 | 已接入 | 操作后观察淡出的金环、挥铲和倾桶。 | [coastMotion.ts L142](../../src/adapters/renderer/coastMotion.ts#L142) | 项目源码 |
+| 动作光圈与工具摆动 `impact` | 海岛 | 已接入 | 操作后观察淡出的金环、挥铲和倾桶。 | [coastMotion.ts L143](../../src/adapters/renderer/coastMotion.ts#L143) | 项目源码 |
 | 灵客行动 `travel` | 海岛 | 已接入 | 按实际路径、候客、入池与付款回程阶段驱动。 | [coastMotion.ts L47](../../src/adapters/renderer/coastMotion.ts#L47) | 项目源码 |
 | 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L65](../../src/adapters/renderer/coastRenderer.ts#L65) | 项目源码 |
-| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L163](../../src/adapters/renderer/coastRenderer.ts#L163) | 项目源码 |
+| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L167](../../src/adapters/renderer/coastRenderer.ts#L167) | 项目源码 |
 | 第一人称镜头 `field_camera` | 海岛 | 已接入 | 台阶间平滑过渡。用 C 校验角色眼高、工具和准星。 | [coastCamera.ts L84](../../src/adapters/renderer/coastCamera.ts#L84) | 项目源码 |
 | 台面与立面选格 `coast_pick` | 海岛 | 已接入 | 准星、俯视沿同一射线选择最近台面或台阶立面。挖深时保留坑口目标。 | [coastPicking.ts L11](../../src/adapters/renderer/coastPicking.ts#L11) | 项目源码 |
 | 俯视镜头构图 `camera` | 海岛 | 已接入 | 调整正交取景和缩放，检查全岛边界。 | [coastCamera.ts L22](../../src/adapters/renderer/coastCamera.ts#L22) | 项目源码 |
-| 热汽、涌水和入海溪流 `field.water` | 探泉实地试玩 | 已接入 | 热石冒汽，深盖高低涌水。第二铲画出路线，掀盖后沿共边溪路出水。 | [water.ts L10](../../src/adapters/renderer/spring3d/water.ts#L10) | 项目源码 |
+| 热汽、涌水和入海溪流 `field.water` | 探泉实地试玩 | 已接入 | 气孔冒出薄汽，深盖有高低涌水。第二铲画出路线，掀盖后沿共边溪路出水。 | [water.ts L27](../../src/adapters/renderer/spring3d/water.ts#L27) | 项目源码 |
 
 ## 程序造型
 
@@ -90,7 +90,7 @@
 | 汤旗原件 `garden.banner` | 离线 | 制作工具 | 采集新版装饰高模，重拓后再生成 UV0 图集。 | [furniture.ts L87](../../src/adapters/renderer/garden/furniture.ts#L87) | 项目源码 |
 | 纸灯原件 `garden.lantern` | 离线 | 制作工具 | 采集新版装饰高模，重拓后再生成 UV0 图集。 | [furniture.ts L62](../../src/adapters/renderer/garden/furniture.ts#L62) | 项目源码 |
 | 共用草岩角件变形 `duo_pose` | 海岛 | 已接入 | 按同一角件的九个绑定点拟合转角，共享竖直接缝与连续法线。 | [duoCorner.ts L47](../../src/adapters/renderer/duoCorner.ts#L47) | 项目源码 |
-| 对偶地块草皮与岩壁 `duo_surface` | 海岛 | 已接入 | 天然台地叠加逐铲挖深。按最终高差裁去遮挡面，同高交点共用边界和颜色。 | [duoSurface.ts L38](../../src/adapters/renderer/duoSurface.ts#L38) | 项目源码 |
+| 对偶地块草皮与岩壁 `duo_surface` | 海岛 | 已接入 | 按最终高差裁去遮挡面，同高交点共用边界和颜色。探泉只给原坑底分配第二种材质。 | [duoSurface.ts L38](../../src/adapters/renderer/duoSurface.ts#L38) | 项目源码 |
 | 潮见岛台地 `coast_relief` | 海岛 | 已接入 | 以站台为零，按地图种子划分 0、0.8、1.6 米三层平地，为每片台地保留通行的草坡。 | [coastElevation.ts L140](../../src/domain/coastElevation.ts#L140) | 项目源码 |
 | 草坡和两侧岩肩 `duo_ramp` | 海岛 | 已接入 | 对偶格两端接平地，草面沿三角扇升高。坡肩用 duo_corner 随落差收尖，铺石和挖掘沿用同一断面。 | [duoRamp.ts L9](../../src/adapters/renderer/duoRamp.ts#L9) | 项目源码 |
 | 台地野生花木 `coast_grove` | 海岛 | 已接入 | 复用 G01 海松、G02 绣球花和 G03 翠竹。避开上下坡口，施工处及相邻地块让出空间。 | [coastGrove.ts L65](../../src/adapters/renderer/coastGrove.ts#L65) | 项目源码 |
@@ -108,9 +108,14 @@
 | 海上列车 `train_box` | 海岛 | 占位 | 按时刻表移动的单盒体，供到站和路线验证。 | [coastSea.ts L141](../../src/adapters/renderer/coastSea.ts#L141) | 项目源码 |
 | 斗笠苦工 `avatar` | 海岛 | 已接入 | B05。俯视显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。 | [coastAttendant.ts L119](../../src/adapters/renderer/coastAttendant.ts#L119) | 项目源码 |
 | 长柄铲 `spade` | 海岛 | 已接入 | B06。按 1 挖掘。握点为原点，铲头朝局部 +Y，三个视角共用网格。 | [coastAttendant.ts L8](../../src/adapters/renderer/coastAttendant.ts#L8) | 项目源码 |
-| 开泉现场与取水岸 `field.scene` | 探泉实地试玩 | 已接入 | 起点、尺印和出水后的岸按当前地形放置。第三铲显示泉池。 | [index.ts L13](../../src/adapters/renderer/spring3d/index.ts#L13) | 项目源码 |
-| 探泉低模几何 `field.shapes` | 探泉实地试玩 | 已接入 | 用着色面、条带和分段截面合并热石、岩盖、双手与泉流。 | [shapes.ts L13](../../src/adapters/renderer/spring3d/shapes.ts#L13) | 项目源码 |
-| 热石、白岩边和三盖 `field.rock` | 探泉实地试玩 | 已接入 | 按圆角坑沿铺出暖砂、石槽、气孔及深层晶簇。原位显示木签和开盖进度。 | [rock.ts L93](../../src/adapters/renderer/spring3d/rock.ts#L93) | 项目源码 |
+| 开泉现场与取水岸 `field.scene` | 探泉实地试玩 | 已接入 | 起点、尺印和出水后的岸按当前地形放置。第三铲显示泉池。 | [index.ts L15](../../src/adapters/renderer/spring3d/index.ts#L15) | 项目源码 |
+| 探泉低模几何 `field.shapes` | 探泉实地试玩 | 已接入 | 合批碎矿、板岩侧缘、双手与泉流的着色面。 | [shapes.ts L13](../../src/adapters/renderer/spring3d/shapes.ts#L13) | 项目源码 |
+| 草间热石与标记木签 `field.rock` | 探泉实地试玩 | 已接入 | 在同一个地块内分簇散布半埋矿粒，浅矿脉沿石面剖切。按真实轮廓避开相邻格。 | [rock.ts L68](../../src/adapters/renderer/spring3d/rock.ts#L68) | 项目源码 |
+| 探泉坑底材质 `field.soil` | 探泉实地试玩 | 已接入 | 按已揭开的地块更新底色、切线法线和粗糙度，共用原坑底三角面与世界 UV1。 | [soil.ts L144](../../src/adapters/renderer/spring3d/soil.ts#L144) | 项目源码 |
+| 泥土细纹与灰白碎岩 `field.clay` | 探泉实地试玩 | 已接入 | 按岛种子和世界位置生成赭褐土、细粒和成簇的灰白砾石。 | [soilClay.ts L88](../../src/adapters/renderer/spring3d/soilClay.ts#L88) | 项目源码 |
+| 暖土和湿痕 `field.traces` | 探泉实地试玩 | 已接入 | 沿公开共边延续水痕，在断口保留干土。墙根的白碎石提示可继续揭土的方向。 | [soilClues.ts L76](../../src/adapters/renderer/spring3d/soilClues.ts#L76) | 项目源码 |
+| 薄板岩与赤晶 `field.slate` | 探泉实地试玩 | 已接入 | 断面、倾角与落屑随地块变化。松动后翘起一侧，保留深泉的赤晶与涌水。 | [slate.ts L134](../../src/adapters/renderer/spring3d/slate.ts#L134) | 项目源码 |
+| 松针、竹叶和卵石凹痕 `field.relief` | 探泉实地试玩 | 已接入 | 按原始凹痕深度生成板岩底色和切线空间法线，三种浅凹也用作手记拓印。 | [slateRelief.ts L130](../../src/adapters/renderer/spring3d/slateRelief.ts#L130) | 项目源码 |
 | 双手寻龙尺 `field.rod` | 探泉实地试玩 | 已接入 | 研究后双手各执一根 L 形铜杆，依据方位、强度及锁定状态偏转与合拢。 | [rod.ts L36](../../src/adapters/renderer/spring3d/rod.ts#L36) | 项目源码 |
 | 围岩轮廓与共边 `spring.projection` | 围岩探泉试玩 | 已接入 | 按实际对偶地块投影。共边连接，草岛留空，角点相碰的坑保持独立。 | [geometry.ts L58](../../src/app/springLab/geometry.ts#L58) | 项目源码 |
 | 草地、石脉与海岸 `spring.lawn` | 围岩探泉试玩 | 已接入 | 程序绘制草坡、花木、热石与海岸。看入海路时按真实高程分层。 | [landscape.ts L154](../../src/app/springLab/landscape.ts#L154) | 项目源码 |
@@ -138,8 +143,8 @@
 | 对偶试铺与扇区图 `dual` | 工坊 | 已接入 | 第 5 步切材料、点交点检查扇区。 | [dualLab.ts L33](../../src/app/dualLab.ts#L33) | 项目源码 |
 | 工坊界面样式 `grid_style` | 工坊 | 已接入 | 调整图例、试铺面板和图形样式。 | [gridLab.css L1](../../src/app/gridLab.css#L1) | 项目源码 |
 | 探泉实地试玩入口 `field.launch` | 启动页 | 已接入 | 双杆原创线图标。进入潮见岛第一人称探泉。 | [开始游戏.html L267](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L267) | 项目源码 |
-| 探泉目标与岩盖拓印 `field.hud` | 探泉实地试玩 | 已接入 | 汤印、世界标牌、三盖证据、寻龙信号与手动研究面板。 | [springFieldHud.ts L6](../../src/ui/springFieldHud.ts#L6) | 项目源码 |
-| 站姿探泉界面样式 `field.style` | 探泉实地试玩 | 已接入 | 常规站姿下同时保留准星、岩面、手持物和关键操作。 | [springField.css L1](../../src/ui/springField.css#L1) | 项目源码 |
+| 探泉目标与岩盖拓印 `field.hud` | 探泉实地试玩 | 已接入 | 松、竹、石拓印与板岩共用凹痕深度。站姿只在手记里对照证据，位置标牌只在地图出现。 | [springFieldHud.ts L6](../../src/ui/springFieldHud.ts#L6) | 项目源码 |
+| 站姿探泉界面样式 `field.style` | 探泉实地试玩 | 已接入 | 站姿保留准星、手持物和操作提示。H 键可以隐藏或恢复整套界面。 | [springField.css L1](../../src/ui/springField.css#L1) | 项目源码 |
 | 围岩探泉入口与操作 `spring.entry` | 围岩探泉试玩 | 已接入 | 双击围岩探泉，按阶段绘制原位地块、手记和动作。 | [main.ts L38](../../src/app/springLab/main.ts#L38) | 项目源码 |
 | 探泉手记与标记图标 `spring.journal` | 围岩探泉试玩 | 已接入 | 原创 24 × 24 线图标与共用海岛图标。插签、划记、确认和提示可分别操作。 | [journal.ts L13](../../src/app/springLab/journal.ts#L13) | 项目源码 |
 | 探泉手记版式与动效 `spring.style` | 围岩探泉试玩 | 已接入 | 桌面左右分栏，窄屏上下排列。可减少动效。 | [spring.css L32](../../src/app/springLab/spring.css#L32) | 项目源码 |

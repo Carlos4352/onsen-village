@@ -91,10 +91,15 @@ export class MeshWriter {
     [this.positions,3,'position'],[this.colors,3,'color'],[this.normals,3,'normal'],
     [this.tangent,4,'tangent'],[this.uv,2,'uv'],[this.world,2,'uv1'],
   ] as const;
-  geometry(){
+  /** A second finish can share the fitted vertex buffer, tangents and both UV sets. */
+  geometry(second?:readonly number[]){
     const g=new T.BufferGeometry();
     for(const [array,size,name] of this.channels)g.setAttribute(name,new T.Float32BufferAttribute(array,size));
-    g.setIndex(this.faces);
+    if(second?.length){
+      g.setIndex(this.faces.concat(second));
+      g.addGroup(0,this.faces.length,0);
+      g.addGroup(this.faces.length,second.length,1);
+    }else g.setIndex(this.faces);
     return g;
   }
 }

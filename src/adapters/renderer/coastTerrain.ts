@@ -28,7 +28,7 @@ export class CoastTerrain {
   private readonly waters=new Map<string,T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>>();
   private readonly ground:T.MeshStandardMaterial;
   private grass:T.MeshStandardMaterial;
-  private turf?:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
+  private turf?:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial|T.MeshStandardMaterial[]>;
   private readonly template:DualGroundTemplate;
   private readonly lawn=new LawnDetail();
   private readonly corner?:DuoCorner;
@@ -53,8 +53,8 @@ export class CoastTerrain {
     }
     this.root.add(this.fixed,this.surfaces);
   }
-  update(view:CoastView,clear?:ReadonlySet<number>){
-    if(this.revision!==view.revision){this.rebuild(view,clear);this.revision=view.revision;}
+  update(view:CoastView,clear?:ReadonlySet<number>,soil?:T.MeshStandardMaterial){
+    if(this.revision!==view.revision){this.rebuild(view,clear,soil);this.revision=view.revision;}
     for(const p of view.pools){
       const water=this.waters.get(p.id)!;
       water.visible=p.volume>0;
@@ -79,7 +79,7 @@ export class CoastTerrain {
     if(this.fittedOutline)return this.fittedOutline(tile)??[];
     return Array.from({length:count},(_,side)=>this.template.edge(this.turf!.geometry,tile,side).slice(0,-1)).flat();
   }
-  private rebuild(view:CoastView,clear?:ReadonlySet<number>){
+  private rebuild(view:CoastView,clear?:ReadonlySet<number>,soil?:T.MeshStandardMaterial){
     this.clear();
     const kit=this.kit,batch=new Batch(kit),terrain=new Surface(),paving=new Surface(),banks=new Surface();
     const paint=new Map<string,GroundPaint>();
@@ -117,7 +117,7 @@ export class CoastTerrain {
     const height=(t:Tile)=>paint.get(key(t))?.height??baseY(view,t)-.5;
     const bridges=new TurfBridges(),walls=new ExcavationWalls(),wet=new Set(view.groundTiles.filter(p=>p.poolMask).flatMap(p=>p.sectors.map(s=>key(s.tile))));
     if(modern&&!this.corner)throw Error('缺少潮见岛共用角件 duo_corner');
-    const fitted=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed,this.showPieces,view.ramps).build():undefined;
+    const fitted=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed,this.showPieces,view.ramps,!!soil).build():undefined;
     this.fittedOutline=fitted?.outline;
     if(fitted){
       const cliff=new T.Mesh(fitted.edge,this.cliff!);
@@ -232,6 +232,9 @@ export class CoastTerrain {
     }else if(this.turf.geometry!==mesh){
       this.turf.geometry.dispose();this.turf.geometry=mesh;
     }
+    // The caller owns this optional material. Backfilling restores the
+    // single grass draw, with no leftover overlay to hide or dispose.
+    this.turf.material=soil&&mesh.groups.length?[this.grass,soil]:this.grass;
     this.turf.castShadow=raised;
     this.surfaces.traverse(o=>{if(o instanceof T.Mesh)o.receiveShadow=true;});
     batch.build(this.fixed);
