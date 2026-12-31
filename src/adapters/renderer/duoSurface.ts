@@ -12,7 +12,7 @@ import type {GroundPaint} from './coastDual';
 type Wedge=Place&{s:DualSector;outer:Vec2[]};
 type Group=Wedge[];
 type Colours=Map<number,{tint:T.Color;n:number}>;
-type Place={q:GridCell;h:number;grass:boolean;tint:T.Color;slope?:RampDeck};
+type Place={q:GridCell;h:number;grass:boolean;soil:boolean;tint:T.Color;slope?:RampDeck};
 export const turfDrop=.04;
 const next=(a:number,n:number)=>(a+1)%n;
 const delta=(a:Vec2,b:Vec2)=>sub(b,a);
@@ -48,7 +48,7 @@ export class DuoSurface {
   private readonly seaEnds=new Set<Vec2>();
 
   constructor(master:DuoCorner,grid:IslandGrid,tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,seed:number,
-    showPieces=false,ramps:readonly (Ramp|undefined)[]=[],splitDug=false){
+    showPieces=false,ramps:readonly (Ramp|undefined)[]=[],splitDug:boolean|ReadonlySet<number> = false){
     if(splitDug)this.dugFaces=[];
     this.edge=new CornerBatch(master,showPieces);
     this.seed=seed;
@@ -60,7 +60,8 @@ export class DuoSurface {
       const h=data?.height??-Infinity;
       const tint=data?new T.Color(data.color).multiplyScalar(data.tint):new T.Color(0);
       const ramp=ramps[q.id.i],slope=ramp?new RampDeck(ramp,h,turfDrop):undefined;
-      this.places.set(q.id,{q,h,grass:!!data&&!dug.has(q.id),tint,slope});
+      const cut=dug.has(q.id),soil=cut&&(typeof splitDug==='boolean'?splitDug:splitDug.has(q.id.i));
+      this.places.set(q.id,{q,h,grass:!!data&&!cut,soil,tint,slope});
       if(q.fan!.boundary){
         this.seaEnds.add(q.points[1]);this.seaEnds.add(q.points.at(-1)!);
       }
@@ -143,7 +144,7 @@ export class DuoSurface {
     const ids=ring.map(p=>this.deck.add(p,h,tint(p)));
     // Use the actual owner of this cap. A shared plateau can span several
     // cells, and an excavated floor can be higher than a neighbouring lawn.
-    const faces=this.dugFaces&&!place.grass?this.dugFaces:this.deck.faces;
+    const faces=place.soil?this.dugFaces!:this.deck.faces;
     // A cap can be concave and has mandatory collinear stations at the
     // next patch. Find the triangulation with the best worst triangle,
     // in the precision the GPU will actually see. A fan may fill a pit.
@@ -211,7 +212,8 @@ export class DuoSurface {
     const a=this.port(high.at(-1)!,true),b=this.port(high[0],false);
     const rails=fitBend(a,c,b);
     const span=this.span(high);
-    const cap=rails.length===6&&span.length===1&&high.length===1?span[0]:undefined;
+    // Custom soil is sampled only by the deck material, never the cliff.
+    const cap=rails.length===6&&span.length===1&&high.length===1&&!high[0].soil?span[0]:undefined;
     const {grass,tint}=this.profile(high);
     const draw=(path:Port[],lo:number|number[])=>this.edge.draw(path,hi,lo,grass,tint,salt,false,cap);
     let rim:Rim,cuts:number[];
@@ -257,7 +259,7 @@ export class DuoSurface {
    * Neighbouring flat strips keep their ordinary model port at M. */
   private rampJunction(w:Wedge[],c:Vec2,salt:number){
     const core=w.map(()=>[c]);
-    const index=w.findIndex(q=>q.slope);
+    const index=Math.max(0,w.findIndex(q=>q.slope));
     const h=w.map(q=>q.slope?.height(c)??q.h);
     // When two opposite digs meet here, four walls cannot share the same
     // vertical segment. Split the contact on the side opposite the slope,
@@ -302,7 +304,10 @@ export class DuoSurface {
   private junction(tile:DualTile){
     const c=tile.center,w=tile.sectors.map(s=>this.wedge(s)),runs=groups(w);
     const salt=variation(this.seed,String(tile.vertex));
-    if(w.some(q=>q.slope))return this.rampJunction(w,c,salt);
+    // Equal-height floors can have different finishes. Preserve their
+    // original spokes instead of giving a merged patch one owner's paint.
+    const mixed=this.dugFaces&&runs.length>1&&w.some(a=>w.some(b=>a.h===b.h&&a.soil!==b.soil));
+    if(mixed||w.some(q=>q.slope))return this.rampJunction(w,c,salt);
     if(!tile.poolMask&&runs.length===4){
       // Two diagonal pits have independent rounded tips. Join the high
       // sectors through the remaining dry polygon, not through a wall.

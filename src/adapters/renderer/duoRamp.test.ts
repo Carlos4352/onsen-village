@@ -68,6 +68,33 @@ function checkPaving(road:Surface){
   }
 }
 
+it('同深度连续开挖时只分流选中的坑底，兼容全部和不分流',()=>{
+  const seed=1,grid=coastGrid(seed,terraceConfig.coast.grid),dual=new DualGrid(grid,'junctions');
+  const tile=grid.cells[24].id,other=grid.adjacent(tile)[0];
+  const dug=new Set([tile.i,other.i]);
+  const states=dual.resolve(t=>dug.has(t.i)?'dug':'land');
+  const paint=new Map(grid.cells.map(({id})=>[key(id),{
+    height:(dug.has(id.i)?-.25:0)-turfDrop,color:0x956041,tint:1}]));
+  for(const split of [false,true,new Set<number>(),new Set([tile.i,grid.station.i])]){
+    const {deck,edge}=new DuoSurface(source,grid,states,paint,seed,false,[],split).build();
+    try{
+      inspect([deck,edge],true);
+      const group=deck.groups.find(g=>g.materialIndex===1),index=deck.index!.array;
+      if(!split||typeof split!=='boolean'&&!split.size){expect(group).toBeUndefined();continue;}
+      const p=deck.getAttribute('position'),owners=new Set<number>();
+      for(let i=0;i<index.length;i+=3){
+        const a=index[i],b=index[i+1],c=index[i+2];
+        if(p.getY(a)>-.2)continue;
+        const id=grid.at({x:(p.getX(a)+p.getX(b)+p.getX(c))/3,z:(p.getZ(a)+p.getZ(b)+p.getZ(c))/3})!.i;
+        const selected=i>=group!.start&&i<group!.start+group!.count;
+        expect(selected).toBe(split===true||split.has(id));
+        if(selected)owners.add(id);
+      }
+      expect(owners).toEqual(split===true?dug:new Set([tile.i]));
+    }finally{deck.dispose();edge.dispose();}
+  }
+});
+
 it('坡侧碰到水池，断面只封到坡高与池沿相交的位置',()=>{
   const a={x:0,z:0},b={x:1,z:0},wall=new Surface();
   wall.taper(a,b,.2,.2,0,.8);
