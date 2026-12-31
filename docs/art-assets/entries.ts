@@ -24,6 +24,7 @@ const terrain = renderer + 'coastTerrain.ts'
 const masonry = renderer + 'coastMasonry.ts'
 const sea = renderer + 'coastSea.ts'
 const motion = renderer + 'coastMotion.ts'
+const moss = renderer + 'coastMoss.ts'
 const attendant = renderer + 'coastAttendant.ts'
 const scene = renderer + 'coastRenderer.ts'
 const lab = 'src/app/gridLab.ts'
@@ -111,8 +112,8 @@ export const entries: Entry[] = [
       ['g06','木长凳'],['g07','朱伞'],['g08','竹篱'],['g09','汤旗'],['g10','纸灯']].map(([id,name])=>
     model(id,name,renderer+'garden/index.ts','整件软边低模，含内嵌底色和切线法线。按 7 摆放，Q 旋转。庭园补充库见 07 分册。')),
   model('desk', '露天接待檐', sea, 'B04 接待檐，等比 0.66。探泉经营局位于到站栈桥侧翼，原存档和独立样地在远岛。木柱、檐口和台上物合计按整件计数。'),
-  model('moss','芽冠苔灵',motion,'当前来客使用 B01，按真实行程候车、行走、入浴与回站。'),
-  code(fx,'halo','苔灵光环',motion,'const halo=new T.Mesh(kit.ring','B12 在苔灵头顶独立绘制，取色由地图与来客编号确定。'),
+  model('moss','芽冠苔灵',moss,'B01 按原模型的部件分别合批，按真实行程候车、行走、入浴与回站。'),
+  code(fx,'halo','苔灵光环',moss,'const halo=new T.Mesh(kit.ring','B12 在苔灵头顶独立合批，取色由地图与来客编号确定。'),
   code(generated,'gardenPainter','庭院局部坐标与旋转',renderer+'garden/painter.ts','class GardenPainter','把源件的局部坐标转换为烘焙前的实例批次。','离线','制作工具'),
   code(ui,'coastSurvey','经营探泉手记','src/ui/coastSurvey.ts','function surveyNote(', '随揭土、选盖、手动研究和尺尖合拢更新现场线索，未找到热石前不指路。'),
   code(ui,'activity','营业动态','src/ui/coastActivity.ts','class CoastActivity','到站、离岛、候客原因和逐笔付款。'),
@@ -132,7 +133,7 @@ export const entries: Entry[] = [
   code(generated, 'duo_surface', '对偶地块草皮与岩壁', renderer+'duoSurface.ts', 'class DuoSurface', '按最终高差裁去遮挡面，同高交点共用边界和颜色。探泉只给原坑底分配第二种材质。'),
   code(generated, 'coast_relief', '潮见岛台地', 'src/domain/coastElevation.ts', 'function islandRelief', '以站台为零，按地图种子划分 0、0.8、1.6 米三层平地，为每片台地保留通行的草坡。'),
   code(generated, 'duo_ramp', '草坡和两侧岩肩', renderer+'duoRamp.ts', 'class RampDeck', '对偶格两端接平地，草面沿三角扇升高。坡肩用 duo_corner 随落差收尖，铺石和挖掘沿用同一断面。'),
-  code(generated, 'coast_grove', '台地野生花木', renderer+'coastGrove.ts', 'function plantGrove', '复用 G01 海松、G02 绣球花和 G03 翠竹。避开上下坡口，施工处及相邻地块让出空间。'),
+  code(generated, 'coast_grove', '台地野生花木', renderer+'coastGrove.ts', 'function plantGrove', '复用 G01 海松、G02 绣球花和 G03 翠竹。避开上下坡口、施工格、经营建筑及邻格。移走建筑后按原种子恢复。'),
   code(generated, 'duo_shore', '海岸收口与潮线', renderer+'duoShore.ts', 'function shoreRails(', '海面裁切和草岩边缘共享同一条曲线，挖到潮线下时补齐断面。'),
   code(generated, 'surface', '地表分区与路肩', renderer+'coastDual.ts', 'class DualGroundTemplate', '按对偶扇区重组母件，按 shoulders 调过渡色。'),
   code(generated, 'soil_cut', '挖坑轮廓与土层', renderer+'coastExcavation.ts', 'function digProfile(', '检查直边、斜切、较急转角的过渡和连坑土壁。'),
@@ -143,7 +144,7 @@ export const entries: Entry[] = [
   code(generated, 'plant_geometry', '庭园花木与石钵造型', renderer+'garden/botany.ts', 'function botanicalMesh', 'C01–C07、C14 和 G01–G05 的烘焙源件。用叶缘剪影、折叶和顶点色造型。','离线','制作工具'),
   code(generated, 'verge', '石路土边与庭园接触暗部', renderer+'coastVerge.ts', 'class LawnDetail', 'D01–D06 周围按路板外轮廓染土，沿过渡带散布短簇三叶草。拆除后还原颜色。'),
   code(generated, 'islets', '远岛、灌木与松树', sea, 'const shrub', 'C04–C07。缩远俯视，低档降低远景松树数量。'),
-  code(generated, 'station', '站台、引桥与双轨', sea, 'for(const z of [railZ', '沿海侧查看 pier 木栈桥和 rail 轨枕，接待檐的支台在引桥侧面，固定留出下客通道。'),
+  code(generated, 'station', '站台、引桥与双轨', sea, 'for(const z of [railZ', '栈桥两侧分别连接前台与候车侧台。候客和返程客分两排站，中央留出下客通道。'),
   code(generated, 'train_box', '海上列车', sea, 'this.train=new', '按时刻表移动的占位列车，扩站后在末尾追加一节车厢。', coast, '占位'),
   code(generated, 'avatar', '斗笠苦工', attendant, 'body.build(', 'B05。俯视显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。'),
   code(generated, 'spade', '长柄铲', attendant, 'function makeTool', 'B06。按 1 挖掘。握点为原点，铲头朝局部 +Y，三个视角共用网格。'),

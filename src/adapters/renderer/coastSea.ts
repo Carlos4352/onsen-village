@@ -1,10 +1,53 @@
 import * as T from 'three/webgpu';
 import {Batch,CoastAssets,clearInstances} from './coastAssets';
+import type {CoastView} from '../../domain/coast';
 import {mid,sub,dot,type IslandGrid} from '../../domain/quadGrid';
 import {coastRing,tideY} from './duoShore';
 import {variation} from '../../domain/tilemap';
 
 export const railZ=-2.05;
+
+function timberDeck(batch:Batch,x:number,width:number){
+  const timber=[0x965e38,0xab724f,0xbc8051];
+  for(let j=0;j<8;j++)batch.box(timber[j%3],x,.014,-.094-j*.174,width,.1,.159);
+}
+
+// Keep both rows clear of the lamp arms, the central gangway and the
+// reception counter. The coastline can recede immediately beside the pier.
+export function platformPlace(pier:number,column:number,boarding:boolean){
+  return {x:pier-1.61-column*.78,z:boarding?-1.07:-.32};
+}
+
+export class GuestPlatform {
+  readonly root=new T.Group();
+  private columns=0;
+  constructor(private readonly kit:CoastAssets){}
+  update(pier:number,v:Pick<CoastView,'guests'|'queueLimit'|'source'|'mail'>){
+    this.root.visible=!!v.source||!!v.guests.length;
+    if(!this.root.visible)return;
+    this.root.position.x=pier;
+    let waiting=0,boarding=0;
+    for(const g of v.guests){
+      if(g.stage==='waiting')waiting++;
+      if(g.stage==='boarding')boarding++;
+    }
+    // Letter guests do not consume the ordinary queue allowance. Several
+    // batches can also return together before the next train departs.
+    const columns=Math.max(v.queueLimit+(v.mail?1:0),waiting,boarding);
+    if(this.columns===columns)return;
+    this.columns=columns;
+    clearInstances(this.root);
+    const left=platformPlace(0,columns-1,false).x-.43,right=-.735;
+    const width=right-left,count=Math.ceil(width/1.5),batch=new Batch(this.kit);
+    timberDeck(batch,(left+right)/2,width);
+    for(const z of [-.137,-1.317]){
+      batch.box(0x75442c,(left+right)/2,-.08,z,width-.03,.13,.14);
+      for(let i=0;i<=count;i++)batch.draw(this.kit.bar,0x70432e,left+.16+i*(width-.32)/count,-.25,z,.162,.52,.162);
+    }
+    batch.build(this.root);
+  }
+  dispose(){clearInstances(this.root);}
+}
 
 // Clip out the actual island. Projecting rings from the centre would fold
 // across an inlet and paint water over deep, otherwise dry excavations.
@@ -126,8 +169,7 @@ export class Scenery {
       base.box(0x54372c,x,-.24,railZ,.22,.12,1.14);
       if(i%3===0)base.draw(kit.bar,0x533b2a,x,-.375,railZ,.26,.45,.26);
     }
-    const timber=[0x965e38,0xab724f,0xbc8051];
-    for(let j=0;j<8;j++)base.box(timber[j%3],pier,.014,-.094-j*.174,1.46,.1,.159);
+    timberDeck(base,pier,1.46);
     for(const x of [pier-.655,pier+.655])for(const z of [-.09,-1.32]){
       base.draw(kit.bar,0x815338,x,-.069,z,.163,1,.163);
       base.draw(kit.bar,0xe8b465,x,.424,z,.17,.075,.17);
@@ -138,7 +180,7 @@ export class Scenery {
       // Extend the timber landing sideways. The bay stays clear of the
       // carriage, the guest lane and every tile the player can excavate.
       const x=pier+2.29,z=-.727;
-      for(let j=0;j<8;j++)base.box(timber[j%3],x,.014,-.094-j*.174,3.11,.1,.159);
+      timberDeck(base,x,3.11);
       for(const side of [-1,1]){
         base.box(0x75442c,x,-.08,z+side*.59,3.08,.13,.14);
         for(const col of [-1,0,1])base.draw(kit.bar,0x70432e,x+col*1.38,-.25,z+side*.59,.162,.52,.162);

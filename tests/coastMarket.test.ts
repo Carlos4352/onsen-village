@@ -58,8 +58,17 @@ describe('主岛手册与用地',()=>{
     expect(marketOrder('mk-move:1::37')).toEqual({kind:'move',arg:'1',front:37});
     expect(marketOrder('mk-hang:%xx:2')).toBeUndefined();
     for(const tab of ['herbs','garden','street'] as const){
-      const html=marketPage(tab,snap(),site,money.cash,true);
-      for(const [,key] of html.matchAll(/data-book="([^"]+)"/g))expect(marketOrder(key),key).toBeDefined();
+      const state=snap(),html=marketPage(tab,state,site,money.cash,true);
+      const targets=tab==='garden'?state.beds:tab==='street'?state.carts:[];
+      const locations:string[]=[];
+      for(const [,key] of html.matchAll(/data-book="([^"]+)"/g)){
+        // CoastBook handles camera commands without adding a market order to the save.
+        if(key.startsWith('locate-')){
+          expect(marketOrder(key),key).toBeUndefined();
+          locations.push(key);
+        }else expect(marketOrder(key),key).toBeDefined();
+      }
+      expect(locations).toEqual(targets.map(t=>'locate-'+t.id));
     }
   });
   it('共边且同高才可开摊，车格和柜前都有保护，收车后解锁，挪车不丢库存',()=>{

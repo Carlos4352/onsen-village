@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {act,availableStock,dangoInfo,herbInfo,initial,productOf,teaInfo,trialStart,workAt,type State} from './workshop'
-import {chooseMenu,clipOptions,clipOrder,completed,deliver,menuOptions,nextDishes,previewMatch,startOrders,stockProduct,type OrderBook} from './workshopOrders'
+import {chooseMenu,clipOptions,clipOrder,completed,deliver,menuOptions,nextDishes,orderGuide,previewMatch,startOrders,stockProduct,type OrderBook} from './workshopOrders'
 import {buyTech,quoteTech,workshopBudget,workshopTech,type WorkshopTechId} from './workshopTech'
 
 const run=(s:State,...steps:string[])=>steps.reduce(act,s)
@@ -76,9 +76,10 @@ it('四畦首收需等车。手动换种后可按畦轮种，留景跳过，摘�
 })
 
 it('分味杯托按杯收料，同味一份。细茶筛只减茶底，缺右杯的料时整壶保持原样',()=>{
+  expect(run(initial(),...divide,'makeTea').message).toBe('分好了两杯柚子茶，茶底花了 2 文。')
   const both=run(tools('tray','sieve'),'tray12',...divide)
   expect(teaInfo(both)).toMatchObject({flavors:[0,2],cost:1,labels:['偏淡','偏浓']})
-  expect(act(both,'makeTea')).toMatchObject({stock:[2,3,2],spent:1})
+  expect(act(both,'makeTea')).toMatchObject({stock:[2,3,2],spent:1,message:'分好了柚子茶、暖姜茶各一杯，茶底花了 1 文。'})
   expect(run(both,'tray10','makeTea')).toMatchObject({stock:[2,3,3],spent:1})
   const short={...both,stock:[3,3,0]}
   expect(act(short,'makeTea')).toMatchObject({spent:0,stock:[3,3,0],tea:both.tea})
@@ -134,6 +135,24 @@ it('留料只锁已有份数，同壶两单只占一夹。别处可改酱、松�
   expect(clipOptions(b,more).find(x=>x.kind==='dango')?.reason).toContain('缺月柚')
   const replenished=act(more,'harvest')
   expect(clipOrder(b,replenished,'dango').clips).toHaveLength(2)
+})
+
+it('夹住分味茶时只对一杯不能扣料。松夹允许单杯交单，剩下的一杯仍能单独留料',()=>{
+  const s={...tools('tray','clip'),stock:[1,1,1]}
+  const b=startOrders([],chooseMenu(thirdTable().b,s,'sample','tray'),true)
+  const wrong=run(clipOrder(b,s,'tea'),'tray12',...divide)
+  expect(wrong.clips).toEqual([{kind:'tea',ingredients:[0,1]}])
+  expect(previewMatch(b,wrong,'tea')).toEqual([])
+  expect(previewMatch(b,act(wrong,'tray11'),'tea')?.map(t=>t.id)).toEqual([13,14])
+  const free=clipOrder(b,wrong,'tea')
+  expect(previewMatch(b,free,'tea')?.map(t=>t.id)).toEqual([13])
+  const first=cook(free,b,'makeTea')
+  expect(first.s.stock).toEqual([0,1,0])
+  expect(orderGuide(first.b,first.s)).toMatchObject({goal:'garden',missing:0})
+  expect(clipOptions(first.b,first.s).find(c=>c.kind==='tea')?.reason).toBe('缺月柚')
+  const rest=run(clipOrder(first.b,act(first.s,'harvest'),'tea'),'tray11',...divide)
+  expect(rest.clips).toEqual([{kind:'tea',ingredients:[0,1]}])
+  expect(previewMatch(first.b,rest,'tea')?.map(t=>t.id)).toEqual([14])
 })
 
 it.each(['tray','brush','dish'] as const)('按试算用 %s 接第四桌，只换一道新菜。额外结算和库存正确，免费试卖只消耗一次',id=>{

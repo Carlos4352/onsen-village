@@ -88,7 +88,8 @@ export class CoastTerrain {
       deposit=new Set(view.survey.map(t=>t.i));
       soil=this.minerals.survey(view.survey,view.holes);
     }
-    if(view.bridges?.ids.length)clear=new Set([...(clear??[]),...view.bridges.ids]);
+    if(view.bridges?.ids.length||view.buildings.length)
+      clear=new Set([...(clear??[]),...(view.bridges?.ids??[]),...view.buildings.map(t=>t.i)]);
     const kit=this.kit,batch=new Batch(kit),terrain=new Surface(),paving=new Surface(),banks=new Surface();
     const paint=new Map<string,GroundPaint>();
     const holes=new Map(view.holes.map(t=>[key(t),t.height]));

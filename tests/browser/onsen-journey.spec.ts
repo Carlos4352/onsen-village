@@ -12,9 +12,10 @@ import {passageKey} from '../../src/domain/sluice';
 import {defaultLens,lookRate} from '../../src/ports/coastLens';
 import coast from '../../data/coast.json' with {type:'json'};
 import balance from '../../data/balance.json' with {type:'json'};
+import careUpgrade from '../../data/maintenance.json' with {type:'json'};
 
 test.use({screenshot:'off'});
-const config={coast:{...coast,grid:{...coast.grid,quality:'pole-aware-v1'}},balance} as const;
+const config={coast:{...coast,grid:{...coast.grid,quality:'pole-aware-v1'}},balance,careUpgrade} as const;
 const slot=dualCoastKey+'-1';
 const file=pathToFileURL(resolve(process.env.BOR_LOCAL_HTML==='1'?'本地交付/海雾汤庭.html':'dist/onsen.html')).href;
 const paint=(page:Page)=>page.evaluate(()=>new Promise<void>(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
@@ -53,7 +54,8 @@ async function projection(page:Page){
   };
 }
 
-for(const backend of ['webgpu','webgl2'])test(backend+' · 从热石开浅泉、给远池提水收首单、架桥装闸后研究寻龙尺开深泉',async({page,context})=>{
+for(const backend of ['webgpu','webgl2'])for(const early of [true,false])
+test(backend+' · 远池首单、架桥装闸、研究寻龙尺开深泉 · '+(early?'研究前':'双泉后')+'启用水务',async({page,context},info)=>{
   test.setTimeout(360000);
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -66,6 +68,37 @@ for(const backend of ['webgpu','webgl2'])test(backend+' · 从热石开浅泉、
   const key=(s:string)=>page.keyboard.press(s);
   const game=page.locator('.co-game');
   const check=(k:string,v:string|number|boolean,timeout=20000)=>expect(game).toHaveAttribute('data-'+k,String(v),{timeout});
+  const book=game.locator('.wu-book');
+  const backup=()=>page.evaluate<CoastSave,string>(k=>JSON.parse(localStorage.getItem(k)!).payload,slot+'-before-waterworks-1');
+  const commission=async()=>{
+    await check('waterworks',false);
+    await key('p');
+    await book.locator('[data-book=commission]').click();
+    await check('waterworks',true);
+    const old=await backup(),current=await saved(page);
+    expect(old.surveyMode).toBe(true);
+    expect(old.fieldLook).toBeDefined();
+    expect(current.fieldLook).toEqual(old.fieldLook);
+    expect(current.channelPlan).toEqual(old.channelPlan);
+    expect(current.actions.slice(0,-1)).toEqual(old.actions);
+    expect(current.actions.at(-1)?.action).toMatchObject({tool:'project',order:{kind:'commission'}});
+    const a=CoastSession.restore(config,old).view,b=CoastSession.restore(config,current).view;
+    expect(b.money.cashMon).toBe(a.money.cashMon);
+    expect(b.pools[0].volume).toBe(a.pools[0].volume);
+    expect(b.field!.points).toBe(early?1:0);
+    expect(b.supply!.wells.map(w=>w.id)).toEqual(a.waterway!.sources.map(s=>s.id));
+    await expect(book.locator('select[name=well] option')).toHaveCount(early?1:2);
+    await expect(book.locator('[data-book=filter]')).toBeDisabled();
+    await book.locator('nav [data-book=tab-spring]').click();
+    const deep=book.locator('[data-book=well-ember]');
+    if(early)await expect(deep).toBeDisabled();
+    else await expect(deep).toBeEnabled();
+    await page.screenshot({path:info.outputPath('waterworks.png')});
+    await book.locator('[data-book=close]').click();
+    await page.reload();await check('waterworks',true,45000);
+    await check('survey-points',early?1:0);
+    return old;
+  };
   const walk=async()=>{
     await key('r');await key('e');await paint(page);
     await check('survey-moving',false);
@@ -168,6 +201,7 @@ for(const backend of ['webgpu','webgl2'])test(backend+' · 从热石开浅泉、
   expect(restored.bridges!.tiles.find(t=>t.id===268)?.kind).toBe('span');
   expect(restored.waterway!.edges.find(e=>e.key===passageKey(source.i,311))?.setting).toBe('half');
 
+  const original=early?await commission():undefined;
   await key('y');await check('survey-points',0);await check('survey-unlocked',true);await check('survey-stage','search');
   const rod=game.locator('button[data-act=survey-rod]');
   await expect(rod).toHaveAttribute('aria-pressed','true');
@@ -178,8 +212,17 @@ for(const backend of ['webgpu','webgl2'])test(backend+' · 从热石开浅泉、
   await key('f');await check('survey-stage','dig');
   await open(true);
   await page.reload();await check('survey-source',2,45000);
+  if(!early)await commission();
+  else expect(await backup()).toEqual(original);
   const end=(await replay(page)).view;
   expect(end.waterway!.sources).toHaveLength(2);
+  expect(end.supply!.wells.map(w=>w.id)).toEqual(end.waterway!.sources.map(s=>s.id));
+  expect(end.rechargePerTick).toBe(46);
+  expect(end.waterway!.edges.find(e=>e.key===passageKey(source.i,311))?.setting).toBe('half');
+  await key('p');
+  await expect(book.locator('select[name=well] option')).toHaveCount(2);
+  await book.locator('select[name=well]').selectOption(String(end.supply!.wells[1].id));
+  await expect(book).toContainText('每步回储 16 升');
   expect(end.pools[0].route).toEqual(route);
   expect(end.money.cashMon).toBeGreaterThan(filled.money.cashMon);
   expect(errors).toEqual([]);

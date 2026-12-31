@@ -27,6 +27,44 @@ function checkBalance(app:CoastSession){
     v.pools.reduce((n,p)=>n+p.volume,0),5);
 }
 describe('潮见岛水务',()=>{
+  it('动身后才装或拆净水器，对已派客和旧污无效，下一位按新状态计污，读档不改预约',()=>{
+    const s=supplyScene(),{plan,stamp}=quote(s),pool=plan.pool;
+    const bath=()=>s.view.pools[0];
+    const until=(test:()=>boolean)=>{
+      for(let i=0;i<180&&!test();i++)s.step();
+      expect(test()).toBe(true);
+    };
+    project(s,{kind:'lay',plan,stamp});
+    project(s,{kind:'start',pool,target:'minimum'});
+    until(()=>!s.view.supply!.lines[0].running);
+    expect(s.perform({tool:'brush',tile:bath().door!.water,care:'open'}).ok).toBe(true);
+    const reserved=()=>bath().maintenance!.reserved;
+    until(()=>reserved()===25);
+    const before=s.view.money.cashMon;
+    project(s,{kind:'filter',pool});
+    expect(s.view.money.cashMon).toBe(before-168);
+    expect(reserved()).toBe(25);
+    expect(s.perform({tool:'project',order:{kind:'filter',pool}}).ok).toBe(false);
+    until(()=>reserved()===45);
+    const dirt=bath().dirty;
+    project(s,{kind:'unfilter',pool});
+    expect(reserved()).toBe(45);
+    expect(bath().dirty).toBe(dirt);
+    expect(s.view.supply?.inventory.filters).toBe(1);
+    const restored=CoastSession.restore(maintenanceConfig,JSON.parse(JSON.stringify(s.save())));
+    until(()=>reserved()===70);
+    until(()=>bath().dirty===70);
+    while(restored.view.tick<s.view.tick)restored.step();
+    expect(restored.view.pools[0].maintenance).toEqual(bath().maintenance);
+    expect(restored.view.pools[0].dirty).toBe(70);
+    expect(restored.view.receipts).toEqual(s.view.receipts);
+    const balance=s.view.money.cashMon;
+    project(s,{kind:'filter',pool});
+    expect(s.view.supply?.inventory.filters).toBe(0);
+    expect(s.view.money.cashMon).toBe(balance);
+    expect(bath().dirty).toBe(70);
+    checkBalance(s);
+  });
   it('真实开店与刷洗解锁设备 · 13 步送 500 升，末步只扣 20，余量守恒，中途读档一致',()=>{
     const s=supplyScene();
     const {plan,stamp,cost}=quote(s);

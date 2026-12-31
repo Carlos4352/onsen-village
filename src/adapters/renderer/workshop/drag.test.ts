@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { type CylinderGeometry, type Mesh, Vector3 } from 'three/webgpu'
-import { act, initial, trialStart, type Station } from '../../../domain/workshop'
+import { act, dangoInfo, initial, trialStart, type Station } from '../../../domain/workshop'
 import { WorkshopTables } from './tables'
 
 function station(id:Station, state=trialStart()) {
@@ -16,7 +16,7 @@ function station(id:Station, state=trialStart()) {
     const p=point(cmd)
     return tables.beginDrag(id,cmd,p.x,p.y)!
   }
-  return {tables,point,start}
+  return {tables,point,start,lens}
 }
 
 it('扩畦后各畦的可点作物和木牌留在镜头内，四份收获按原料区分',()=>{
@@ -55,6 +55,26 @@ it('双签可分别拾取，小刷只在碰过的丸子上落酱',()=>{
   point('swap')
   const rice=point('fire')
   expect(start('brush').end(rice.x,rice.y)).toBe('paint12')
+  tables.dispose()
+})
+
+it('试卖双味团子，小刷从青叶酱直拖到靠柄的一颗，沿途不误刷前两颗',()=>{
+  let s=initial()
+  s.tools=['brush']
+  for(const cmd of ['fire','flip','fire','brush0','small']) s=act(s,cmd)
+  const {tables,point,start,lens}=station('dango',s)
+  const brush=tables.root.getObjectByName('__BRUSH')!
+  const last=brush.parent!.localToWorld(new Vector3().fromArray(brush.userData.balls[2])).project(lens)
+  const from=point('brush'),sauce=point('sauce1')
+  for(const steps of [5,24]){
+    const drag=start('brush')
+    for(const [a,b] of [[from,sauce],[sauce,last]]){
+      for(let i=1;i<=steps;i++) drag.move(a.x+(b.x-a.x)*i/steps,a.y+(b.y-a.y)*i/steps)
+    }
+    const cmd=drag.end(last.x,last.y)
+    expect(cmd).toBe('paint14')
+    expect(dangoInfo(act(s,cmd!))).toMatchObject({pattern:[0,0,1],canMake:true})
+  }
   tables.dispose()
 })
 

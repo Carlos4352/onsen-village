@@ -121,8 +121,10 @@ export class CoastGuests {
   }
   private atStation(g:Visit) {
     // Unpaid returns retain their serial, wish and original place in the queue.
-    if(g.visitor&&g.receipt){
-      this.village?.letters.returned(g.number);this.village?.market.depart(g.number);
+    if(g.receipt){
+      if(g.visitor)this.village?.letters.returned(g.number);
+      // The counter is free once its customer is back on the platform.
+      this.village?.market.depart(g.number);
     }
     g.stage=g.receipt||g.visitor&&this.village?.letters.waiting!==g.number?'boarding':'waiting';
     g.poolId=undefined;g.landing=undefined;g.entryIndex=undefined;g.steps=[this.station];g.index=0;
@@ -191,7 +193,6 @@ export class CoastGuests {
     const time=timetable(tick,coast.train);
     if(time.departure) {
       const boarded=this.active.filter(g=>g.stage==='boarding');
-      for(const g of boarded)if(!g.visitor)this.village?.market.depart(g.number);
       this.active=this.active.filter(g=>g.stage!=='boarding');
       const count=boarded.filter(g=>!g.visitor).length;
       this.departed+=count;

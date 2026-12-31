@@ -67,6 +67,51 @@ describe('后台浏览器入口', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('宿主已安装异步模拟器时，保留模拟器并补齐窗口保护，逐次核验锁定和释放', async () => {
+    let locked: unknown = null;
+    const native = vi.fn(), remove = vi.fn(), close = vi.fn();
+    class Document extends EventTarget {
+      body = { appendChild: (el: Element) => el };
+      createElement() { return new Element(); }
+      get pointerLockElement() { return locked; }
+    }
+    const document = new Document();
+    const observed: unknown[] = [];
+    const change = (next: unknown) => {
+      locked = next;
+      setTimeout(() => {
+        observed.push(locked);
+        document.dispatchEvent(new Event('pointerlockchange'));
+      }, 0);
+    };
+    class Element {
+      remove = remove;
+      requestFullscreen() { native(); }
+    }
+    Object.defineProperty(Element.prototype, 'requestPointerLock', { value() { change(this); } });
+    Object.defineProperty(Document.prototype, 'exitPointerLock', { value() { change(null); } });
+    const guard = { mode: 'simulated', intact: () => true, release: vi.fn() };
+    const window = { __ORCA_POINTER_GUARD__: guard, focus: native };
+    const env = { window, document, Document, Element, setTimeout, clearTimeout, DOMException };
+    const context = {
+      pages: () => [],
+      addInitScript: ({ content }: { content: string }) => runInNewContext(content, env),
+      newPage: async () => ({
+        evaluate: (fn: () => Promise<boolean>) => runInNewContext('(' + fn.toString() + ')()', env),
+        close,
+      }),
+    };
+    await protectContext(context as unknown as Parameters<typeof protectContext>[0]);
+    expect(window.__ORCA_POINTER_GUARD__).toBe(guard);
+    expect(observed).toEqual([expect.any(Element), null]);
+    window.focus();
+    await expect(new Element().requestFullscreen()).rejects.toMatchObject({ name: 'NotAllowedError' });
+    expect(native).not.toHaveBeenCalled();
+    expect(guard.release).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
   it('已有页面时不允许补装保护', async () => {
     const context = { pages: () => [{}] };
     await expect(protectContext(context as unknown as Parameters<typeof protectContext>[0]))

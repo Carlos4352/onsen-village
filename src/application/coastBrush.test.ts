@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {aim} from '../app/coastField';
 import {maintenanceScene} from '../app/coastMaintenanceScene';
+import {supplyScene} from '../app/coastSupplyScene';
 import {maintenanceConfig as config,terraceConfig} from '../content/load';
 import {patchCount} from '../domain/coastMaintenance';
 import {brushReach,washStanding} from '../domain/coastWashFloor';
@@ -90,6 +91,7 @@ describe('手动换水 · 三层台地',()=>{
     expect(care(s,'scrub',0).ok).toBe(true);
     expect(s.inside?.dirty).toBe(100);
     expect(care(s,'exit').ok).toBe(true);
+    expect(s.view.tech).toMatchObject({paid:true,poured:true,reopened:false,cycles:[]});
     expect(care(s,'seal').ok).toBe(false);
     expect(care(s,'enter').ok).toBe(true);
     const a=CoastSession.restore(config,{...s.save(),position:{x:-100,z:-100}});
@@ -103,9 +105,13 @@ describe('手动换水 · 三层台地',()=>{
       for(let n=0;n<2;n++)expect(care(a,'scrub',patch.id).ok).toBe(true);
     }
     expect(a.inside?.dirty).toBe(0);
+    expect(a.view.tech.cycles).toEqual([{pool:p.id,stage:'washed'}]);
     expect(care(a,'seal').ok).toBe(false);
     walk(a,a.washApproach(a.inside!.maintenance!.foot!));
-    expect(care(a,'exit').ok).toBe(true);expect(care(a,'seal').ok).toBe(true);
+    expect(care(a,'exit').ok).toBe(true);
+    expect(a.view.tech.cycles).toEqual([{pool:p.id,stage:'out'}]);
+    expect(care(a,'seal').ok).toBe(true);
+    expect(a.view.tech.cycles).toEqual([{pool:p.id,stage:'sealed'}]);
     expect(care(a,'open').ok).toBe(false);
     tick(a,30);
     expect(a.view.pools[0].volume).toBe(0);
@@ -116,18 +122,52 @@ describe('手动换水 · 三层台地',()=>{
       expect(a.perform({tool:'bucket',tile}).ok).toBe(true);
       expect(a.view.pools[0].volume).toBe(n*250);
       if(n<3)expect(care(a,'open').ok).toBe(false);
+      expect(a.view.tech).toMatchObject({reopened:false,cycles:[{pool:p.id,stage:'refilled'}]});
       a.step();
     }
     expect(a.view.paid).toBe(4);
     expect(a.view.pools[0].maintenance?.plate).toBe('closed');
     expect(care(a,'open').ok).toBe(true);
     const reload=CoastSession.restore(config,a.save());
+    expect(reload.view.tech).toMatchObject({reopened:true,cycles:[],pipeLock:undefined});
+    expect(reload.view.tech).toEqual(a.view.tech);
     expect(reload.view.pools[0].maintenance).toEqual(a.view.pools[0].maintenance);
     expect(reload.view.waterway).toEqual(a.view.waterway);
     expect(reload.view.drawn).toBeCloseTo(750+750+reload.view.reserve+reload.view.spill+reload.view.waterway!.stored,7);
     expect(reload.view.money).toEqual(s.view.money);
     tick(reload,28);
     expect(reload.view.paid).toBe(5);
+  });
+
+  it('手动复业后可在池内换双面刷和伸柄刷，读档保留刷程与清洗进度',()=>{
+    const s=supplyScene(),pool=()=>s.view.pools[0];
+    for(let i=0;i<3;i++){
+      tick(s,6);
+      walk(s,approach(s.view,s.position,s.view.source!,1.7));
+      expect(s.perform({tool:'bucket',tile:s.view.source!}).ok).toBe(true);
+      walk(s,approach(s.view,s.position,pool().door!.dry,0));
+      expect(s.perform({tool:'bucket',tile:pool().door!.water}).ok).toBe(true);
+    }
+    expect(care(s,'open').ok).toBe(true);
+    for(let i=0;i<250&&(pool().maintenance!.plate!=='red'||pool().busy);i++)s.step();
+    expect(care(s,'drain').ok).toBe(true);
+    tick(s,10);
+    expect(care(s,'enter').ok).toBe(true);
+    expect(s.inside?.maintenance).toMatchObject({doubleBrush:false,floor:{reach:1.5}});
+    const cash=s.view.money.cashMon;
+    const buy=(id:'double'|'long')=>s.perform({tool:'project',order:{kind:'buy',id}});
+    for(const id of ['double','long'] as const){
+      expect(buy(id).ok).toBe(true);
+      expect(buy(id).ok).toBe(false);
+    }
+    expect(s.view.money.cashMon).toBe(cash-96);
+    expect(care(s,'scrub',0).ok).toBe(true);
+    expect(care(s,'scrub',0).ok).toBe(false);
+    const restored=CoastSession.restore(config,s.save());
+    expect(restored.inside?.maintenance).toMatchObject({doubleBrush:true,floor:{reach:2.2}});
+    expect(restored.inside?.maintenance?.patches.map(p=>p.layers)).toEqual([0,2,2]);
+    expect(restored.view.money).toEqual(s.view.money);
+    expect(restored.view.tech).toEqual(s.view.tech);
   });
 
   it('污片数量以排空时的湿面积和初始污量为准，基础刷每片需要两笔',()=>{

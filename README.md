@@ -2,6 +2,8 @@
 
 **[探泉经营](docs/coast.md)**　打开 [开始游戏.html](开始游戏.html)，选「进入海岛」。从前台出发，在草地上自己找一小簇暖色碎石。走近按 **F** 揭土，沿白碎石挖，找暖土和连通水痕都对得上的板岩。浅泉开出后即可经营，按 **Y** 才会花 1 点研究点解锁寻龙尺。旧岛可在菜单选「另开探泉经营」，两份进度分开存。
 
+**[引水与净化](docs/gameplay/water-supply.md)**　想直接试泵和管道，在开始页选「引水与净化」。按 **P** 选泉与池，俯视拖动改线，确认报价后开阀。正式经营中收到首笔浴资后，按 **B** 看科技树、扩站、整坡或购地。按 **P** 免费启用水务，启用前自动另存进度。[合并验收记录](docs/gameplay/waterworks-handoff.md)
+
 **独立探泉练习**　打开 [开始游戏.html](开始游戏.html)，选「探泉实地试玩」。先对准热石按 F，沿灰白碎砾揭土。开出浅泉后按 T，花 1 点研究点解锁寻龙尺，去找没有地表热石的深泉。[操作和两道题](docs/gameplay/spring-discovery/field-3d.md)
 
 **开泉后自己修水路**　经营局与探泉实地试玩都能按 **M → N** 拖出整条沟线，按 **M** 回地面，逐格 **R** 对准、**E** 走近、**F** 挖。**J** 拖动架桥，**K** 沿沟边或海口装闸。[水位、取水和回填](docs/gameplay/spring-discovery/waterworks.md) · [桥头和桥身](docs/gameplay/spring-discovery/bridges.md) · [坡面收口](docs/terrain-map/slope-joins.md)

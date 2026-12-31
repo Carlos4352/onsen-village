@@ -121,19 +121,35 @@ export class CoastWater {
 
 type Basin={source:boolean;volume?:number;minimum?:number;busy?:boolean;temperatureC?:number;
   maintenance?:{fillError?:string};shape:{cells:readonly Tile[]}};
+type Tap={id:number;reserve:number;temperature:number;type?:string};
 type BucketView<P extends Basin=Basin>={
   source?:Tile;
-  supply?:{active:boolean;wells:readonly {id:number;reserve:number;temperature:number;type?:string}[];portion:number;migration?:number};
+  supply?:{active:boolean;wells:readonly Tap[];portion:number;migration?:number;migrationTemperatureC?:number};
   field?:unknown;
   waterway?:WaterView;
   bucket:number;
   bucketCapacity:number;
   pools:readonly P[];
 };
+export function tapAt<T extends Tap>(wells:readonly T[],tile:Tile,cells?:readonly Tile[]){
+  const direct=wells.find(w=>w.id===tile.i);
+  if(direct)return direct;
+  for(const cell of cells??[]){
+    const tap=wells.find(w=>w.id===cell.i);
+    if(tap)return tap;
+  }
+}
+export function wellDraw(tap:Tap,limit:number,migration=0,migrationTemperatureC?:number){
+  const legacy=tap.type==='mist'?migration:0;
+  const liters=Math.min(limit,tap.reserve+legacy),decanted=Math.min(legacy,liters);
+  const temperatureC=decanted&&migrationTemperatureC!==undefined?
+    (decanted*migrationTemperatureC+(liters-decanted)*tap.temperature)/liters:tap.temperature;
+  return {liters,decanted,temperatureC};
+}
 function operationAt<P extends Basin>(v:BucketView<P>,t:Tile) {
   const pool=v.pools.find(p=>p.shape.cells.some(c=>same(c,t)));
   const active=v.supply?.active;
-  const tap=active?v.supply!.wells.find(w=>w.id===t.i||pool?.shape.cells.some(c=>c.i===w.id)):undefined;
+  const tap=active?tapAt(v.supply!.wells,t,pool?.shape.cells):undefined;
   const well=active?!!tap:!!pool?.source||!!v.source&&same(v.source,t);
   const cell=!active&&!pool&&(!well||v.field)?v.waterway?.cells.find(c=>c.id===t.i):undefined;
   const available=!active&&v.field&&pool?.source?Math.max(0,(pool.volume??0)-(pool.busy?pool.minimum??0:0)):undefined;
@@ -152,8 +168,10 @@ export function bucketPreview(v:BucketView<MeasuredBasin> & {reserve:number},t:T
   const {pool:p,cell,tap,intent,reason,available}=operationAt(v,t);
   if(reason)return;
   const limit=v.supply?.portion||v.bucketCapacity;
-  if(intent==='fill'&&tap)return {intent,liters:Math.min(limit,v.bucketCapacity-v.bucket,
-    tap.reserve+(tap.type==='mist'?v.supply?.migration??0:0)),temperatureC:tap.temperature};
+  if(intent==='fill'&&tap){
+    const {liters,temperatureC}=wellDraw(tap,Math.min(limit,v.bucketCapacity-v.bucket),v.supply?.migration,v.supply?.migrationTemperatureC);
+    return {intent,liters,temperatureC};
+  }
   if(intent==='fill'&&available!==undefined)
     return {intent,liters:Math.min(v.bucketCapacity-v.bucket,available),temperatureC:p?.temperatureC};
   if(intent==='fill')return {intent,liters:cell?Math.min(v.bucketCapacity-v.bucket,cell.liters):drawable(v.bucket,v.bucketCapacity,v.reserve),...(cell?{temperatureC:cell.temperatureC}:{})};

@@ -32,6 +32,11 @@ export function combine(a:Blend,b:Blend):Blend {
   for(const k of waterKinds)mix[k]=a[k]+b[k];
   return mix;
 }
+/** Only the two original field springs can be present before commissioning. */
+export function fieldBlend(liters:number,temperature:number=waters.mist.temperature){
+  const hot=liters*Math.min(1,Math.max(0,(temperature-waters.mist.temperature)/(waters.ember.temperature-waters.mist.temperature)));
+  return combine(pure(liters-hot),pure(hot,'ember'));
+}
 export function comfortable(t?:number){return t!==undefined&&t>=38-1e-9&&t<=43+1e-9;}
 
 /** One affinity per guest. Filter applies to the base before time and mineral modifiers. */

@@ -16,7 +16,8 @@ export class DualIsland extends IslandGrid {
   readonly survey:readonly Tile[];
   readonly stats:QuadGrid['stats'];
 
-  constructor(override readonly primal:QuadGrid,surveySize:number,original?:Pick<IslandGrid,'station'|'survey'>){
+  constructor(override readonly primal:QuadGrid,surveySize:number,
+    original?:Pick<IslandGrid,'station'|'survey'>&{cells?:readonly GridCell[]}){
     super(primal.seed);
     this.width=primal.width;this.depth=primal.depth;this.stats=primal.stats;
     const points:Vec2[]=[],ids=new Map<Vec2,number>();
@@ -26,7 +27,9 @@ export class DualIsland extends IslandGrid {
     };
     const dual=new DualGrid(primal);
     const cells=dual.cells.map(fan=>{
-      const id={i:fan.vertex,j:0},indices=fan.points.map(index);
+      // Expanding the coast appends vertices. Keep every old landmark and
+      // route referring to the same tile object as the rebuilt side table.
+      const id=original?.cells?.[fan.vertex]?.id??{i:fan.vertex,j:0},indices=fan.points.map(index);
       const sides=Array<Tile|undefined>(indices.length).fill(undefined);
       const cell={id,fan,center:fan.center,points:fan.points,indices,sides,area:polygonArea(fan.points)};
       this.byId.set(key(id),cell);

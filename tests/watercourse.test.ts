@@ -164,11 +164,28 @@ describe('shared-edge spring water',()=>{
     expect(fill.liters).toBeGreaterThan(0)
     expect(w.take(b,1)).toBeUndefined()
     expect(w.take(b,NaN)).toBeUndefined()
-    expect(w.pour(a,fill.liters,fill.temperatureC)).toBe(true)
+    expect(w.pour(a,fill.liters,fill.temperatureC,fill.parts)).toBe(true)
     w.terrain(holes.slice(1,2),[])
     expect(w.snapshot().stored).toBeCloseTo(v.stored,7)
     balance(w.snapshot())
     expect(step(w,80).cells[0].temperatureC).toBeCloseTo((32*41+18*47)/50)
+  })
+  it('风铃和赤晶各半同为 41 ℃，回填、重建水道和分次舀水后仍保留两种泉纹',()=>{
+    const {water:w,holes,grid,channel:[a,b]}=example()
+    w.terrain(holes.slice(0,2),[
+      {id:a,kind:'wind',flowLPerTick:60,temperatureC:35},
+      {id:b,kind:'ember',flowLPerTick:60,temperatureC:47}
+    ])
+    step(w)
+    w.terrain(holes.slice(1,2),[])
+    const next=new Watercourse(grid,islandRelief(grid).elevations,w)
+    next.terrain(holes.slice(1,2),[])
+    const half=next.take(b,60)!
+    expect(half.temperatureC).toBeCloseTo(41)
+    expect(half.parts).toEqual({mist:0,wind:30,ember:30,moss:0})
+    expect(next.pour(b,half.liters,half.temperatureC,half.parts)).toBe(true)
+    expect(next.take(b,120)?.parts).toEqual({mist:0,wind:60,ember:60,moss:0})
+    balance(next.snapshot())
   })
   it('rebuilds bridge ends after digging/filling, rejects disjoint strokes and forbids stepping through a rail',()=>{
     const {site,grid,channel,holes}=example()

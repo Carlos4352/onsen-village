@@ -131,7 +131,12 @@ export function landOffer(v:CoastView&{districts?:readonly DistrictRecord[]},kin
     const grid=new DualIsland(new ExtendedMesh(base,piece),v.survey.length,v.grid);
     const first=v.grid.cells.length,idx=piece.index;
     const levels=Array.from({length:grid.cells.length},(_,i)=>i<first?v.elevations[i]??0:y);
-    const ramps=Array.from({length:grid.cells.length},(_,i)=>v.ramps[i]);
+    // Rebuilding the dual mesh creates new shared edge midpoints. Rebind
+    // all earlier slopes so their fan and the terrain share vertex objects.
+    const ramps=grid.cells.map(q=>{
+      const r=v.ramps[q.id.i];
+      return r&&slope(q,r.low,r.high,r.bottom);
+    });
     if(kind==='maple'){
       for(let k=-2;k<=3;k++)levels[idx(5,k)]=y+terraceStepM;
       for(let k=-1;k<=2;k++)levels[idx(6,k)]=y+terraceStepM;

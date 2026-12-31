@@ -9,7 +9,7 @@ import { Terrain } from './terrain';
 import {CoastSurvey,type FieldAction,type RodSignal} from './coastSurvey';
 import {BathCare,type CareOp,type BathConditions} from './coastMaintenance';
 import {planBathAccess,type BathAccess} from './coastWashFloor';
-import {CoastWater,bucketCapacity,discardReason,type CoastBath} from './coastWater';
+import {CoastWater,bucketCapacity,discardReason,tapAt,type CoastBath} from './coastWater';
 import {poolProfile,seatCount,seatPath,tileCenter} from './coastHospitality';
 import {decorations,isDecoration,type DecorationId} from './decorations';
 import { Economy } from './economy';
@@ -370,11 +370,12 @@ export class Coast {
     if(!this.works)return;
     const spring=this.config.balance.spring,holes:{i:number;height:number}[]=[];
     const blocked=[...this.lamps.values(),...this.sites(),...this.pools.flatMap(p=>p.shape.cells)].map(t=>t.i);
+    for(const t of this.roads.values())if(this.village?.blocks(t.i))blocked.push(t.i);
     for(const {id} of this.grid.cells){
       const height=this.land.heightAt(id)!;
       if(height<0&&!this.at(id))holes.push({i:id.i,height});
     }
-    const sources=this.supply.active?this.supply.wells.map(w=>({id:w.id,flowLPerTick:w.rate,temperatureC:w.temperature})):
+    const sources=this.supply.active?this.supply.wells.map(w=>({id:w.id,flowLPerTick:w.rate,temperatureC:w.temperature,kind:w.type})):
       this.survey?.sources??(this.discovered===undefined?[]:[
       {id:this.source!.i,flowLPerTick:spring.initialFlowLPerMinute,temperatureC:spring.temperatureC}
     ]);
@@ -566,7 +567,7 @@ export class Coast {
         const why=discardReason(this.supply.carried,clear);
         return why?err(why):this.supply.discard();
       }
-      const well=this.supply.wellAt(this.supply.wellAt(t.i)?t.i:p?.shape.cells.find(c=>this.supply.wellAt(c.i))?.i??t.i);
+      const well=tapAt(this.supply.wells,t,p?.shape.cells);
       return this.supply.hand(well,p&&this.receiver(p.bath.id));
     }
     if(discard) {

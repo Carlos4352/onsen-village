@@ -1,7 +1,9 @@
 import {expect,it} from 'vitest';
+import {CoastSession} from '../src/application/coastSession';
 import {terraceConfig} from '../src/content/load';
 import {Coast,bucketPreview,proposeRoad,type CoastAction,type CoastView} from '../src/domain/coast';
 import {passageKey} from '../src/domain/sluice';
+import {springSite} from '../src/domain/supplyRoute';
 import type {FieldAction,SpringAction} from '../src/domain/springDiscovery/field';
 
 const config={...terraceConfig,surveyMode:true};
@@ -43,10 +45,114 @@ function island(seed=1) {
 
 function balance(v:CoastView){
   const w=v.waterway!;
-  expect(v.reserve).toBe(0);
+  const held=v.supply?.active?v.reserve+v.supply.migration+v.supply.buckets.reduce((n,b)=>n+b.liters,0):v.bucket;
+  if(!v.supply?.active)expect(v.reserve).toBe(0);
   expect(w.supplied).toBeCloseTo(w.stored+w.taken+w.sea+w.seeped,6);
-  expect(v.drawn).toBeCloseTo(v.bucket+v.spill+v.wastewater+w.stored+v.pools.reduce((n,p)=>n+p.volume,0),6);
+  expect(v.drawn).toBeCloseTo(held+v.spill+v.wastewater+w.stored+v.pools.reduce((n,p)=>n+p.volume,0),6);
 }
+
+it.each([1,7,42])('岛 %i 在研究前启用水务，后来开出的深泉只结算一次，满井后余量进沟，操作可重放',seed=>{
+  const {sim,tile,view,act,open,tick,research,survey,lock,journal}=island(seed);
+  const mist=open();
+  act({tool:'build',tile:tile(mist)});
+  for(const tile of proposeRoad(view(),view().pools[0]).slice(1))act({tool:'road',tile});
+  const commission={tool:'project',order:{kind:'commission'}} as const;
+  expect(sim.act(commission).ok).toBe(false);
+  tick(100);
+  expect(view().paid).toBeGreaterThan(0);
+  act(commission);
+  expect(view().supply?.wells).toMatchObject([{id:mist,reserve:0}]);
+  expect(view().field?.points).toBe(1);
+  expect(sim.act({tool:'project',order:{kind:'source',type:'ember',id:mist}}).ok).toBe(false);
+  research();survey(lock());
+  const ember=open();
+  const before=view();
+  expect(before.supply?.wells).toMatchObject([{id:mist,reserve:0},{id:ember,reserve:0}]);
+  expect(sim.act(commission).ok).toBe(false);
+  tick();
+  expect(view().drawn-before.drawn).toBe(50);
+  expect(view().waterway!.supplied-before.waterway!.supplied).toBeCloseTo(4);
+  expect(view().supply?.wells).toMatchObject([{reserve:30},{reserve:16}]);
+  expect(view().rechargePerTick).toBe(46);
+  act({tool:'bucket',tile:tile(mist)});
+  act({tool:'bucket',tile:tile(ember)});
+  expect(view().supply?.buckets[0].parts).toMatchObject({mist:30,ember:16});
+  balance(view());
+  tick(34);
+  const full=view();
+  expect(full.reserve).toBe(1000);
+  tick();
+  expect(view().waterway!.supplied-full.waterway!.supplied).toBeCloseTo(50);
+  expect(view().drawn-before.drawn).toBe(36*50);
+  balance(view());
+  const save={...new CoastSession(config,seed).save(),actions:journal,tick:sim.tick,bucketCapacity:view().bucketCapacity};
+  const copy=CoastSession.restore(terraceConfig,JSON.parse(JSON.stringify(save)));
+  const state=(v:CoastView)=>({field:v.field,water:v.waterway,drawn:v.drawn,supply:v.supply,receipts:v.receipts,tech:v.tech});
+  expect(state(copy.view)).toEqual(state(view()));
+  copy.step();tick();
+  expect(state(copy.view)).toEqual(state(view()));
+  if(seed===1)expect(()=>CoastSession.restore(terraceConfig,{...save,bucketCapacity:999})).toThrow('木桶容量');
+});
+
+it('两泉开完再启用水务，旧大桶暂存的深泉与新井混取时，预估和实际水温都按水量计算',()=>{
+  const {tile,view,act,open,tick,research,survey,lock,grid}=island();
+  const mist=open();
+  act({tool:'build',tile:tile(mist)});
+  for(const tile of proposeRoad(view(),view().pools[0]).slice(1))act({tool:'road',tile});
+  tick(100);
+  research();survey(lock());
+  const ember=open();
+  tick(20);
+  act({tool:'bucket',tile:tile(ember)});
+  const old=view();
+  expect(old.bucket).toBeGreaterThan(250);
+  expect(old.bucket).toBeLessThan(500);
+  const original=old.bucketTemperatureC!;
+  expect(original).toBeGreaterThan(41);
+  act({tool:'project',order:{kind:'commission'}});
+  const extra=old.bucket-250;
+  expect(view().supply).toMatchObject({migration:extra,wells:[{id:mist,reserve:0},{id:ember,reserve:0}]});
+  expect(view().bucketTemperatureC).toBeCloseTo(original);
+  balance(view());
+  const dry=grid.cells.find(q=>q.id.i!==grid.station.i&&!old.ramps[q.id.i]&&!old.holes.some(t=>t.i===q.id.i)&&
+    !old.roads.some(t=>t.i===q.id.i)&&q.id.i!==mist)!;
+  act({tool:'bucket',tile:dry.id,discard:true});
+  tick(10);
+  const temperature=(extra*original+(250-extra)*41)/250;
+  const preview=bucketPreview(view(),tile(mist));
+  expect(preview?.intent==='fill'&&preview.temperatureC).toBeCloseTo(temperature);
+  act({tool:'bucket',tile:tile(mist)});
+  expect(view().bucketTemperatureC).toBeCloseTo(temperature);
+  expect(view().supply?.buckets[0].parts.ember).toBeCloseTo(extra*(original-41)/6);
+  expect(view().supply?.migration).toBe(0);
+  balance(view());
+});
+
+it('水务启用后在风铃泉旁将积水砌成池，留水保持原来的温度与泉种',()=>{
+  const {tile,view,act,open,tick,research,survey,lock,grid}=island();
+  const mist=open();
+  act({tool:'build',tile:tile(mist)});
+  for(const tile of proposeRoad(view(),view().pools[0]).slice(1))act({tool:'road',tile});
+  tick(100);
+  research();survey(lock());open();
+  act({tool:'project',order:{kind:'commission'}});
+  const v=view(),id=springSite(v,'wind',v.pools.flatMap(p=>p.door?[p.door.dry]:[]))!;
+  act({tool:'project',order:{kind:'source',type:'wind',id}});
+  for(let i=0;i<3;i++)act({tool:'dig',tile:tile(id)});
+  const pit=grid.adjacent(tile(id)).find(t=>v.elevations[t.i]===v.elevations[id]&&!v.ramps[t.i]&&
+    !v.holes.some(h=>h.i===t.i)&&!v.roads.some(r=>r.i===t.i)&&t.i!==grid.station.i)!;
+  for(let i=0;i<4;i++)act({tool:'dig',tile:pit});
+  tick(25);
+  const water=view().waterway!.cells.find(c=>c.id===pit.i)!;
+  expect(water.liters).toBeGreaterThan(0);
+  expect(water.temperatureC).toBeCloseTo(35);
+  act({tool:'build',tile:pit});
+  const bath=view().pools.find(p=>p.shape.cells.some(t=>t.i===pit.i))!;
+  expect(bath.volume).toBeCloseTo(Math.min(water.liters,bath.capacity));
+  expect(bath.temperatureC).toBeCloseTo(water.temperatureC);
+  expect(bath.mix?.parts.wind).toBeCloseTo(bath.volume);
+  balance(view());
+});
 
 it('从入住前台开始，无旧区框、隔土轰鸣和等泉队列。普通铲不触发泉眼，误挖可回填',()=>{
   const {sim,grid,tick,view,tile,field,act,dig}=island();

@@ -18,7 +18,7 @@ export function shortStep(v:CoastView,a:Vec2,b:Vec2,from:Tile,to:Tile){
 export function levelBank(v:CoastView,bank:Tile,wet:Tile){
   return !rampAt(v,bank)&&canCross(v,bank,wet)&&
     !v.holes.some(h=>same(h,bank))&&!v.lamps.some(l=>same(l,bank))&&
-    !v.pools.some(p=>inBasin(p.shape,bank));
+    !v.buildings.some(b=>same(b,bank))&&!v.pools.some(p=>inBasin(p.shape,bank));
 }
 
 /** A person can stand on the rim outside the interior brush graph. Return
