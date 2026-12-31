@@ -153,14 +153,14 @@ function dish(parent:T.Group,i:number,x:number,z:number,cmd:string,grade:number,
   turn(bowl,[[0,0],[.087,0],[.095,.009],[.122,.025],[.139,.05],[.143,.067],[.139,.072],[.134,.068],[.127,.051],[.108,.038],[.084,.026],[0,.025]],active?jade:0xc1aa83)
   turn(bowl,[[.143,.067],[.142,.072],[.139,.075],[.134,.073],[.127,.054],[.109,.041],[.084,.029],[0,.028]],ivory)
   if(active)rim(bowl,.004,.151,.006,0xffdb80)
-  portions(part(bowl,[0,.026,0]),i,grade)
+  portions(part(bowl,[0,.026,0],'__DOSE'),i,grade)
   if(!active) bowl.traverse(m=>{ if(m instanceof T.Mesh) m.material.color.lerp(new T.Color(0xcac2a6),.36) })
   return bowl
 }
 export function teaFlavors(s:State) {
   const root=new T.Group()
   // 三碟与茶具挂在同一个托盘上。
-  for(let i=0;i<3;i++)dish(root,i,-.674+i*.191,-.257,'tea',1,s.flavor===i,.59)
+  for(let i=0;i<3;i++)dish(root,i,-.678+i*.177,-.315,'tea',1,s.flavor===i,.59)
   return root
 }
 function bag(parent:T.Group,closed:boolean) {
@@ -200,23 +200,35 @@ function bag(parent:T.Group,closed:boolean) {
 export function herbs(s:State) {
   const root=new T.Group()
   const info=herbInfo(s)
-  const bowls=s.grind.map((grade,i)=>dish(root,i,(i-1)*.443,-.245,'bowl',grade,grade>0,1.15))
-  const mortar=part(root,[-.408,0,.183],'__MORTAR')
+  // 左边取料，中间合磨，右边试香和收绳。盘中只示范原料，真正的粗细看石钵里。
+  const bowls=s.grind.map((grade,i)=>dish(root,i,-.565,(i-1)*.322,'bowl',1,grade>0,1.06))
+  const mortar=tap(part(root,[0,0,.06],'__MORTAR'),'mortar',[0,.17,.06])
+  mortar.scale.setScalar(1.62)
   turn(mortar,[[0,0],[.13,0],[.17,.04],[.197,.133],[.20,.174],[.19,.196],[.17,.204],[.15,.192],[.146,.163],[.128,.11],[.09,.07],[0,.062]],0x81907c,.88)
   rim(mortar,.19,.185,.009,0x99a694)
-  const last=info.pick.find(i=>s.grind[i]>1)??-1
-  const hand=part(mortar,[0,.072,.025])
-  const grist=part(mortar,[0,.075,0])
-  if(last>=0)portions(grist,last,s.grind[last])
+  const hand=part(mortar,[.054,.105,-.012],'__PESTLE')
+  const grist=part(mortar,[0,.106,0],'__GRIST')
+  const portionsInBowl=info.pick.map((i,j)=>{
+    const a=j*Math.PI*2/info.pick.length+.33
+    const r=info.pick.length===1 ? .025:.059
+    const portion=part(grist,[Math.cos(a)*r,0,Math.sin(a)*r])
+    portion.scale.setScalar(info.pick.length===1?.85:.59)
+    portions(portion,i,s.grind[i])
+    return portion
+  })
   turn(hand,[[0,-.025],[.019,-.023],[.035,-.012],[.047,.015],[.045,.042],[.028,.081],[.023,.225],[.027,.251],[.036,.278],[.033,.29],[0,.295]],0x9fa28a,.8)
-  hand.rotation.z=.98
-  const cup=tap(part(root,[.053,0,.198],'__TEST'),'smell',[.053,.136,.198])
+  hand.rotation.set(.48,0,-.58)
+  const grip=new T.Vector3(0,.27,0).applyQuaternion(hand.quaternion).add(hand.position)
+    .multiply(mortar.scale).add(mortar.position)
+  tap(hand,'grind',grip.toArray())
+  const cup=tap(part(root,[.568,0,-.21],'__TEST'),'smell',[.568,.126,-.21])
   turn(cup,[[0,0],[.091,0],[.12,.018],[.139,.086],[.139,.133],[.136,.136],[.127,.136],[.121,.084],[0,.042]],0xc5e2d7)
   rim(cup,.133,.134,.0045,ivory)
   turn(cup,[[0,.12],[.129,.12],[.129,.124],[0,.124]],0x71c5bc,.19)
   const scent = (s.tested?info.pick:[]).map((i,j)=>{
-    const floating=part(cup,[j===0?-.047:.047,.125,0])
-    floating.scale.setScalar(.43)
+    const a=j*Math.PI*2/info.pick.length
+    const floating=part(cup,[.057*Math.cos(a),.125,.057*Math.sin(a)])
+    floating.scale.setScalar(.40)
     portions(floating,i,s.grind[i])
     return floating
   })
@@ -224,21 +236,27 @@ export function herbs(s:State) {
   bundle.visible=false
   if(!info.canMake) pouch.children.forEach(o=>{if(o instanceof T.Mesh)o.material.color.lerp(new T.Color(0xb9ab8b),.33)})
   root.userData.animate=(t:number,cmd:string,old:State)=>{
-    if(cmd.startsWith('bowl')){
+    if(cmd.startsWith('bowl') || cmd.startsWith('add')){
       const i=+cmd.slice(-1)
       bowls[i].position.y=.024*Math.sin(t*Math.PI)
-      if(s.grind[i]>=2){
-        const w=Math.sin(t*Math.PI*4)
-        hand.rotation.z=.98*(2*t-1)**2+.32*Math.sin(t*Math.PI)
-        hand.position.y=.072+(.04+.038*w)*Math.sin(t*Math.PI)
-        hand.position.x=.04*w*Math.sin(t*Math.PI)
-      }
+      const portion=portionsInBowl[info.pick.indexOf(i)]
+      if(portion && !old.grind[i]) portion.position.y=.155*(1-t)**3
+    }
+    if(cmd==='grind' && s.grind.some((v,i)=>v!==old.grind[i])){
+      const lift=Math.sin(t*Math.PI)
+      const angle=t*Math.PI*1.25
+      hand.rotation.z=-.58+.48*lift
+      hand.position.x=.054+.048*Math.cos(angle)*lift
+      hand.position.z=-.012+.045*Math.sin(angle)*lift
+      grist.rotation.y=(1-t)*1.5
+      grist.scale.y=1-.24*lift
     }
     if(cmd==='smell')scent.forEach((p,j)=>{
-      const a=Math.min(1,Math.max(0,(t-(!info.same&&j?.48:0))*2.65))
+      const delay=.23*(s.grind[info.pick[0]]-s.grind[info.pick[j]])
+      const a=T.MathUtils.smoothstep(t,delay,delay+.4)
       p.position.y=.056+.069*a
       p.visible=a>.06
-      p.scale.setScalar(.43*Math.min(1,a*2))
+      p.scale.setScalar(.40*Math.min(1,a*2))
     })
     // 岛上完成后留在桌上。图册演示还会把药包收走。
     const keep=cmd==='seal'

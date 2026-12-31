@@ -1,5 +1,6 @@
 // 在仓库根目录运行 node docs/gameplay/workshop-3d/check.mjs，直接验收已生成的单文件。
 import assert from 'node:assert/strict'
+import { protectWorkshop } from '../../../scripts/guard-workshop.mjs'
 import { existsSync } from 'node:fs'
 import { chromium, expect } from '@playwright/test'
 
@@ -12,6 +13,7 @@ async function check(backend, query) {
   console.log('检查', channel, backend)
   const viewport = { width: 1366, height: 768 }
   const p = await browser.newPage({ offline: true, screen: viewport, viewport, reducedMotion: 'reduce' })
+  await protectWorkshop(p)
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })

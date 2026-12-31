@@ -1,3 +1,5 @@
+import {tablePointer} from '../adapters/input/tablePointer'
+import {loadWorkshopKit} from '../adapters/renderer/workshop/baked'
 import {CoastLook} from '../adapters/input/coastLook'
 import {CoastRenderer} from '../adapters/renderer/coastRenderer'
 import {WorkshopTables} from '../adapters/renderer/workshop/tables'
@@ -5,7 +7,8 @@ import type {Place} from '../application/workshopFloor'
 import {WorkshopSession} from '../application/workshopSession'
 import {coastConfig} from '../content/load'
 import {clamp} from '../domain/types'
-import {trialGoal, type Station} from '../domain/workshop'
+import type {Station} from '../domain/workshop'
+import {orderGuide} from '../domain/workshopOrders'
 import {defaultLens, lookRate} from '../ports/coastLens'
 import {workshopHud} from '../ui/workshopHud'
 import {workshopScene, trialPlaces} from './workshopScene'
@@ -20,8 +23,15 @@ export async function startWorkshop(root:HTMLElement) {
   canvas.tabIndex=0
   canvas.setAttribute('aria-label','池畔手作')
   const renderer=new CoastRenderer(canvas,island.view.grid,coastConfig.coast)
-  const backend=await renderer.init(opts.get('backend')==='webgl2',opts.get('quality')==='low')
-  const tables=new WorkshopTables(game.places,game.state)
+  const [backend,kit]=await Promise.all([
+    renderer.init(opts.get('backend')==='webgl2',opts.get('quality')==='low'),loadWorkshopKit()
+  ])
+  const tables=new WorkshopTables(game.places,game.state,kit)
+  canvas.style.touchAction='none'
+  canvas.dataset.workshopParts=kit.ids.join(',')
+  let parts=0
+  tables.root.traverse(o=>{if(o.userData.workshopShared) parts++})
+  canvas.dataset.baked=String(parts)
   renderer.props.add(tables.root)
   const hud=workshopHud(game.places.map(p=>p.id),backend)
   document.title='池畔手作 · 潮见岛'
@@ -32,7 +42,7 @@ export async function startWorkshop(root:HTMLElement) {
   const lens=defaultLens
   let yaw=Math.PI+.072, pitch=-.172, shoulder=opts.get('view')==='shoulder'
   let previous=performance.now(), partial=0, time=0, animation=0, opened=0
-  let note='', until=0, press:{x:number,y:number,id:string,pointer:number}|undefined
+  let note='', until=0
   let repaint=true
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const look=new CoastLook(canvas,on.signal,()=>{},(x,y)=>{
@@ -41,9 +51,16 @@ export async function startWorkshop(root:HTMLElement) {
     pitch=clamp(pitch-y*lookRate(lens.look),-1.45,.81)
   })
   look.setField(true)
-  hud.show(game.state)
-  const say=(text:string)=>{note=text;until=performance.now()+1900}
-  const clear=()=>{press=undefined;canvas.style.cursor='';hud.tip()}
+  const show=(message='')=>hud.show(game.state,game.orders,game.active,message,game.product)
+  const say=(text:string)=>{note=text;until=performance.now()+2100}
+  const pointer=tablePointer(canvas,on.signal,{
+    scene:()=>game.active && !game.product && hud.resume.hidden?{tables,station:game.active}:undefined,
+    send:use,
+    point:hud.tip,
+    redraw:()=>{repaint=true}
+  })
+  const clear=pointer.cancel
+  show()
   function point(place:Place) {
     const height=place.id==='garden'?.34:.96
     const facing=aim(island.position,place,lens.eye-height)
@@ -55,12 +72,12 @@ export async function startWorkshop(root:HTMLElement) {
     clear();keys.clear();look.setField(false)
     tables.update(id,game.state)
     repaint=true;opened=performance.now()
-    hud.show(game.state,id)
+    show()
     drawTable(opened)
   }
   function leave(){
     clear();keys.clear();game.leave()
-    hud.show(game.state)
+    show()
     hud.resume.hidden=true;until=0;previous=performance.now()
     look.setField(true)
     canvas.focus({preventScroll:true})
@@ -68,6 +85,8 @@ export async function startWorkshop(root:HTMLElement) {
   function go(id:Station){
     if(game.active) leave()
     keys.clear();until=0
+    // 已在工位前连续按数字键和 F，不要为了原地走一步而吞掉 F。
+    if(game.floor.facing(yaw)===id){game.stop();return}
     if(!game.approach(id)) say('找不到通往这里的路，换个位置试试')
   }
   function use(cmd:string){
@@ -77,14 +96,14 @@ export async function startWorkshop(root:HTMLElement) {
     // 结算已经清空配方。先把满杯、烤串和扎紧的药包留给玩家看。
     if(!game.product) tables.update(game.active,game.state,cmd)
     else if(game.product.kind==='herbs') tables.update('herbs',before,'seal')
-    hud.show(game.state,game.active,game.state.message,game.product)
+    show(game.state.message)
   }
   function step(count:number){
     const before=game.state
     for(let i=0;i<count;i++) game.step()
     if(before!==game.state){
       tables.update('garden',game.state,'nextTrain')
-      hud.show(game.state)
+      show()
     }
   }
 
@@ -97,11 +116,31 @@ export async function startWorkshop(root:HTMLElement) {
     camera.setViewOffset(rect.width,rect.height,-rect.x,-rect.y,canvas.clientWidth,canvas.clientHeight)
     return camera
   }
-  function pick(e:PointerEvent){
-    const id=game.active
-    if(!id || !hud.resume.hidden || game.product) return
-    const r=canvas.getBoundingClientRect()
-    return tables.pick(id,2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height)
+  function serve(ids:number[]){
+    const paid=game.serve(ids)
+    if(!paid) return
+    const text=`已交给客人，收了 ${paid} 文。`
+    if(!game.active) say(text)
+    show(text)
+  }
+  // 点单直接指路，只有已经做好的那一份才能划单收钱。
+  function ticket(id:number){
+    const t=game.orders.tickets.find(t=>t.id===id)
+    if(!t || t.status==='served') return
+    if(t.status==='ready') return serve([id])
+    game.select(id)
+    const {goal}=orderGuide(game.orders,game.state)
+    if(game.active===goal && game.product) {
+      game.another();repaint=true
+      tables.update(game.active,game.state)
+    }
+    show()
+    if(goal!=='done' && goal!==game.active) go(goal)
+  }
+  function guide(){
+    const {goal,ready}=orderGuide(game.orders,game.state)
+    if(ready.length) return serve(ready.map(t=>t.id))
+    if(goal!=='done' && goal!==game.active) go(goal)
   }
   function showTip(cmd?:string){
     hud.tip(cmd,cmd && game.active ? tables.marker(game.active,cmd):undefined)
@@ -111,45 +150,36 @@ export async function startWorkshop(root:HTMLElement) {
     if(!button || button.disabled) return
     const data=button.dataset
     if(!hud.resume.hidden){hud.resume.hidden=true;return}
-    if(data.act) use(data.act)
+    clear()
+    if(data.ticket) ticket(Number(data.ticket))
+    else if(data.serve!==undefined) serve(data.serve.split(',').map(Number))
+    else if(data.next!==undefined && game.nextTable()){
+      if(game.active) leave()
+      else show()
+      say(`第 ${game.orders.round} 桌点好菜了。点上方的单子可以带路。`)
+    }
+    else if(data.act) use(data.act)
     else if(data.more!==undefined && game.active){
       game.another();repaint=true
       tables.update(game.active,game.state)
-      hud.show(game.state,game.active)
+      show()
     }
     else if(data.leave!==undefined) leave()
     else if(data.enter!==undefined) enter()
     else if(data.walk) go(data.walk as Station)
-    else if(data.wait!==undefined && !game.active){
+    else if(data.wait!==undefined){
+      if(game.active) leave()
       partial=0;step(island.view.train.toArrival)
       say('列车到站了，去药圃看看吧')
     }else if(data.replay!==undefined) location.reload()
   },on)
   hud.root.addEventListener('pointerover',e=>showTip((e.target as HTMLElement).closest('button')?.dataset.act),on)
   hud.root.addEventListener('pointerout',()=>hud.tip(),on)
-  canvas.addEventListener('pointermove',e=>{
-    if(!game.active) return
-    const cmd=pick(e)
-    canvas.style.cursor=cmd?'pointer':''
-    showTip(cmd)
-  },on)
   canvas.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary || e.button!==0 || e.altKey || e.metaKey || e.ctrlKey) return
-    if(!game.active){
-      if(!look.looking) look.enter()
-      else enter()
-      return
-    }
-    const id=pick(e)
-    if(id) press={id,x:e.clientX,y:e.clientY,pointer:e.pointerId}
+    if(game.active || !e.isPrimary || e.button!==0 || e.altKey || e.metaKey || e.ctrlKey) return
+    if(!look.looking) look.enter()
+    else enter()
   },on)
-  canvas.addEventListener('pointerup',e=>{
-    const first=press
-    clear()
-    if(first && first.pointer===e.pointerId && Math.hypot(e.clientX-first.x,e.clientY-first.y)<8 && pick(e)===first.id) use(first.id)
-  },on)
-  canvas.addEventListener('pointerleave',clear,on)
-  canvas.addEventListener('pointercancel',clear,on)
   window.addEventListener('blur',()=>{clear();keys.clear();game.stop();hud.resume.hidden=!game.active},on)
   window.addEventListener('keydown',e=>{
     if(e.altKey || e.metaKey || e.ctrlKey || e.repeat) return
@@ -159,12 +189,8 @@ export async function startWorkshop(root:HTMLElement) {
       else game.stop()
       return
     }
-    if(!hud.resume.hidden) return
-    if(code==='KeyE'){
-      const goal=trialGoal(game.state)
-      if(goal!=='done' && goal!==game.active) go(goal)
-      return
-    }
+    if(!hud.resume.hidden || pointer.busy) return
+    if(code==='KeyE'){guide();return}
     if(game.active) return
     if(/^Key[WASD]$/.test(code)){keys.add(code);game.stop();until=0}
     if(code==='KeyF') enter()
@@ -210,7 +236,7 @@ export async function startWorkshop(root:HTMLElement) {
   window.addEventListener('pagehide',e=>{
     if(e.persisted) return
     cancelAnimationFrame(animation)
-    abort.abort();tables.dispose();renderer.dispose()
+    abort.abort();tables.dispose();kit.dispose();renderer.dispose()
   },on)
   draw(performance.now())
 }

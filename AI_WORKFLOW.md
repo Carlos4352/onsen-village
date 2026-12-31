@@ -43,7 +43,7 @@ git status --short --branch
 
 本机 Windows 上，截图和浏览器测试一律在独立的后台桌面里运行。不要动用户鼠标、窗口、系统缩放和分辨率。只开 Chrome 的无头模式还不够，锁定指针的用例也要隔离。把这条规则带给参与测试的子代理。
 
-下面的 `scripts/test-background.py` 只用 Python 3 标准库。它创建一次性的后台桌面，检查运行位置，再在里面启动无头浏览器。没有切换到该桌面的操作。测试结束后释放桌面。Windows 入口还需用户目录下的 `.codex/pointer-guard/run.cjs`。它为每个临时上下文注入模拟指针锁，并在空白页验证。缺少保护或隔离失败时停止画面测试，不把模拟结果计为原生锁鼠验收。
+下面的 `scripts/test-background.py` 只用 Python 3 标准库。它创建一次性的后台桌面，检查运行位置，再在里面启动无头浏览器。没有切换到该桌面的操作。测试结束后释放桌面。Windows 优先用用户目录下的 `.codex/pointer-guard/run.cjs`。该文件缺失时，仅单测 `tests/browser/workshop.spec.ts` 或 `--album` 可使用随仓库提供的 `scripts/guard-workshop.mjs`。两种方式都会为临时浏览器上下文注入模拟指针锁，并在空白页验证。缺少保护或隔离失败时停止画面测试，不把模拟结果计为原生锁鼠验收。
 
 
 ```powershell

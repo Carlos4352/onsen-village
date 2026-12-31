@@ -93,9 +93,16 @@ def inside():
     else:
         task = ['node_modules/@playwright/test/cli.js', 'test', '--reporter=line', *args]
     guard = Path.home() / '.codex' / 'pointer-guard' / 'run.cjs'
-    if not guard.is_file():
+    os.environ.pop('BOR_WORKSHOP_POINTER', None)
+    if guard.is_file():
+        task.insert(0, str(guard))
+    elif args == ['--album'] or (args[:1] == ['tests/browser/workshop.spec.ts']
+                                and all(a.startswith('--output=') for a in args[1:])):
+        # 这两个入口在打开内容前逐上下文安装、校验独立的模拟锁。未接入的测试仍停止。
+        os.environ['BOR_WORKSHOP_POINTER'] = 'simulated'
+    else:
         raise SystemExit('未找到模拟指针保护入口，已停止浏览器验收。')
-    return subprocess.call(['node.exe', str(guard), *task], stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr,
+    return subprocess.call(['node.exe', *task], stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr,
                            creationflags=subprocess.CREATE_NO_WINDOW)
 
 

@@ -86,7 +86,7 @@ it('拒绝重复编号、过期的代码定位与缺失的文件', () => {
 it('公开检出要求运行模型与烘焙链完整，离线模型库一旦安装就整组核对', async () => {
   const root = mkdtempSync(join(tmpdir(), 'onsen-art-offline-'))
   try {
-    for (const path of ['src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'docs/gameplay/workshop-3d', 'art-source/ground-template.blend',
+    for (const path of ['src', '开始游戏.html', 'public', 'docs/3d-asset-list.md', 'docs/gameplay/workshop-3d', 'art-source/workshop', 'art-source/ground-template.blend',
       'art-source/lamp-high.glb', 'art-source/desk-high.glb',
       'art-source/quad_template.py', 'art-source/duo-corner.mjs', 'art-source/bake-tiles.mjs', 'art-source/tile-glb.mjs', 'art-source/tile-materials.mjs'])
       await cp(path, join(root, path), { recursive: true })
