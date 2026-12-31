@@ -118,7 +118,9 @@ export function springFieldHud(backend:string,read:Rubbing){
     write(notice,text)
   }
   let tool:FieldTool='dig',speed=1
-  function refresh(game:SpringSession,nextTool=tool,nextSpeed=speed){
+  function refresh(game:SpringSession,nextTool=tool,nextSpeed=speed,guide?:'channel'|'survey'){
+    const channel=guide==='channel'
+    attr(root,'guide',guide??'')
     tool=nextTool
     speed=nextSpeed
     report(game.view)
@@ -128,12 +130,12 @@ export function springFieldHud(backend:string,read:Rubbing){
       spring:deep?'deep':'shallow',tool,speed,bucket:Math.round(game.view.bucket),
       count:game.searching?0:rocks.length,strokes:game.searching?0:strokes,partial:v.partial!==undefined,
       marked:game.searching?'':rocks.find(r=>r.id===marked)?.cap??''})
-    const [title,hint]=game.searching&&tool!=='rod'?
+    const [title,hint]=channel?['沿小旗挖沟','按 R 对准、E 走近，再按 F 挖一格。尺印和已揭开的土都保留。']:game.searching&&tool!=='rod'?
       ['暖雾泉的水路',tool==='dig'?'挖沟、回填都可以继续。按 Q 取出寻龙尺，再找赤晶泉。':'走近施工，按 Q 换铲，再按一次 Q 取出寻龙尺。']:objective(game)
     write(el('.sf-location'),'潮见岛　/　'+(deep?'深层 · 赤晶泉':'浅层 · 暖雾泉'))
     write(el('h1'),first?title:'探泉地形图')
     write(el('.sf-rule'),first?hint:game.opened?'按 N 拖画水沟，回地面逐格挖。按 J 拖动铺桥，K 在沟边安闸。':'按 M 回到第一人称，走近再动手。')
-    progress.hidden=!first||stage==='search'
+    progress.hidden=!first||stage==='search'||channel
     const opened=stage==='flowing',opening=stage==='opening'
     const n=opening?strokes:rocks.length,total=opening?3:s.total
     write(el('.sf-progress span'),opened?(s.firstTry?'一签定泉':'开泉成功'):opening?'开凿':'揭土')
@@ -142,7 +144,7 @@ export function springFieldHud(backend:string,read:Rubbing){
     attr(tech,'ready',!!v.points)
     write(tech.querySelector('span')!,v.points?'科技树　+1':v.unlocked?'手记':'科技树')
     write(map.querySelector('span')!,first?'俯视':'回到地面')
-    const compare=stage==='choose'&&first&&tool==='dig'
+    const compare=stage==='choose'&&first&&tool==='dig'&&!channel
     caps.hidden=!compare
     caps.innerHTML=compare?'<header>岩盖拓印<small>选盖后走近插签</small></header>'+game.caps.map((r,i)=>{
       const [a,b]=evidence(r)
@@ -155,7 +157,8 @@ export function springFieldHud(backend:string,read:Rubbing){
     }
     rod.hidden=!first||tool!=='rod'
     let actions=''
-    if(first&&tool==='rod')actions=button('aim','R','顺着尺尖')+button('work','F','探定泉脉')+button('dig','Q','换铲')
+    if(channel)actions=button('go','E','走近')+button('aim','R','对准')+button('work','F','挖沟')+button('fill','B','回填')
+    else if(first&&tool==='rod')actions=button('aim','R','顺着尺尖')+button('work','F','探定泉脉')+button('dig','Q','换铲')
     else if(game.opened&&(!first||opened||game.searching||tool!=='dig')){
       if(first)actions=button('dig','Q',game.searching&&tool==='dig'?'换寻龙尺':'铲子')+button('fill','B','回填')+button('bucket','V','木桶')
       else actions=button('map','M','回到地面')+button('sketch','N','画沟线')
@@ -169,6 +172,7 @@ export function springFieldHud(backend:string,read:Rubbing){
       }else actions+=button('work','F',opening?title:v.partial!==undefined?'挖硬泥':rocks.length?'揭土':'揭草皮')
       if(!opening&&(game.view.holes.length||v.partial!==undefined))actions+=button('fill','B','回填')
     }
+    if(guide)actions+=button('sketch','N',channel?'回探泉':'跟沟线')
     tools.innerHTML=actions
     if(!game.searching||tool!=='dig')tools.querySelector('[data-do="'+tool+'"]')?.setAttribute('aria-pressed','true')
     labels.length=0
@@ -242,7 +246,7 @@ export function springFieldHud(backend:string,read:Rubbing){
       }
       if(rock?.cap&&s.stage==='dig'&&hover!==focus&&notice.hidden)text=rock.cap+'盖　·　'+evidence(rock).join('　·　')
     }
-    if(game.opened&&(s.stage==='flowing'||tool!=='dig'||!first)){
+    if(game.opened&&(s.stage==='flowing'||tool!=='dig'||!first||workHint)){
       const cell=game.view.waterway?.cells.find(c=>c.id===hover)
       const amount=cell?displayLiters(cell.liters)+' 升 · '+cell.temperatureC.toFixed(1)+' ℃':''
       const bucket=game.view.bucket

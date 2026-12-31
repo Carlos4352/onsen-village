@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest'
 import {terraceConfig} from '../src/content/load'
-import {SpringField} from '../src/domain/springDiscovery/field'
+import {SpringSession} from '../src/application/springSession'
+import {ChannelSketch} from '../src/app/waterTools'
 import {coastGrid} from '../src/domain/dualIsland'
 import {islandRelief} from '../src/domain/coastElevation'
 import {Watercourse,type WaterView} from '../src/domain/watercourse'
@@ -71,7 +72,19 @@ describe('shared-edge spring water',()=>{
     const saved=flood.stored
     w.terrain(holes,[source])
     expect(w.snapshot().stored).toBeGreaterThanOrEqual(saved-5-.00001)
-    expect(step(w,720).flooded).toEqual([])
+    expect(w.snapshot().receding).toBe(false)
+    let sawRetreat=false
+    for(let n=0;n<32;n++){
+      const current=step(w)
+      if(current.receding){
+        expect(current.alert).toBe('flood')
+        sawRetreat=true
+      }
+    }
+    expect(sawRetreat).toBe(true)
+    const dry=step(w,688)
+    expect(dry.flooded).toEqual([])
+    expect(dry.receding).toBe(false)
     expect(grid.survey[0].i).toBe(source.id)
   })
   it('snaps both sides to the same shared gate and closes a complete sea mouth',()=>{
@@ -183,13 +196,20 @@ describe('shared-edge spring water',()=>{
 const sweep=Number(process.env.SPRING_FLOW_SEEDS)
 if(sweep)it('drains a hand-dug example from each revealed shallow vent, then leaves at least eight centimeters',()=>{
   for(let seed=0;seed<sweep;seed++){
-    const grid=coastGrid(seed,terraceConfig.coast.grid),field=new SpringField(grid,{manualDrainage:true})
-    const {elevations,ramps}=islandRelief(grid)
-    for(let i=0;i<9;i++){
-      const id=field.snapshot().shallow.frontier[0]
-      expect(field.act({type:'reveal',id}).ok).toBe(true)
+    const game=new SpringSession(terraceConfig,seed)
+    const {grid,elevations,ramps}=game.view
+    const walk=(id:number)=>{
+      expect(game.approach(id).ok).toBe(true)
+      for(let step=0;step<300&&game.moving;step++)game.advance((seed%5+1)*.085)
+      expect(game.reachable(id),'地图 '+seed+' 走近 P'+id).toBe(true)
+      return id
     }
-    const lid=field.snapshot().shallow.rocks.find(r=>r.cap&&r.warm&&r.connection==='joined')!
+    for(let i=0;i<9;i++)expect(game.act('reveal',walk(game.goal!)).ok).toBe(true)
+    const lid=game.caps.find(r=>r.warm&&r.connection==='joined')!
+    game.select(lid.id)
+    walk(lid.id)
+    for(const action of ['mark','confirm','open','open','open'] as const)
+      expect(game.act(action,lid.id).ok).toBe(true)
     const back=new Map([[lid.id,-1]])
     let mouth=-1
     for(const [i] of back){
@@ -201,6 +221,26 @@ if(sweep)it('drains a hand-dug example from each revealed shallow vent, then lea
     expect(mouth,'地图 '+seed+' 需要存在可挖至海岸的平地').toBeGreaterThanOrEqual(0)
     const holes:{i:number;height:number}[]=[]
     for(let i=mouth;i!==-1;i=back.get(i)!)holes.push({i,height:-.25})
+    const sketch=new ChannelSketch()
+    game.setMode('map')
+    sketch.start(game.tile(lid.id))
+    for(const {i} of holes.slice().reverse())sketch.drag(game.view,game.tile(i))
+    const before=game.view
+    expect(sketch.commit(before)).toContain('已画到海岸')
+    expect(game.view).toBe(before)
+    sketch.leave()
+    game.setMode('first')
+    while(sketch.next!==undefined){
+      const left=sketch.ids.length
+      expect(game.act('reveal',walk(sketch.next)).ok).toBe(true)
+      sketch.trim(game.view)
+      expect(sketch.ids).toHaveLength(left-1)
+      game.step()
+    }
+    expect(game.view.waterway!.connected).toEqual([lid.id])
+
+    // Isolate the same route without side storage to measure free discharge
+    // and then switch the inlet off for the retention check.
     const source={id:lid.id,temperatureC:41,flowLPerTick:32},w=new Watercourse(grid,elevations)
     w.terrain(holes,[source])
     const v=step(w,340)
@@ -215,4 +255,4 @@ if(sweep)it('drains a hand-dug example from each revealed shallow vent, then lea
     expect(reserve.liters/grid.cells[lid.id].area,'地图 '+seed+' 的停泉底水').toBeGreaterThanOrEqual(79.99)
     expect(left.cells.every(c=>c.temperatureC===41)).toBe(true)
   }
-},180000)
+},Math.max(180000,sweep*600))

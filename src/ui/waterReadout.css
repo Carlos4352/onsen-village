@@ -9,9 +9,9 @@
 .water-readout>small{display:block;font-size:12px;line-height:1.5;letter-spacing:0;color:inherit}
 .co-game .co-guide .water-readout{--flow:#186861;--track:#24473823}
 .water-readout[data-alert=rising]{--flow:#fcda88}
-.water-readout[data-alert=flood]{--flow:#ffb186}
+.water-readout[data-alert=flood]:not([data-receding=true]){--flow:#ffb186}
 .co-game .co-guide .water-readout[data-alert=rising]{--flow:#9d5c0e}
-.co-game .co-guide .water-readout[data-alert=flood]{--flow:#a43e20}
+.co-game .co-guide .water-readout[data-alert=flood]:not([data-receding=true]){--flow:#a43e20}
 @media(max-height:680px),(max-width:900px){
   .water-readout{margin-top:6px;padding-top:5px;font-size:12px}
   .water-readout>i{margin:4px 0}
