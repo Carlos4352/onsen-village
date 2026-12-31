@@ -91,14 +91,10 @@
     nav .icon { color: var(--rust) }
     nav .featured { background: #ecf0df }
     nav [aria-labelledby="bath-title"] { background: #e3f1ec }
+    nav [aria-labelledby="workshop-title"] { background: #faebd5 }
     @media (min-width: 821px) {
       nav a { grid-column: span 2 }
-      nav .featured { grid-column: span 3 }
-    }
-    @media (min-width: 1000px) {
-      nav .featured { grid-template-columns: auto auto 1fr auto; align-content: center }
-      nav .featured small { grid-column: 3; grid-row: 1; margin-left: 4px }
-      nav .featured .arrow { grid-column: 4; grid-row: 1 }
+      nav a:nth-last-child(-n+2) { grid-column: span 3 }
     }
     nav strong { font-size: 18px; letter-spacing: .035em }
     nav small { grid-column: 1 / -1; font-size: 14px; color: #42594e; text-wrap: balance }
@@ -279,6 +275,13 @@
             <strong id="bath-title">清池换水</strong><span class="arrow" aria-hidden="true">→</span>
             <small id="bath-text">按 W 入池泡汤，回到岸边排水刷洗。</small>
           </a>
+          <a data-game href="./?preview=workshop" class="featured" data-local="./本地交付/池畔手作.html" aria-labelledby="workshop-title" aria-describedby="workshop-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 7c2-2-2-3 0-5m5 5c2-2-2-3 0-5M3 10h14v2a7 7 0 0 1-14 0ZM17 11h2a2.5 2.5 0 0 1 0 5h-3M3 21h15"/>
+            </svg>
+            <strong id="workshop-title">池畔手作</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="workshop-text">接四张单，收菜、倒茶、烤团子、调汤。</small>
+          </a>
           <a id="spring" href="./src/app/springLab/index.html" aria-labelledby="spring-title" aria-describedby="spring-text">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 16c0-3 3-5 9-5s9 2 9 5-3 5-9 5-9-2-9-5Zm4 0q5 3 10 0M8 8c2-2-2-3 0-5m4 5c2-2-2-4 0-7m4 7c2-2-2-3 0-5"/>
@@ -313,13 +316,6 @@
             </svg>
             <strong id="camera-title">池畔试镜</strong><span class="arrow" aria-hidden="true">→</span>
             <small id="camera-text">按 M 切换第一人称和俯视，看看同池两位灵客各有什么心愿。</small>
-          </a>
-          <a data-game href="./?preview=workshop" aria-labelledby="workshop-title" aria-describedby="workshop-text">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 7c2-2-2-3 0-5m5 5c2-2-2-3 0-5M3 10h14v2a7 7 0 0 1-14 0ZM17 11h2a2.5 2.5 0 0 1 0 5h-3M3 21h15"/>
-            </svg>
-            <strong id="workshop-title">池畔手作</strong><span class="arrow" aria-hidden="true">→</span>
-            <small id="workshop-text">接四张单，拖杯倒茶、蘸酱烤串、转杵调汤。</small>
           </a>
         </nav>
       </section>

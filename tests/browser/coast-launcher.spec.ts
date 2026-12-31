@@ -53,6 +53,35 @@ for(const mode of ['离线','网页'])test(mode+'首页直达清池换水，第�
   expect(errors).toEqual([]);
 });
 
+for(const mode of ['离线','网页'])test(mode+'游玩首页首排直达池畔手作，显示四张客单',async({page,context},info)=>{
+  const offline=mode==='离线';
+  const backend=offline?'webgl2':'auto';
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  if(offline){
+    await context.setOffline(true);
+    page.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url());});
+  }
+  const base=offline?file(local?'index.html':'dist/index.html'):'./开始游戏.html';
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto(base+'?backend='+backend+'&quality=low&view=map&seed=9');
+  const menu=page.getByRole('navigation',{name:'选择试玩场景'});
+  const link=menu.getByRole('link',{name:'池畔手作',exact:true});
+  await expect(link).toBeInViewport();
+  expect((await link.boundingBox())?.y).toBe((await menu.getByRole('link',{name:'探泉实地试玩'}).boundingBox())?.y);
+  const target=new URL(await link.evaluate(el=>(el as HTMLAnchorElement).href));
+  const path=offline?file(local?'本地交付/池畔手作.html':'dist/onsen.html'):new URL('./',page.url()).href;
+  expect(target.pathname).toBe(new URL(path).pathname);
+  expect(Object.fromEntries(target.searchParams)).toEqual({preview:'workshop',backend,quality:'low'});
+  await page.screenshot({path:info.outputPath('workshop-launcher.png'),fullPage:true});
+  await link.click();
+  await expect(page.locator('.ws-ticket')).toHaveCount(4,{timeout:45000});
+  await expect(page.locator('.ws')).toHaveAttribute('data-goal','garden');
+  if(offline)await expect(page.locator('.ws')).toHaveAttribute('data-backend','webgl2');
+  console.log(mode+'池畔手作',await page.locator('.ws').getAttribute('data-backend'));
+  expect(errors).toEqual([]);
+});
+
 test('离线开始页进入高差图初次开张，第一人称接待首客后回到独立经营新局',async({page,context},info)=>{
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));

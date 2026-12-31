@@ -134,16 +134,16 @@
 | 庭院装饰目录 `gardenMenu` | 海岛 | 已接入 | 7 选择装饰，Q 旋转。 | [coastGarden.ts L6](../../src/ui/coastGarden.ts#L6) | 项目源码 |
 | 清池换水操作提示 `bath_guide` | 海岛 | 已接入 | 高差试玩中按检修阶段显示梯口、剩余笔数、水量和开门条件。 | [coastCare.ts L19](../../src/ui/coastCare.ts#L19) | 项目源码 |
 | 公共字体与加载页 `base` | 共用 | 已接入 | 使用系统中文字体回退，不分发字体文件。 | [style.css L1](../../src/app/style.css#L1) | 项目源码 |
-| 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L192](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L192) | 项目源码 |
-| 清池换水入口 `ui.bath-launch` | 启动页 | 已接入 | 原创线描池刷与水纹图标。直接进入台地红牌池，可走入温泉、刷洗和换水。 | [开始游戏.html L279](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L279) | 项目源码 |
-| 台地漫游入口 `ui.height-launch` | 启动页 | 已接入 | 山峰与等高线图标，打开地图 1 的台地全景。 | [开始游戏.html L289](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L289) | 项目源码 |
-| 围岩探泉入口 `ui.spring-launch` | 启动页 | 已接入 | 打开独立的揭土、定眼与开泉练习。 | [开始游戏.html L286](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L286) | 项目源码 |
+| 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L188](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L188) | 项目源码 |
+| 清池换水入口 `ui.bath-launch` | 启动页 | 已接入 | 原创线描池刷与水纹图标。直接进入台地红牌池，可走入温泉、刷洗和换水。 | [开始游戏.html L275](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L275) | 项目源码 |
+| 台地漫游入口 `ui.height-launch` | 启动页 | 已接入 | 山峰与等高线图标，打开地图 1 的台地全景。 | [开始游戏.html L292](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L292) | 项目源码 |
+| 围岩探泉入口 `ui.spring-launch` | 启动页 | 已接入 | 打开独立的揭土、定眼与开泉练习。 | [开始游戏.html L289](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L289) | 项目源码 |
 | 海岛操作面板与手记 `hud` | 海岛 | 已接入 | 工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。 | [coastHud.ts L79](../../src/ui/coastHud.ts#L79) | 项目源码 |
 | 海岛界面样式 `coast_style` | 海岛 | 已接入 | 改 .co- 系列选择器，检查俯视和第一人称。 | [coast.css L1](../../src/ui/coast.css#L1) | 项目源码 |
 | 主格工坊示意图 `grid` | 工坊 | 已接入 | 第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。 | [gridLab.ts L74](../../src/app/gridLab.ts#L74) | 项目源码 |
 | 对偶试铺与扇区图 `dual` | 工坊 | 已接入 | 第 5 步切材料、点交点检查扇区。 | [dualLab.ts L33](../../src/app/dualLab.ts#L33) | 项目源码 |
 | 工坊界面样式 `grid_style` | 工坊 | 已接入 | 调整图例、试铺面板和图形样式。 | [gridLab.css L1](../../src/app/gridLab.css#L1) | 项目源码 |
-| 探泉实地试玩入口 `field.launch` | 启动页 | 已接入 | 双杆原创线图标。进入潮见岛第一人称探泉。 | [开始游戏.html L272](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L272) | 项目源码 |
+| 探泉实地试玩入口 `field.launch` | 启动页 | 已接入 | 双杆原创线图标。进入潮见岛第一人称探泉。 | [开始游戏.html L268](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L268) | 项目源码 |
 | 探泉目标与岩盖拓印 `field.hud` | 探泉实地试玩 | 已接入 | 松、竹、石拓印与板岩共用凹痕深度。站姿只在手记里对照证据，位置标牌只在地图出现。 | [springFieldHud.ts L6](../../src/ui/springFieldHud.ts#L6) | 项目源码 |
 | 站姿探泉界面样式 `field.style` | 探泉实地试玩 | 已接入 | 站姿保留准星、手持物和操作提示。H 键可以隐藏或恢复整套界面。 | [springField.css L1](../../src/ui/springField.css#L1) | 项目源码 |
 | 围岩探泉入口与操作 `spring.entry` | 围岩探泉试玩 | 已接入 | 双击围岩探泉，按阶段绘制原位地块、手记和动作。 | [main.ts L38](../../src/app/springLab/main.ts#L38) | 项目源码 |
@@ -218,7 +218,7 @@
 
 | 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
 |---|---|---|---|---|---|
-| 池畔手作入口茶杯 `workshop.entry` | 启动页 | 已接入 | 开始页的池畔手作入口。 | [开始游戏.html L317](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L317) | 项目源码 |
+| 池畔手作入口茶杯 `workshop.entry` | 启动页 | 已接入 | 开始页的池畔手作入口。 | [开始游戏.html L278](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L278) | 项目源码 |
 | 摊前与入浴路 `workshop.yard` | 池畔手作试玩 | 已接入 | 地图 1 摆四处工位，用庭院原件和短路连接药圃与摊位。 | [workshopScene.ts L8](../../src/app/workshopScene.ts#L8) | 项目源码 |
 | 客人订单与工位指引 `workshop.hud` | 池畔手作试玩 | 已接入 | 四张订单、手绘 SVG 品类图标、交付状态、库存和收款。 | [workshopHud.ts L50](../../src/ui/workshopHud.ts#L50) | 项目源码 |
 | 手作操作 `workshop.controls` | 池畔手作试玩 | 已接入 | 图册和试玩共用的操作、材料和反馈文字。 | [workshopControls.ts L14](../../src/ui/workshopControls.ts#L14) | 项目源码 |

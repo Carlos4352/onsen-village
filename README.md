@@ -12,7 +12,7 @@
 
 **[开始游戏](https://carlos4352.github.io/onsen-village/开始游戏.html)**　进入海岛继续经营，或任选一个场景直接试玩。想看新版草地、木梯和石阶，可以先选「双池搬水」。
 
-**想试种植和手作**　双击 `本地交付/池畔手作.html`，或者在开始页选「池畔手作」。先按 E 走到药圃，停下按 F，点竹篮收菜。点上方四张客单带路，拖杯倒茶、蘸酱刷团子、转杵调汤，做好后再点客单收钱。[试玩步骤和后续接口](docs/gameplay/workshop-3d/systems.md)
+**想试种植和手作**　双击 [index.html](index.html)，在「独立试玩」第一排点「池畔手作」。也可以直接打开 `本地交付/池畔手作.html`。先按 E 走到药圃，停下按 F，点竹篮收菜。点上方四张客单带路，拖杯倒茶、蘸酱刷团子、转杵调汤，做好后再点客单收钱。[试玩步骤和后续接口](docs/gameplay/workshop-3d/systems.md)
 
 **[下一版玩法总案与系统关系](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [旧版探泉三案](docs/gameplay/spring-discovery/prototype.html) · [旧版手作小样](docs/gameplay/onsen-workshop.html)。这些是策划提案和早期小样。HTML 可下载后双击打开。
 
