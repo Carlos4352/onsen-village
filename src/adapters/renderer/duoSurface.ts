@@ -87,11 +87,14 @@ export class DuoSurface {
   private tint=({h:flat,tint,slope}:Place)=>(p:Vec2)=>{
     // A bent strip creates new points outside the original corner table.
     // Its cap must reuse that exact colour even at a mixed-material join.
+    const v=1+.047*Math.sin(p.x*1.56+p.z*.94)+.037*Math.sin(p.z*2.42-p.x*.65+Math.sin(p.x*2.1));
+    // A slope and a cut touch at a single point, not along an edge.
+    // Their separate normal frames must keep their own grass/soil colours.
+    if(slope?.isContact(p))return tint.clone().multiplyScalar(v);
     const h=slope?.height(p)??flat;
     const swatches=this.colors.get(p),color=swatches?.get(h)?.tint??tint;
     if(!swatches)this.colors.set(p,new Map([[h,{tint,n:1}]]));
     else if(!swatches.has(h))swatches.set(h,{tint,n:1});
-    const v=1+.047*Math.sin(p.x*1.56+p.z*.94)+.037*Math.sin(p.z*2.42-p.x*.65+Math.sin(p.x*2.1));
     return color.clone().multiplyScalar(v);
   };
 
@@ -254,13 +257,29 @@ export class DuoSurface {
     }
   }
 
-  /** Work in unmerged fan sectors next to a ramp. The two complete mouths
-   * stay flush with the landings, and each flank meets one exact C–M edge.
-   * Neighbouring flat strips keep their ordinary model port at M. */
+  /** A cliff continuing through a landing shares one full section at C.
+   * Its upper crease stays on the high spoke, at the exact landing height. */
+  private through(w:Wedge[],h:number[],c:Vec2){
+    if(!h.every(isLand)||new Set(h).size!==2)return;
+    const top=Math.max(...h),base=Math.min(...h);
+    const i=w.findIndex((_,i)=>h[i]===top&&h[next(i,4)]===base);
+    const j=(i+2)%4;
+    if(i<0||h[j]!==base||h[next(j,4)]!==top)return;
+    const high=start(w[i]),inset=Math.min(.068,.28*(top-base),gap(c,high)*.25);
+    // A dug landing can make the two *upper* quadrants meet only
+    // at the endpoint. In that case there is no level spoke to trim.
+    const ramp=w[i].slope??w[next(j,4)].slope;
+    if(ramp&&ramp.height(high)!==top)return;
+    const rim=offset(c,unit(sub(high,c)),inset);
+    return {...port(c,delta(end(w[i]),end(w[j]))),width:.85,grade:{top,base,rim}};
+  }
+
+  /** Unmerged sectors keep both ramp mouths and finish boundaries intact. */
   private rampJunction(w:Wedge[],c:Vec2,salt:number){
     const core=w.map(()=>[c]);
     const index=Math.max(0,w.findIndex(q=>q.slope));
     const h=w.map(q=>q.slope?.height(c)??q.h);
+    const shared=this.through(w,h,c);
     // When two opposite digs meet here, four walls cannot share the same
     // vertical segment. Split the contact on the side opposite the slope,
     // leaving a short passage between the two other flat sectors.
@@ -269,36 +288,90 @@ export class DuoSurface {
       const pivot=(index+2)%4,before=(index+1)%4,after=(index+3)%4;
       const tip=offset(c,sub(w[pivot].q.center,c),.13);
       core[pivot]=[tip];core[before]=[tip,c];core[after]=[c,tip];
-      if(h[before]>h[after])this.edge.flank(tip,c,h[before],h[before],h[after],h[after],{tint:this.tint(w[before])});
-      if(h[after]>h[before])this.edge.flank(c,tip,h[after],h[after],h[before],h[before],{tint:this.tint(w[after])});
+      if(h[before]!==h[after]){
+        const higher=h[before]>h[after],owner=w[higher?before:after];
+        const [a,b]=higher?[tip,c]:[c,tip],run=delta(a,b);
+        this.edge.draw([port(a,run,true),port(b,run,true)],owner.h,Math.min(h[before],h[after]),owner.grass,this.tint(owner),salt);
+      }
     }
-    for(const [i,left] of w.entries()){
+    const rounded=this.turn(w,h,c,core,salt);
+    if(!rounded)for(const [i,left] of w.entries()){
       const j=next(i,4),right=w[j],at=core[i][0];
       if(!isLand(left.h)||!isLand(right.h))continue;
       if(left.slope||right.slope){
         const m=end(left);
         const l=left.slope?.height(m)??left.h,r=right.slope?.height(m)??right.h,owner=l>r?left:right;
-        // A dug bank may be above the slope at M but below it at C.
-        // Sample the actual upper deck at every vertex, including pins.
-        const a=this.tint(left),b=this.tint(right);
-        const lip={port:owner.grass&&Math.abs(l-r)>.02?this.port(owner,l>r):undefined,
-          tint:(p:Vec2)=>(left.slope?.height(p)??left.h)>(right.slope?.height(p)??right.h)?a(p):b(p)};
-        const cut=left.slope?left.slope.join(this.edge,m,at,right.h,lip):right.slope!.join(this.edge,at,m,left.h,lip);
-        if(cut){core[i].unshift(cut);core[j].push(cut);}
+        const [ramp,flat]=left.slope?[left,right]:[right,left];
+        const {slope,bank}=ramp.slope!.join(this.edge,m,at,!!left.slope,this.port(owner,l>r),h[i]!==h[j]?shared:undefined,
+          this.tint(ramp),{floor:flat.h,grass:flat.grass,tint:this.tint(flat)});
+        const [a,b]=left.slope?[slope,bank]:[bank,slope];
+        left.outer[left.outer.length-1]=a[0];right.outer[0]=b[0];
+        core[i].unshift(...a.slice(1,-1));core[j].push(...b.slice(1,-1).reverse());
       }else if(left.h!==right.h){
         const out=left.h>right.h,owner=out?left:right,p=this.port(owner,out);
-        const tip=port(at,out?delta(p.at,at):delta(at,p.at),true);
+        const tip=shared??port(at,out?delta(p.at,at):delta(at,p.at),true);
         const rim=this.edge.draw(out?[p,tip]:[tip,p],owner.h,Math.min(left.h,right.h),owner.grass,this.tint(owner),salt);
         owner.outer[out?owner.outer.length-1:0]=rim.upper[out?0:1];
       }
     }
     for(const [i,q] of w.entries()){
       if(!isLand(q.h))continue;
+      const split=core[i].indexOf(c)+1;
+      if(shared&&h[i]===shared.grade.top)core[i][split-1]=shared.grade.rim;
       const rim=[q.outer.at(-1)!,...core[i],q.outer[0]];
       if(q.slope)q.slope.cap(this.deck,rim,this.tint(q));
       else this.cap([...q.outer,...core[i]],q);
-      this.record([q],rim,Math.max(1,rim.indexOf(c)));
+      this.record([q],rim,rounded&&!split?undefined:Math.max(1,split));
     }
+  }
+
+  /** One isolated high or low quadrant at the end of the pass. The
+   * opposite terrace is continuous, so one six-station bend can replace
+   * the two straight walls pinching out at the same corner. */
+  private turn(w:Wedge[],h:number[],c:Vec2,core:Vec2[][],salt:number){
+    if(!h.every(isLand)||new Set(h).size!==2)return;
+    const top=Math.max(...h),base=Math.min(...h);
+    const lone=h.findIndex(v=>h.indexOf(v)===h.lastIndexOf(v));
+    if(lone<0||w[lone].slope||w.some((q,i)=>i!==lone&&!q.grass))return;
+    const before=(lone+3)%4,after=next(lone,4),raised=h[lone]===base;
+    const first=w[raised?before:lone],last=w[raised?after:lone];
+    const ramp=w[after].slope?w[after]:w[before],slope=ramp.slope;
+    if(!slope)return;
+    const fromStart=ramp===w[raised?before:after];
+    if(slope.height(ramp===w[after]?end(ramp):start(ramp))!==slope.height(c))return;
+    // A pit floor may pass through the slope before reaching the bend.
+    // Trim the bend to that precise cut and extend both rims back to M.
+    const bank=w[lone],m=fromStart?end(first):start(last);
+    const cut=slope.crossing(m,c,bank.h);
+    const a=cut&&fromStart?port(cut,delta(cut,c),true):this.port(first,true);
+    const b=cut&&!fromStart?port(cut,delta(c,cut),true):this.port(last,false);
+    const rails=fitBend(a,c,b,.26);
+    if(rails.length!==6)return;
+    const tint=this.tint(ramp);
+    const rim=slope.bend(this.edge,this.deck,c,rails,fromStart,raised,top,base,
+      tint,this.tint(fromStart?last:first),raised||bank.grass,salt);
+    if(!rim)return;
+    const single=raised?rim.lower.reverse():rim.upper;
+    const pair=raised?rim.upper.reverse():rim.lower;
+    core[after].push(pair[1]);core[before].unshift(pair.at(-2)!);
+    if(cut){
+      const extra=slope.join(this.edge,m,cut,fromStart===raised,this.port(raised?bank:ramp,!fromStart),
+        undefined,tint,{floor:bank.h,grass:bank.grass,tint:this.tint(bank)});
+      if(ramp===w[after]){
+        single.unshift(...extra.bank.slice(0,-1));
+        core[after].push(...extra.slope.slice(1).reverse());pair[0]=extra.slope[0];
+      }else{
+        single.push(...extra.bank.slice(0,-1).reverse());
+        core[before].unshift(...extra.slope.slice(1));pair[pair.length-1]=extra.slope[0];
+      }
+    }
+    const owner=bank.outer;
+    owner[owner.length-1]=single[0];owner[0]=single.at(-1)!;
+    core[lone]=single.slice(1,-1);
+    w[after].outer[0]=pair[0];
+    const tail=w[before].outer;
+    tail[tail.length-1]=pair.at(-1)!;
+    return true;
   }
 
   private junction(tile:DualTile){

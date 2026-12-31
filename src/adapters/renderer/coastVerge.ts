@@ -79,11 +79,11 @@ export class LawnDetail {
     };
     const blend=new Float32Array(pos.count);
     for(let i=0;i<pos.count;i++)blend[i]=wash(pos,rgb,i);
-    // Some meadow triangles belong to the reusable corner. Only the
-    // horizontal cap and its seam get the same wash as the adjoining deck.
+    // Top vertices share the deck's world-X tangent frame, including
+    // tilted shoulders. Wall rows use the opposite handedness.
     if(rim){
-      const points=rim.getAttribute('position'),colors=rim.getAttribute('color'),n=rim.getAttribute('normal');
-      for(let i=0;i<points.count;i++)if(n.getY(i)===1)wash(points,colors,i);
+      const points=rim.getAttribute('position'),colors=rim.getAttribute('color'),t=rim.getAttribute('tangent');
+      for(let i=0;i<points.count;i++)if(t.getW(i)<0)wash(points,colors,i);
       colors.needsUpdate=true;
     }
     if(!flags.length)return;
