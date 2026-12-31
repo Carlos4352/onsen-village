@@ -147,8 +147,9 @@ function make(s: State, cmd: string): State {
     const tea = teaInfo(s)
     if (!tea.canMake) return { ...s, message: tea.text }
     for(const i of tea.ingredients) stock[i]--
+    const cups=tea.ingredients.length===1?'两杯'+tea.name:tea.name+'各一杯'
     return { ...s, stock, tea: [], flavor: 0, cupFlavors:undefined, drinks: s.drinks + 2, spent: s.spent + tea.cost,
-      message: '分好了两杯茶，茶底花了 '+tea.cost+' 文。' }
+      message: '分好了'+cups+'，茶底花了 '+tea.cost+' 文。' }
   }
   if (cmd === 'makeDango') {
     if (s.heat.includes(0)) return { ...s, message: '两面都要烤一下。' }

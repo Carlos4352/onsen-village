@@ -1,4 +1,6 @@
 import {expect, test} from './guarded'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
 
 test.use({reducedMotion:'reduce'})
 type XY={x:number,y:number}
@@ -14,7 +16,7 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，提壶�
       sessionStorage.setItem('seeded','1')
     }
   },key)
-  const url=new URL(baseURL!)
+  const url=process.env.BOR_LOCAL_HTML==='1'?pathToFileURL(resolve('本地交付/池畔手作.html')):new URL(baseURL!)
   if(url.protocol==='file:') {
     await page.context().setOffline(true)
     page.on('request',r=>{if(/^https?:/.test(r.url())) errors.push(r.url())})
@@ -82,6 +84,25 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，提壶�
     }
   }
   const move=(pos:XY,steps=1)=>page.mouse.move(pos.x,pos.y,{steps})
+  async function interruptPour(resize:boolean){
+    const start=await locate('spout'),end=await locate('cup0')
+    await move(start)
+    await page.mouse.down()
+    try{
+      await move(end,5)
+      if(resize){
+        await page.setViewportSize({width:1280,height:720})
+        await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
+      }else{
+        // Only dispatch to this test window. Never change desktop focus.
+        await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+      }
+    }finally{await page.mouse.up()}
+    if(!resize)await hud.locator('.ws-resume').click()
+    await expect(part('cup0')).toContainText('2/3')
+    await expect(part('cup1')).toContainText('0/3')
+    await stock(3,3,0,0)
+  }
   let potShot=false
   async function drag(from:string,...to:string[]){
     const start=await locate(from)
@@ -145,12 +166,15 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，提壶�
   await expect(part('cup1')).toContainText('3/3')
   await button('undoTea').click()
   await press('Escape')
-  await press('f')
-  await expect(part('cup0')).toContainText('2/3')
-  await expect(part('cup1')).toContainText('0/3')
+  await press('v')
+  await enter('','tea')
+  const original=page.viewportSize()!
+  await interruptPour(false)
+  await interruptPour(true)
   await drag('spout','cup0')
   await button('makeTea').click()
   await stock(2,3,0,2)
+  await page.setViewportSize(original)
   await expect(hud.locator('.ws-made')).toContainText('左淡右浓')
   await expect(ticket(1)).toHaveAttribute('data-status','ready')
   await snap('04-分杯')
@@ -163,6 +187,7 @@ for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，提壶�
   await expect(part('cup0')).toContainText('0/3')
   await stock(2,3,0,2)
   await press('Escape')
+  await press('v')
   await enter('3','dango')
   for(const cmd of ['fire','flip','fire']) await hit(cmd)
   await noClick('brush','sauce0','sauce1','sauce2')

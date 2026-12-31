@@ -54,6 +54,39 @@ it('沿同高岸直接涉水，从另一边走出并原路返回，水位、客�
   expect(state()).toEqual(before);
 });
 
+it('营业时店主一直在水里，四位客人的积垢和回款与店主留在岸上时一致',()=>{
+  const reference=maintenanceScene(),journal=reference.save();
+  const opened=journal.actions.at(-1)!;
+  expect(opened.action).toMatchObject({tool:'brush',care:'open'});
+  const s=CoastSession.restore(maintenanceConfig,{...journal,tick:opened.tick});
+  s.setView('first');
+  const bank=s.position,door=s.view.pools[0].door!;
+  expect(s.view.paid).toBe(0);
+  expect(toward(s,s.view.grid.center(door.water))).toBe(true);
+  while(s.view.tick<journal.tick)s.step();
+  expect(s.inside?.maintenance).toMatchObject({plate:'red',actual:100,reserved:100});
+  expect(s.view.receipts).toEqual(reference.view.receipts);
+  expect(s.view.money).toEqual(reference.view.money);
+  expect(s.view.paid).toBe(4);
+  expect(toward(s,bank)).toBe(true);
+  expect(s.view.pools[0].maintenance).toEqual(reference.view.pools[0].maintenance);
+});
+
+it('同高岸边新建的药圃也阻挡上岸，回到空岸仍能走出',()=>{
+  const s=maintenanceScene(),{grid}=s.view,bank=s.position,water=s.view.pools[0].door!.water;
+  const plot=grid.cells[240].id;
+  expect(s.perform({tool:'project',order:{kind:'market',action:{kind:'buy',arg:'garden',id:plot.i}}}).ok).toBe(true);
+  expect(s.view.buildings).toContainEqual(plot);
+  expect(toward(s,grid.center(water))).toBe(true);
+  const actions=s.save().actions;
+  expect(toward(s,grid.center(plot))).toBe(false);
+  expect(s.inside).toBeDefined();
+  expect(grid.at(s.position)).toEqual(water);
+  expect(s.save().actions).toEqual(actions);
+  expect(toward(s,bank)).toBe(true);
+  expect(s.inside).toBeUndefined();
+});
+
 it('涉水存档可续走，坡道侧和低层断崖不能穿出，回梯口仍可按键离开',()=>{
   const s=maintenanceScene(),{grid}=s.view,p=s.view.pools[0],center=grid.center(p.door!.water);
   expect(toward(s,center)).toBe(true);

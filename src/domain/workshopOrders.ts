@@ -103,9 +103,10 @@ function dishes(round:number,book?:OrderBook) {
   if(!chosen || !acceptsDish(round,chosen)) return menu
   const i=Number(chosen.at(-1))
   if(chosen==='tray'){
-    const how='把月柚拖到左杯、风铃叶拖到右杯，前三口倒进左杯。'
-    menu[0]={...tea(0,'偏淡',true),how}
-    menu[1]={...tea(1,'偏浓',true),how}
+    // 两杯按人交单，补做一杯时仍要按分味配方备齐一壶的料。
+    const recipe={ingredients:[0,1],how:'把月柚拖到左杯、风铃叶拖到右杯，前三口倒进左杯。'}
+    menu[0]={...tea(0,'偏淡',true),...recipe}
+    menu[1]={...tea(1,'偏浓',true),...recipe}
   }else if(chosen==='brush'){
     menu[2]={kind:'dango',name:'双味团子',detail:'柚蜜、柚蜜、青叶',price:12,ingredients:[0,1],
       key:dangoKey([0,0,1],[1,1]),how:'两面金黄。先刷整串柚蜜，再选小刷蘸青叶酱，刷靠签柄的最后一颗。'}
@@ -216,8 +217,7 @@ export function orderGuide(book: OrderBook, s: State, station?: Station) {
   const open = book.tickets.filter(t=>t.status==='waiting')
   const focus = open.find(t=>t.id===book.selected) ?? open.at(0)
   const local = open.find(t=>t.dish.kind===station && t.id===book.selected) ?? open.find(t=>t.dish.kind===station)
-  const ingredients=focus?.dish.kind==='tea'?open.filter(t=>t.dish.kind==='tea').flatMap(t=>t.dish.ingredients):focus?.dish.ingredients
-  const missing = focus && ingredients?.find(i=>availableStock(s,focus.dish.kind,i)<=0)
+  const missing = focus && focus.dish.ingredients.find(i=>availableStock(s,focus.dish.kind,i)<=0)
   const ready = book.tickets.filter(t=>t.status==='ready')
   const goal: Station | 'done' = missing!==undefined ? 'garden' : focus?.dish.kind ?? ready.at(0)?.dish.kind ?? 'done'
   return {goal,focus,local,missing,ready,done:completed(book)}
@@ -235,11 +235,14 @@ export function previewMatch(book: OrderBook, s: State, station: Station) {
     if(h.canMake) keys=[soupKey(h.name)]
   }
   if(!keys.length) return
-  return book.tickets.filter(t=>{
-    if(t.status!=='waiting') return false
+  const waiting=book.tickets.filter(t=>t.status==='waiting' && t.dish.kind===station)
+  const matches=waiting.filter(t=>{
     const index=keys.indexOf(t.dish.key)
     if(index<0) return false
     keys.splice(index,1)
     return true
   })
+  // 同壶两杯共用一夹。只匹配其中一杯时仍要保住另一杯的料。
+  if(matches.length!==waiting.length && s.clips.some(c=>c.kind===station)) return []
+  return matches
 }
