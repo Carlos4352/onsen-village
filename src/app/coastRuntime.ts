@@ -79,7 +79,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const abort=new AbortController(),{signal}=abort;
   let mode=app.setView(terrain||overview&&!app.inside?'map':preview?'first':startMode(opts));
   let guide:Waypoint|undefined;
-  const ground=()=>app.view.elevations.length?surfaceY(app.view,grid.at(app.position),app.position):0;
+  const ground=()=>app.bathHeight??(app.view.elevations.length?surfaceY(app.view,grid.at(app.position),app.position):0);
   let eyeFloor=ground();
   const inland=app.view.elevations.length>0;
   const home=()=>mapHome(grid.width,grid.depth,app.position,ground(),inland);
@@ -96,6 +96,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   let yaw=initial.yaw,pitch=firstPoint||pond?initial.pitch:Math.max(initial.pitch,-.46);
   let decoration:DecorationId='lamp',turn=0;
   let fieldTool:CoastTool=washStart?'brush':pond?'bucket':'dig';
+  let shoreTool:CoastTool|undefined;
   let garden:GardenMode|undefined=mode==='map'?'idle':undefined,from:Tile|undefined;
   let tool:CoastTool=garden?'lamp':fieldTool,focus:Tile|undefined,hover:Hit|undefined;
   let delivery:string|undefined,leavingSpring=false;
@@ -239,7 +240,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     look.setPanel(next==='catalog'||cameraPanel.open||hud.dialog.open);
   }
   function use(next:CoastTool){
-    if(app.inside&&next!=='brush'){hud.message('检修中，请先从梯口上岸',true);return;}
+    if(app.inside&&next!=='brush'){hud.message('沿同高的平岸走出温泉，再换工具',true);return;}
     const denied=mode==='map'&&mapRestriction(next,terrain);
     if(denied){setGarden();hud.message(denied,true);return;}
     if(next==='lamp')setGarden(garden==='catalog'?undefined:'catalog');
@@ -269,6 +270,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
           }
         }
         if(a.tool==='brush'&&(a.care==='enter'||a.care==='exit')){
+          if(a.care==='exit'&&shoreTool){fieldTool=tool=shoreTool;shoreTool=undefined;}
           const to=waypoint(app.view,'brush',app.position,focus);
           if(to)({yaw,pitch}=aimHere(to.point,to.y));
         }
@@ -608,7 +610,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
         const target=pending.points[0],p=app.position,d=sub(target,p),length=gap(p,target);
         if(length<.001){pending.points.shift();continue;}
         const step=Math.min(.12,budget,length),next=offset(p,d,step/length);
-        if(!app.move(next.x,next.z)){
+        if(!app.move(next.x,next.z,false)){
           cancel();hud.message('路被挡住了，请换个位置走近',true);return;
         }
         budget-=step;
@@ -626,10 +628,26 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     }
     const dx=Math.cos(yaw)*r+Math.sin(yaw)*f,dz=Math.sin(yaw)*r-Math.cos(yaw)*f;
 
-    const distance=dt*(app.view.bucket?coastConfig.balance.water.bucketCarrySpeedMPerSecond:3.6)/Math.hypot(f,r);
-    for(let n=0;n<4;n++){
-      app.move(app.position.x+dx*distance/4,app.position.z);
-      app.move(app.position.x,app.position.z+dz*distance/4);
+    const was=app.inside;
+    const distance=dt*(was?1.3:app.view.bucket?coastConfig.balance.water.bucketCarrySpeedMPerSecond:3.6)/Math.hypot(f,r);
+    const steps=heights?Math.max(4,Math.ceil(distance/.08)):4;
+    for(let n=0;n<steps;n++){
+      app.move(app.position.x+dx*distance/steps,app.position.z);
+      app.move(app.position.x,app.position.z+dz*distance/steps);
+      if(heights&&!!was!==!!app.inside){
+        const entered=app.inside;
+        cancel();garden=undefined;from=undefined;
+        if(entered){
+          shoreTool=fieldTool;fieldTool=tool='brush';focus=entered.door?.water;
+          hud.message(entered.volume?'走进温泉 · WASD 涉水，沿平岸走出':
+            entered.maintenance?.remaining?'已走下池底 · R 对准污迹，E 走近':'走入空池 · 沿平岸走出');
+        }else{
+          fieldTool=tool=shoreTool??'brush';shoreTool=undefined;
+          hud.message(was?.maintenance?.remaining?'已上岸 · 保留刷洗进度':'已走上池岸');
+        }
+        save();dirty=true;
+        break;
+      }
     }
   }
   function draw(now:number) {

@@ -10,7 +10,7 @@
 
 [模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-176 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 116 · 制作工具 32 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
+177 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 117 · 制作工具 32 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
 
@@ -56,9 +56,10 @@
 | 桶内水面 `bucket_fill` | 海岛 | 已接入 | B07。显示实际水量，空桶隐藏，满桶液面高 0.28 米。 | [coastAttendant.ts L187](../../src/adapters/renderer/coastAttendant.ts#L187) | 项目源码 |
 | 实例材质与颜色缓存 `batch` | 海岛 | 已接入 | Batch 按几何合批，植被、庭石保留顶点色与法线，其余基础件使用平面着色。 | [coastAssets.ts L52](../../src/adapters/renderer/coastAssets.ts#L52) | 项目源码 |
 | 草地底色与地表材质 `grass` | 海岛 | 已接入 | 继承 ground 的底色、切线法线、遮蔽和粗糙度，地块叠加顶点色。 | [coastTerrain.ts L44](../../src/adapters/renderer/coastTerrain.ts#L44) | 项目源码 |
-| 翻牌、铜排栓和折叠梯 `bath_fittings` | 海岛 | 已接入 | 高差试玩沿 A05 与 A06 的梯口放置。按本池营业、开栓和排空状态翻牌、转动排水涡纹及展开检修梯。 | [coastMaintenance.ts L63](../../src/adapters/renderer/coastMaintenance.ts#L63) | 项目源码 |
-| 池底和弯墙矿垢 `bath_stains` | 海岛 | 已接入 | 手动排空后按实际污片层数显示。沿拟合内壁铺设，刷出浅纹后露出石面，最后一片靠近时闪边。 | [coastMaintenance.ts L110](../../src/adapters/renderer/coastMaintenance.ts#L110) | 项目源码 |
+| 翻牌、铜排栓和折叠梯 `bath_fittings` | 海岛 | 已接入 | 高差试玩沿 A05 与 A06 的梯口放置。按本池营业、开栓和排空状态翻牌、转动排水涡纹及展开检修梯。 | [coastMaintenance.ts L64](../../src/adapters/renderer/coastMaintenance.ts#L64) | 项目源码 |
+| 池底和弯墙矿垢 `bath_stains` | 海岛 | 已接入 | 手动排空后按实际污片层数显示。沿拟合内壁铺设，刷出浅纹后露出石面，最后一片靠近时闪边。 | [coastMaintenance.ts L111](../../src/adapters/renderer/coastMaintenance.ts#L111) | 项目源码 |
 | 清池刷毛 `brush_tufts` | 海岛 | 已接入 | 复用原 8 号工具握点。压刷时刷毛弯曲，离开起手片或松开复位。 | [coastAttendant.ts L58](../../src/adapters/renderer/coastAttendant.ts#L58) | 项目源码 |
+| 店主涉水波纹 `bath_wake` | 海岛 | 已接入 | 高差试玩从平岸入池时，依据落脚高度和真水位显示两道渐隐弧纹。离水和排空后隐藏。 | [coastMaintenance.ts L210](../../src/adapters/renderer/coastMaintenance.ts#L210) | 项目源码 |
 | 池水与污损 `pool_water` | 海岛 | 已接入 | 砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。 | [coastTerrain.ts L65](../../src/adapters/renderer/coastTerrain.ts#L65) | 项目源码 |
 | 海面渐变和碎光 `sea_water` | 海岛 | 已接入 | 按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。 | [coastSea.ts L31](../../src/adapters/renderer/coastSea.ts#L31) | 项目源码 |
 | 喷柱与水滴 `jet` | 海岛 | 已接入 | 挖出泉后出现，喷流由曲线管和水滴组成。 | [coastMotion.ts L99](../../src/adapters/renderer/coastMotion.ts#L99) | 项目源码 |
@@ -153,8 +154,8 @@
 | 视角 `icon.eye` | 海岛 | 已接入 | V 切换按钮 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L138](../../src/ui/coastHud.ts#L138) | 项目源码 |
 | 菜单 `icon.menu` | 海岛 | 已接入 | 打开手记 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L113](../../src/ui/coastHud.ts#L113) | 项目源码 |
 | 关闭 `icon.close` | 海岛 | 已接入 | 手记右上角 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L135](../../src/ui/coastHud.ts#L135) | 项目源码 |
-| 暂停 `icon.pause` | 海岛 | 已接入 | 运行中显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L336](../../src/ui/coastHud.ts#L336) | 项目源码 |
-| 继续 `icon.play` | 海岛 | 已接入 | 暂停后显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L336](../../src/ui/coastHud.ts#L336) | 项目源码 |
+| 暂停 `icon.pause` | 海岛 | 已接入 | 运行中显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L338](../../src/ui/coastHud.ts#L338) | 项目源码 |
+| 继续 `icon.play` | 海岛 | 已接入 | 暂停后显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L338](../../src/ui/coastHud.ts#L338) | 项目源码 |
 
 ## 制作源与导出
 

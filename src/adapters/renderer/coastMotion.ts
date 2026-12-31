@@ -142,7 +142,8 @@ export class CoastMotion {
     this.impact.visible=since<.6&&!(view.maintenance&&tool==='brush');
     this.impact.scale.setScalar(.26+since*1.5);
     this.flash.opacity=Math.max(0,1-since*1.7);
-    this.attendant.update(view,tool,{position:p,groundY,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera,pressing});
+    const bathing=!!view.maintenance&&view.pools.some(pool=>pool.volume>0&&pool.maintenance?.inside);
+    this.attendant.update(view,bathing?null:tool,{position:p,groundY,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera,pressing});
     this.column.visible=!!view.source;
     if(view.source){
       const cell=view.grid.cell(view.source);

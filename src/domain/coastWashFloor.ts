@@ -52,6 +52,17 @@ function onStairs(f:WashFloor,p:Vec2){
   return depth>=-.02&&depth<.43&&Math.abs(cross(f.axis,to))<.405;
 }
 
+/** Stand on the lined bottom even when the waterline is higher. Step down
+ * from the lip over one foot radius, or follow the longer ladder treads. */
+export function bathFootHeight(f:WashFloor,p:Vec2,baseY:number){
+  const local=sub(p,f.landing),depth=dot(local,f.axis);
+  const steps=Math.abs(cross(local,f.axis))<.36&&depth>=-.02&&depth<.55;
+  let distance=f.radius;
+  for(const [a,b] of nearby(f,p))distance=Math.min(distance,Math.sqrt(distance2(p,a,b)));
+  const t=steps?clamp(depth/.55,0,1):distance/f.radius;
+  return baseY-.5*t*t*(3-2*t);
+}
+
 /** The walkable disk and the brush both use the actual swept stone chords.
  * Keep the original island holes too, including concave or split shorelines. */
 export function washStanding(f:WashFloor,p:Vec2){

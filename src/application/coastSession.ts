@@ -2,7 +2,8 @@ import {Coast,tools,type CoastAction,type CoastView} from '../domain/coast';
 import {baseY,canCross,groundY,rampAt} from '../domain/coastElevation';
 import type {CoastConfig} from '../domain/coastGuests';
 import {intersects} from '../domain/geometry';
-import {brushReach,washPath,washStanding,washWalk} from '../domain/coastWashFloor';
+import {bathFootHeight,brushReach,washPath,washStanding,washWalk} from '../domain/coastWashFloor';
+import {basinPath,inBasin,levelBank,shortStep} from '../domain/coastWading';
 import {crossing,standingPoint} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {err,type Tile,type Vec2} from '../domain/types';
@@ -107,9 +108,15 @@ export class CoastSession {
   get view(){return this.current;}
   get position(){return this.location;}
   get inside(){return this.view.pools.find(p=>p.maintenance?.inside);}
+  get bathHeight(){
+    const p=this.inside,f=p?.maintenance?.floor;
+    return p&&f?bathFootHeight(f,this.location,p.baseY):undefined;
+  }
   washApproach(stand:Vec2){
     const a=this.sim.occupiedBath;
-    return a?washPath(a,this.location,stand):undefined;
+    if(!a)return;
+    const path=washStanding(a.floor,this.location)?washPath(a,this.location,stand):undefined;
+    return path??basinPath(this.view,a.floor.shape,this.location,stand);
   }
   get reach(){return this.sim.config.balance.player.interactionRangeM;}
   constructor(config:CoastConfig,seed:number,private readonly terrainReview=false) {
@@ -145,16 +152,32 @@ export class CoastSession {
       }
     }
   }
-  move(x:number,z:number) {
+  move(x:number,z:number,manual=true) {
     if(this.playerMode==='map')return false;
     const next={x,z},{grid}=this.view,tile=grid.at(next);
+    if(!tile)return false;
     const inside=this.sim.occupiedBath;
-    if(inside){
-      if(!tile||!washWalk(inside.floor,this.location,next))return false;
+    if(this.view.maintenance&&(inside||!this.allowed(tile))){
+      const at=grid.at(this.location);
+      if(!at)return false;
+      const stride=shortStep(this.view,this.location,next,at,tile);
+      if(inside&&inBasin(inside.floor.shape,tile)){
+        if(!stride&&!washWalk(inside.floor,this.location,next))return false;
+        this.location=next;
+        return true;
+      }
+      // Only WASD can cross a bank. Guided travel stays on its own side.
+      if(!manual||this.playerMode!=='first'||!stride)return false;
+      const wet=inside?at:tile,bank=inside?tile:at;
+      if(!levelBank(this.view,bank,wet))return false;
+      const pool=this.view.pools.find(p=>inBasin(p.shape,wet));
+      if(!pool?.maintenance||!pool.door)return false;
+      const result=this.record({tool:'brush',tile:pool.door.water,care:inside?'exit':'walkIn'});
+      if(!result.ok)return false;
       this.location=next;
       return true;
     }
-    if(!tile||!this.allowed(tile))return false;
+    if(!this.allowed(tile))return false;
     if(this.view.elevations.length){
       const at=grid.at(this.location);
       if(!at)return false;
@@ -200,13 +223,14 @@ export class CoastSession {
     if(action.tool==='move'&&(!action.from||!this.view.grid.contains(action.from)))return '请选择要移动的装饰';
     if(this.view.maintenance&&action.tool==='brush'){
       if(this.playerMode!=='first')return mapRestriction('brush');
+      if(action.care==='walkIn')return '请从同高的平岸走进汤池';
       const p=this.view.pools.find(p=>p.shape.cells.some(t=>same(t,action.tile)));
       const m=p?.maintenance,door=p?.door;
       if(!p||!m||!door)return '请对准有检修梯的汤池';
       const reason=this.sim.workError(action);
       if(reason)return reason;
       if(m.inside){
-        if(!m.floor||!m.foot||!washStanding(m.floor,this.location))return '请先站稳在本池池底';
+        if(!m.floor||!m.foot||!washStanding(m.floor,this.location))return '站在池沿，按 E 走到池底';
         if(action.care==='exit')return distance(this.location,m.foot)<=.66&&washWalk(m.floor,this.location,m.foot)?
           undefined:'离梯口太远，按 E 回到梯旁';
         const patch=m.patches.find(s=>s.id===action.patch);
@@ -218,7 +242,7 @@ export class CoastSession {
         return '先到本池梯前的干岸，按 E 走近';
       return;
     }
-    if(this.sim.occupiedBath)return '先从检修梯上岸';
+    if(this.sim.occupiedBath)return '请先沿平岸走出温泉';
     const field=this.playerMode?this.playerMode==='first':checkSetupDistance;
     if(field||action.tool==='bucket'){
       const far=this.tooFar(action.tile)?action.tile:action.tool==='move'&&this.tooFar(action.from)?action.from:undefined;
@@ -244,6 +268,9 @@ export class CoastSession {
     const action=this.forView(input);
     const reason=this.checkAction(action,checkSetupDistance);
     if(reason)return err(reason);
+    return this.record(action);
+  }
+  private record(action:CoastAction) {
     const result=this.sim.act(action);
     if(result.ok){
       this.history.push({tick:this.sim.tick,action:structuredClone(action)});
@@ -282,7 +309,8 @@ export class CoastSession {
     const inside=session.sim.occupiedBath;
     if(inside){
       if(save.position&&Number.isFinite(save.position.x)&&Number.isFinite(save.position.z)&&
-        washStanding(inside.floor,save.position)&&washPath(inside,save.position,inside.foot))
+        inBasin(inside.floor.shape,session.view.grid.at(save.position))&&
+        (washPath(inside,save.position,inside.foot)||basinPath(session.view,inside.floor.shape,save.position,inside.foot)))
         session.location={...save.position};
       else session.location=inside.foot;
       return session;

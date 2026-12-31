@@ -157,7 +157,7 @@ export class Coast {
     // The platform alone cannot serve as a road. Neither islands nor the world edge are exits.
     const all=this.candidates(p);
     if(p.pinned&&!all.some(e=>p.pinned===e.id))p.pinned=undefined;
-    const fixed=p.care?.working?p.door?.id:p.pinned;
+    const fixed=p.care?.working||p.care?.inside?p.door?.id:p.pinned;
     const allowed=all.filter(e=>(!fixed||e.id===fixed)&&!this.lamps.has(key(e.dry))&&this.land.heightAt(e.dry)===0);
     const roads=new Set(this.roads.keys());
     // Only the selected entrance needs a walk graph. Discard inaccessible
@@ -476,7 +476,8 @@ export class Coast {
   private obstacle(p:Pool) {
     const status=this.status(p);
     if(p.care){
-      if(status==='dirty')return {rank:1,reason:p.care.inside?'店主正在池内刷洗':p.care.stage==='draining'?'正在排水':
+      if(status==='dirty')return {rank:1,reason:p.care.inside?(p.bath.volumeL?'店主在池中，上岸后可排水':
+        p.care.unwashed?'店主正在池内刷洗':'已刷净，等待店主上岸'):p.care.stage==='draining'?'正在排水':
         p.care.stage==='paused'?'排水已暂停，按 8 到梯口续排':
         p.care.stage==='dry'?(p.care.unwashed?'已排空，按 8 下池刷洗':'池底已净，按 8 到梯口关栓'):
         this.guests.uses(p.bath.id)?'本池谢客，等灵客回站':'本池待检修，按 8 排水刷洗'};

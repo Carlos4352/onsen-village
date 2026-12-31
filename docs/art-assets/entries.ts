@@ -150,6 +150,7 @@ export const entries: Entry[] = [
   code(fx, 'bath_fittings', '翻牌、铜排栓和折叠梯', renderer+'coastMaintenance.ts', 'function fixtures', '高差试玩沿 A05 与 A06 的梯口放置。按本池营业、开栓和排空状态翻牌、转动排水涡纹及展开检修梯。'),
   code(fx, 'bath_stains', '池底和弯墙矿垢', renderer+'coastMaintenance.ts', 'function mineralAtlas', '手动排空后按实际污片层数显示。沿拟合内壁铺设，刷出浅纹后露出石面，最后一片靠近时闪边。'),
   code(fx, 'brush_tufts', '清池刷毛', renderer+'coastAttendant.ts', 'brush_tufts', '复用原 8 号工具握点。压刷时刷毛弯曲，离开起手片或松开复位。'),
+  code(fx, 'bath_wake', '店主涉水波纹', renderer+'coastMaintenance.ts', 'bath_wake', '高差试玩从平岸入池时，依据落脚高度和真水位显示两道渐隐弧纹。离水和排空后隐藏。'),
   code(ui, 'bath_guide', '清池换水操作提示', 'src/ui/coastCare.ts', 'function careHelp', '高差试玩中按检修阶段显示梯口、剩余笔数、水量和开门条件。'),
   code(fx, 'pool_water', '池水与污损', terrain, 'water.material.color', '砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。'),
   code(fx, 'sea_water', '海面渐变和碎光', sea, 'function ocean', '按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。'),
