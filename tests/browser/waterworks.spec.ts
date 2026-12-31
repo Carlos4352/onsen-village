@@ -161,6 +161,22 @@ for(const backend of ['webgpu','webgl2']){
     await expect(readout).toHaveAttribute('data-connected','1')
     await key('m');await page.mouse.click(...sea);await page.mouse.click(...sea)
     await expect(readout).toHaveAttribute('data-connected','1')
+    // The two keydowns can arrive between display frames. Keep the real
+    // keyboard path above and force this timing once on the same gate.
+    await expect(readout).toHaveAttribute('data-gates','1')
+    await paint(page)
+    await page.evaluate(()=>{
+      for(const code of ['KeyM','KeyF']){
+        const init={code,shiftKey:code==='KeyF',cancelable:true,bubbles:true}
+        window.dispatchEvent(new KeyboardEvent('keydown',init))
+        window.dispatchEvent(new KeyboardEvent('keyup',init))
+      }
+    })
+    await check('mode','first')
+    await expect(readout).toHaveAttribute('data-gates','0')
+    await key('m');await page.mouse.click(...sea);await page.mouse.click(...sea)
+    await expect(readout).toHaveAttribute('data-gates','1')
+    await expect(readout).toHaveAttribute('data-connected','1')
     await key('q');await page.mouse.move(800,130)
     await shot('channel')
     // Drag the island while the pencil is active. No new trenches or marks.
@@ -267,7 +283,10 @@ for(const backend of ['webgpu','webgl2']){
       expect((await saved()).actions.at(-1)?.action).toMatchObject({tool:'dig',tile:{i:plan[i]}})
       expect((await saved()).channelPlan??[]).toEqual(plan.slice(i+1))
       if(i===0){
-        await expect.poll(async()=>CoastSession.restore(terraceConfig,await saved()).view.waterway?.cells.find(c=>c.id===34)?.liters??0).toBeGreaterThan(20)
+        // Idle progress is saved every ten game minutes at 1×. Digging
+        // on an autosave tick can leave ten real seconds to the next one.
+        await expect.poll(async()=>CoastSession.restore(terraceConfig,await saved()).view.waterway?.cells.find(c=>c.id===34)?.liters??0,
+          {timeout:18000}).toBeGreaterThan(20)
         await key('3');await key('f')
         await expect.poll(async()=>(await saved()).actions.at(-1)?.action).toMatchObject({tool:'bucket',tile:{i:34}})
         await shot('scoop')

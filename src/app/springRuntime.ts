@@ -52,8 +52,6 @@ export async function startSpring(root:HTMLElement){
   let tool:FieldTool='dig',speed=1,elapsed=0
   let mouse:{x:number;z:number}|undefined
   let panning:number|undefined
-  const hitTest=()=>game.mode==='first'?renderer.pick(canvas.clientWidth/2,canvas.clientHeight/2):
-    mouse&&renderer.pick(mouse.x,mouse.z)
   let eye=game.floor,zoom=1,previous=performance.now(),frame=0,time=0,lower=0
   const flakesY=.03
   let {yaw,pitch}=aim(game.position,game.at(game.active.hotStone),lens.eye+eye-game.height(game.active.hotStone)-flakesY)
@@ -64,6 +62,13 @@ export async function startSpring(root:HTMLElement){
   })
   look.setField(true)
   const pose=():CoastCameraState=>({first:game.mode==='first',position:game.position,groundY:eye,yaw,pitch,lens,pan,zoom})
+  // M、转向和施工可能落在同一帧。用这一刻的相机投射一次，
+  // 让地格、共边和准星共用落点，避免沿用上次绘制的视角。
+  function hitTest(camera=pose()){
+    renderer.pose(camera)
+    return camera.first?renderer.pick(canvas.clientWidth/2,canvas.clientHeight/2):
+      mouse&&renderer.pick(mouse.x,mouse.z)
+  }
   const anchor=(id:number)=>{
     if(game.active.hotStone===id&&!game.survey.deep&&game.active.frontier.includes(id))return flakesY
     return game.active.rocks.some(r=>r.id===id&&r.cap)?.025:0
@@ -85,13 +90,10 @@ export async function startSpring(root:HTMLElement){
   }
 
   // 降到坑底的盖与原草皮不在一个平面。按实际高度取交点，避免准星在盖上却铲中前一格。
-  function picked(){
-    if(game.mode!=='first'||tool==='rod')return
-    if(tool!=='dig'||game.active.stage==='flowing'||planned()!==undefined)return hitTest()?.tile.i
-    const camera=pose()
-    renderer.pose(camera)
+  function picked(camera:CoastCameraState,deck:number|undefined){
+    if(!camera.first||tool==='rod')return
+    if(tool!=='dig'||game.active.stage==='flowing'||planned()!==undefined)return deck
     const s=game.active
-    const deck=renderer.pick(canvas.clientWidth/2,canvas.clientHeight/2)?.tile.i
     let best=.24,hit:number|undefined
     for(const id of [...s.frontier,...s.rocks.map(r=>r.id)]){
       const p=aimAtGround(camera,game.height(id)+anchor(id))
@@ -222,7 +224,7 @@ export async function startSpring(root:HTMLElement){
       return
     }
     if(cmd==='aim'){point();return}
-    const id=picked()
+    const camera=pose(),hit=hitTest(camera),id=picked(camera,hit?.tile.i)
     if(cmd==='go'){
       const target=focus(id)
       const result=game.approach(target)
@@ -231,7 +233,7 @@ export async function startSpring(root:HTMLElement){
       else if(target!==undefined){hud.message();face(target)}
       return
     }
-    if(cmd==='work'&&(tool==='bridge'||tool==='gate')){build(hitTest(),shift);return}
+    if(cmd==='work'&&(tool==='bridge'||tool==='gate')){build(hit,shift);return}
     if(cmd==='work'&&tool==='bucket'){
       if(id===undefined){hud.message('瞄准积水，F 取水',true);return}
       const result=game.bucket(id,shift)
@@ -417,14 +419,12 @@ export async function startSpring(root:HTMLElement){
     }
     move(dt)
     eye=stepEyeLevel(eye,game.floor,dt)
-    const camera=pose()
-    renderer.pose(camera)
-    const target=hitTest()
+    const camera=pose(),target=hitTest(camera)
     const preview=works.hover(game.view,target,tool,ids=>game.bridgePreview(ids))
     const clean=hud.clean
     renderer.previewWorks(clean?{}:{...preview,marks:game.mode==='map'?sketch.ids:planned()!==undefined?[planned()!]:[]})
     hud.sketch(sketch.active,sketch.ids.length)
-    const hover=picked(),goal=focus(hover),signal=tool==='rod'?game.signal(yaw):undefined
+    const hover=picked(camera,target?.tile.i),goal=focus(hover),signal=tool==='rod'?game.signal(yaw):undefined
     // 土面、湿痕与碎石要在站姿下读得清。对准时只更新底部提示。
     const rest=tool==='bucket'?0:tool!=='dig'||game.stage==='choose'?.82:game.stage==='dig'?.13:0
     lower=reduced.matches?rest:stepEyeLevel(lower,rest,dt)
