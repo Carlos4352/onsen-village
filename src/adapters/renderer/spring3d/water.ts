@@ -2,7 +2,8 @@ import * as T from 'three/webgpu';
 import {crossing,standingPoint,type IslandGrid} from '../../../domain/quadGrid';
 import type {SpringView} from '../../../domain/springDiscovery/types';
 import {tideY} from '../duoShore';
-import {Shapes,point,radial,shift} from './shapes';
+import {Shapes,clear,point,shift} from './shapes';
+import {Jet} from './jet';
 
 type V=T.Vector3;
 const foam=0xd4fcf4;
@@ -27,14 +28,28 @@ function vapor(){
 export class Water {
   private readonly motion:((t:number)=>void)[]=[];
 
+  private readonly effects=new T.Group();
+  private readonly springs=new Map<number,Jet>();
   private mist?:T.SpriteMaterial;
+  private readonly spray=new T.MeshStandardMaterial({
+    vertexColors:true,roughness:.22,transparent:true,depthWrite:false,opacity:.83,emissive:0x236b70
+  });
 
   constructor(private root:T.Group,private water:T.Material){}
 
+  private layer(){
+    if(!this.effects.parent)this.root.add(this.effects);
+    return this.effects;
+  }
+
   steam(at:V,scale:number){
+    this.wisps(this.layer(),at,scale,6);
+  }
+
+  private wisps(parent:T.Group,at:V,scale:number,count:number){
     const mist=this.mist??=vapor();
-    const wisps=Array.from({length:6},()=>new T.Sprite(mist));
-    this.root.add(...wisps);
+    const wisps=Array.from({length:count},()=>new T.Sprite(mist));
+    parent.add(...wisps);
     this.motion.push(t=>{
       for(const [i,wisp] of wisps.entries()){
         const f=(t*.67+i/wisps.length)%1;
@@ -50,42 +65,26 @@ export class Water {
 
   /** Weak vents remain short at every point in the pulse, including still mode. */
   jet(at:V,height:number,width:number){
-    const shape=new Shapes();
-    const p=new T.Vector3();
-    shape.stack(p,[[0,1.18,0x8be3d5],[.046,.94,foam],[.13,.52,0x77ddd3],[.42,.35,0x48bac6],
-      [.62,.39,0x5bd2d0],[.76,.68,0x7ae1db],[.84,.73,0xa3eede],[.902,.54,foam],[.95,.23,foam]],11,
-      (v,i)=>{
-        const h=v.y;
-        v.y+=h*.084*Math.cos(i*2.89);
-        v.x+=.073*Math.sin(h*7)+h*.084*Math.sin(i*4.1);
-        v.z+=h*.086*Math.cos(i*5.3);
-      });
-    for(let i=0;i<30;i++)if(i%8<6){
-      const a=i*Math.PI/15,b=a+Math.PI/15;
-      const r=1.26+.12*Math.sin(i*.64),q=1.26+.12*Math.sin((i+1)*.64);
-      shape.quad(radial(p,r,.019,a),radial(p,q,.019,b),radial(p,q+.098,.019,b),radial(p,r+.098,.019,a),foam);
+    const jet=new Jet(at,this.spray,{height,width});
+    this.layer().add(jet.root);
+    this.motion.push(t=>jet.tick(t));
+  }
+
+  /** Register once per terrain rebuild. at is the vent at the pit floor,
+   * surfaceY is the current absolute water height, radiusM is free wall clearance. */
+  spring(id:number,at:V,surfaceY:number,flowLps:number,radiusM=.4){
+    if(!this.springs.has(id)){
+      const jet=new Jet(at,this.spray,{id,radius:radiusM,foam:this.water});
+      this.springs.set(id,jet);
+      this.layer().add(jet.root);
+      this.motion.push(t=>jet.tick(t));
+      this.wisps(jet.root,new T.Vector3(-.06,.02,.03),.92,3);
     }
-    const flow=shape.mesh(this.water);
-    const drops=new T.InstancedMesh(new T.IcosahedronGeometry(1),this.water,width>.1?20:10);
-    const matrix=new T.Matrix4();
-    drops.frustumCulled=false;
-    drops.position.copy(at);flow.position.copy(at);this.root.add(flow,drops);
-    const period=Math.sqrt(height/4.9)*1.46;
-    this.motion.push(t=>{
-      const h=height*(1+.064*Math.sin(t*5+at.x));
-      flow.scale.set(width,h,width);
-      flow.rotation.y=.33*Math.sin(t*3.2);
-      // Each bead rises from the crown, then falls to the exposed surface.
-      for(let i=0;i<drops.count;i++){
-        const u=(t/period+i*.618)%1,angle=i*2.41;
-        const reach=(.29+u*(1.21+.49*Math.cos(i*3)))*width;
-        const size=width*(.097+.034*Math.cos(i*1.72));
-        matrix.makeScale(size,size*(1+u*.77),size).setPosition(
-          reach*Math.cos(angle),h*(.73+2.11*u)*(1-u),reach*Math.sin(angle));
-        drops.setMatrixAt(i,matrix);
-      }
-      drops.instanceMatrix.needsUpdate=true;
-    });
+    this.level(id,surfaceY,flowLps);
+  }
+
+  level(id:number,surfaceY:number,flowLps:number){
+    this.springs.get(id)?.level(surfaceY,flowLps);
   }
 
   /** One broad ribbon through each shared crossing. The final run follows
@@ -193,9 +192,16 @@ export class Water {
     for(const apply of this.motion)apply(time);
   }
 
-  reset(){this.motion.length=0;}
+  reset(){
+    this.motion.length=0;
+    this.springs.clear();
+    // Scenery clears all meshes before resetting. Standalone callers may reset directly.
+    if(this.effects.parent){
+      clear(this.effects);this.effects.removeFromParent();
+    }else this.effects.clear();
+  }
 
   dispose(){
-    this.reset();this.mist?.map?.dispose();this.mist?.dispose();this.mist=undefined;
+    this.reset();this.spray.dispose();this.mist?.map?.dispose();this.mist?.dispose();this.mist=undefined;
   }
 }
