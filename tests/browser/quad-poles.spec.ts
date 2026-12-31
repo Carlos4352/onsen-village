@@ -50,6 +50,14 @@ for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺�
   expect(new URL((await page.locator('[data-compare]').getAttribute('href'))!).searchParams.get('seed')).toBe('2');
   const canvas=page.locator('.co-canvas');
   const newKey=dualCoastKey+'-1';
+  // A pre-survey journal must still lead to its original spring, not
+  // silently move it to the new island's randomly chosen rock cap.
+  const config={coast:{...coast,grid:{...coast.grid,quality:'pole-aware-v1' as const}},balance:rules};
+  const old=new CoastSession(config,1).save();
+  expect(old.surveyMode).toBeUndefined();
+  await page.evaluate(({key,payload})=>localStorage.setItem(key,JSON.stringify({
+    schemaVersion:1,savedAt:new Date().toISOString(),payload,
+  })),{key:newKey,payload:old});
   await page.goto('?view=map&dual=1'+query);
   await expect(page.locator('.co-game')).toHaveAttribute('data-grid','pole-aware',{timeout:30000});
   await page.keyboard.press('Space');
@@ -64,10 +72,10 @@ for(const backend of ['auto','webgl2'])test(backend+' · 对偶格五角试铺�
   if(backend==='webgl2')expect(actual).toBe('webgl2');
   await expect(page.locator('.co-game')).toHaveAttribute('data-backend',actual);
   await page.screenshot({path:info.outputPath('pole-aware-island.png')});
-  const config={coast:{...coast,grid:{...coast.grid,quality:'pole-aware-v1' as const}},balance:rules};
   const saved=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)!).payload,newKey);
   const restore=async()=>CoastSession.restore(config,await saved());
-  const {grid}=(await restore()).view;
+  const {grid,field}=(await restore()).view;
+  expect(field).toBeUndefined();
   await expect(canvas).toHaveAttribute('data-edit-grid','dual');
   await expect(canvas).toHaveAttribute('data-dual-cells',String(grid.cells.length));
   const press=(key:string)=>page.keyboard.press(key);

@@ -23,11 +23,12 @@ function rockBed(grid:IslandGrid,start:number,allowed:Set<number>){
 }
 
 /** 让三块盖在正常站姿下也能分辨，盖名和哪处出水另行抽取。 */
-function lids(grid:IslandGrid,ids:number[]){
+function lids(grid:IslandGrid,ids:number[],viable?:ReadonlySet<number>){
   const distance=(a:number,b:number)=>gap(grid.cells[a].center,grid.cells[b].center);
   let best=-Infinity,picks:number[]=[];
   for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++)for(let k=j+1;k<ids.length;k++){
     const a=ids[i],b=ids[j],c=ids[k];
+    if(viable&&![a,b,c].some(t=>viable.has(t)))continue;
     const score=Math.min(distance(a,b),distance(b,c),distance(a,c));
     if(score>best){picks=[a,b,c];best=score;}
   }
@@ -50,6 +51,17 @@ export function deepDeposit(grid:IslandGrid,site:SpringSite,shallow:SpringView){
   for(const id of ground)for(const n of grid.adjacent(cells[id].id)){
     if(flat(n.i)&&(site.canCross?.(id,n.i)??true))ground.add(n.i);
   }
+  // A lined bath can surround the old source completely. Rebuild the
+  // usable lowland from the station instead of asking the player to stand
+  // inside that bath. A road can carry a walker but not a new rock bed.
+  if(site.settlement){
+    const reachable=new Set([station.i]);
+    for(const from of reachable)for(const next of grid.adjacent(cells[from].id)){
+      if(canWalk(next.i)&&(site.canCross?.(from,next.i)??true))reachable.add(next.i);
+    }
+    ground.clear();
+    for(const id of reachable)if(flat(id))ground.add(id);
+  }
   // 直接比对平地边界，避免短暂跨入崖脚或溪道的尖角。
   const border:[Vec2,Vec2,boolean][]=[];
   for(const id of ground){
@@ -70,12 +82,17 @@ export function deepDeposit(grid:IslandGrid,site:SpringSite,shallow:SpringView){
   const locations=[...allowed].map(id=>({
     id,score:Math.abs(gap(first.center,cells[id].center)-6.5)+draw('spot/'+id)*2,
   })).sort((a,b)=>a.score-b.score||a.id-b.id);
-  for(const {id} of locations){
+  // Prefer a clear sightline, then accept a walk around existing baths.
+  const direct=(id:number)=>clear(bank.center,cells[id].center)&&stands.every(p=>clear(p,cells[id].center,true));
+  const routes=site.settlement?[true,false]:[true];
+  for(const line of routes)for(const {id} of locations){
     const centre=cells[id].center;
-    if(!clear(bank.center,centre)||stands.some(p=>!clear(p,centre,true)))continue;
+    if(line!==direct(id))continue;
     const ids=rockBed(grid,id,allowed);
     if(!ids||!grid.trace(ids.map(i=>cells[i].id)).ok)continue;
-    const caps=lids(grid,ids);
+    const viable=site.canHost?new Set(ids.filter(i=>site.canHost!(i,ids))):undefined;
+    if(viable&&!viable.size)continue;
+    const caps=lids(grid,ids,viable);
     const names:Cap[]=['松','竹','石'];
     for(let i=names.length-1;i>0;i--){
       const j=Math.floor(draw('name/'+i)*(i+1));
@@ -83,6 +100,7 @@ export function deepDeposit(grid:IslandGrid,site:SpringSite,shallow:SpringView){
     }
     const order=caps.slice().sort((a,b)=>draw('cap/'+a)-draw('cap/'+b));
     for(const source of order){
+      if(viable&&!viable.has(source))continue;
       if(!site.manualDrainage&&!creek(grid,source,deepSite))continue;
       const [crystalOnly,jetOnly]=order.filter(v=>v!==source);
       const puzzle:SpringPuzzle={
