@@ -144,7 +144,8 @@ export class SpringDiscovery {
     if(this.site.manualDrainage){
       this.#strokes++;
       if(this.#strokes===2)return accept('卡石已松，第三铲掀盖。原坑会蓄水，留好出水方向');
-      return accept('赤晶泉开了！旧坑会蓄水，回填多余处，沿低地挖沟通海');
+      const name=this.#puzzle.kind==='ember'?'赤晶泉':'暖雾泉';
+      return accept(name+'开了！旧坑会蓄水，回填多余处，沿低地挖沟通海');
     }
     const route=creek(this.grid,id,this.site);
     if(this.#strokes===1){

@@ -35,6 +35,8 @@ test('离线主页默认对偶图，旧图可重放搬移，两图现场作业�
   await load('pole-aware');
   const initial=await read(dualCoastKey);
   expect(initial.layout).toBe('slopes');
+  expect(initial.surveyMode).toBe(true);
+  await expect(game).toHaveAttribute('data-survey-stage','dig');
   expect(initial.actions).toHaveLength(0);
   const url=page.url();
   await page.goto(url+'?grid=legacy&backend=webgl2&quality=low');

@@ -17,12 +17,15 @@ const layoutFor=(dual:boolean,review:boolean)=>review?reviewLayout:dual?islandLa
 export interface CoastSave {
   version:3|4;
   layout?:typeof islandLayout|typeof reviewLayout;
+  /** 缺省值对应原有的单泉进度，读档时按当时的玩法重放。 */
+  surveyMode?:true;
   bucketCapacity:number;
   seed:number;
   tick:number;
   actions:{tick:number;action:CoastAction}[];
   /** Optional map annotation. It never executes or participates in replay. */
   channelPlan?:number[];
+  fieldLook?:{yaw:number;pitch:number;rod:boolean;channel:boolean};
   position:Vec2;
 }
 export const maintenanceKey='bor-onsen-coast-heights-maintenance-v4';
@@ -114,6 +117,25 @@ export class CoastSession {
   get view(){return this.current;}
   get position(){return this.location;}
   bridgePreview(ids:readonly number[]){return this.sim.works?.preview(ids,this.location);}
+  /** 按落铲位置和当前岩层选择操作，未探明的深泉不会接管普通施工。 */
+  dig(tile:Tile):CoastAction {
+    const field=this.current.field;
+    if(!field||!this.sim.inDeposit(tile.i))return {tool:'dig',tile};
+    const site=field.deep??field.shallow;
+    const type=site.stage==='choose'?'mark':site.stage==='opening'?'open':'reveal';
+    return {tool:'dig',tile,survey:{type,id:tile.i}};
+  }
+  signal(yaw:number){return this.sim.signal(this.location,yaw);}
+  /** Site lookup and physical work always use the live player's position. */
+  private fieldPositionError(action:CoastAction) {
+    if(!('survey' in action)||!action.survey)return;
+    if(action.tool!=='dig'||!this.current.field)return '这片海岛没有待探的泉脉';
+    const op=action.survey;
+    if(op.type==='research')return;
+    if(op.id!==action.tile.i)return '请对准要操作的地格';
+    if(op.type==='probe'&&(!op.position||op.position.x!==this.location.x||op.position.z!==this.location.z))
+      return '请带寻龙尺走到泉脉附近';
+  }
   get inside(){return this.view.pools.find(p=>p.maintenance?.inside);}
   get bathHeight(){
     const p=this.inside,f=p?.maintenance?.floor;
@@ -210,7 +232,8 @@ export class CoastSession {
     if(this.playerMode!=='first'||!this.view.grid.contains(tile)||this.tooFar(tile))return;
     const pool=this.view.pools.find(p=>p.shape.cells.some(t=>same(t,tile)));
     if(pool)return {kind:'pool',pool} as const;
-    if(this.view.source&&same(tile,this.view.source))return {kind:'spring'} as const;
+    if(this.view.source&&same(tile,this.view.source)||this.view.field?.deep?.stage==='flowing'&&
+      tile.i===this.view.field.deep.source)return {kind:'spring',tile} as const;
     const item=this.view.lamps.find(t=>same(t,tile));
     if(item)return {kind:'item',item} as const;
   }
@@ -232,6 +255,9 @@ export class CoastSession {
     }
     if(action.tool==='service')return;
     if(!action.tile||!this.current.grid.contains(action.tile))return '请选择岛上的地格';
+    const invalid=this.fieldPositionError(action);
+    if(invalid)return invalid;
+    if(action.tool==='dig'&&action.survey?.type==='research')return this.sim.workError(action);
     if(action.tool==='move'&&(!action.from||!this.view.grid.contains(action.from)))return '请选择要移动的装饰';
     if(this.view.maintenance&&action.tool==='brush'){
       if(this.playerMode!=='first')return mapRestriction('brush');
@@ -306,14 +332,17 @@ export class CoastSession {
   save():CoastSave {
     const layout=layoutFor(!!this.view.grid.primal,this.terrainReview);
     return {version:this.view.maintenance?4:3,...(layout?{layout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
-      position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
+      ...(this.view.field?{surveyMode:true as const}:{}),position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
   }
   static restore(config:CoastConfig,save:CoastSave,terrainReview=false) {
     if(!save||save.version!==(config.maintenance?4:3)||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
       !Array.isArray(save.actions)||save.actions.length>100_000)throw Error('海岸存档格式异常');
     const layout=layoutFor(config.coast.grid.quality==='pole-aware-v1',terrainReview);
     if(save.layout!==layout)throw Error('海岛存档地块编号不匹配');
-    const session=new CoastSession(config,save.seed,terrainReview);
+    if(save.surveyMode!==undefined&&(save.surveyMode!==true||layout!==islandLayout||config.maintenance))
+      throw Error('探泉进度与海岛布局不匹配');
+    // Save format, not the current new-game default, determines the spring rules.
+    const session=new CoastSession({...config,surveyMode:!!save.surveyMode},save.seed,terrainReview);
     // v3 is the irregular coast and the new service simulation. Older formats
     // use incompatible tile IDs or transfer rules, even for the same seed.
     if(save.bucketCapacity!==session.view.bucketCapacity)throw Error('木桶容量不匹配，无法重放此档');

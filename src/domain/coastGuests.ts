@@ -9,6 +9,8 @@ export interface CoastConfig {
   coast: CoastRules;
   balance: BalanceConfig;
   maintenance?:typeof import('../../data/maintenance.json');
+  /** Opt-in for new island journals. Existing games keep their original dig rules. */
+  surveyMode?:boolean;
 }
 export type VisitState = 'waiting'|'walking'|'bathing'|'returning'|'boarding';
 export type CoastEvent =

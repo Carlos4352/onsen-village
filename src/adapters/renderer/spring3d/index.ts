@@ -9,6 +9,9 @@ import {SlateRelief} from './slateRelief';
 import {Rod} from './rod';
 import {clear,point,Shapes,shift} from './shapes';
 import {Water} from './water';
+import {SpringSoil} from './soil';
+import type {CoastRenderer} from '../coastRenderer';
+import type {CoastView} from '../../../domain/coast';
 
 /** Local props for the field trial. The coast owns both cameras, terrain and picking.
  * Rebuild after terrain.update so the exposed rock uses the actual rounded pit floor. */
@@ -76,4 +79,43 @@ export class SpringScenery {
     this.root.removeFromParent();this.hand.removeFromParent();this.relief.dispose();
     this.stone.dispose();this.brass.dispose();this.wet.dispose();
   }
+}
+
+/** Share the soil, evidence and rod with a live inn. The coast keeps sole
+ * ownership of its ground, lighting, water, visitors and time. */
+export class InnSurveyScenery {
+  private readonly scene:SpringScenery;
+  private readonly soil:SpringSoil;
+  private readonly reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  private revision=-1;
+  private pending?:Generator<void>;
+  constructor(private renderer:CoastRenderer,view:CoastView){
+    const {grid,elevations,seed}=view;
+    this.scene=new SpringScenery(grid,elevations,id=>renderer.rim(grid.cells[id].id),seed);
+    this.soil=new SpringSoil(grid,seed);
+    renderer.props.add(this.scene.root);
+    renderer.attachHand(this.scene.hand);
+  }
+  prepare(view:CoastView){
+    if(!view.field||this.revision===view.revision)return;
+    this.revision=view.revision;
+    const cuts=new Set(view.holes.map(t=>t.i));
+    const minerals=new Set<number>();
+    const clear=new Set(cuts);
+    for(const site of [view.field.shallow,view.field.deep])if(site){
+      if(site.stage!=='flowing')clear.add(site.hotStone);
+      for(const rock of site.rocks)if(cuts.has(rock.id))minerals.add(rock.id);
+    }
+    this.renderer.prepareGround(view,clear,this.soil.update(view.field,minerals),minerals);
+    this.scene.update(view.field);
+    this.pending=this.soil.prepare(view.field);
+  }
+  frame(seconds:number,show:boolean,signal:RodSignal|undefined){
+    this.scene.root.visible=show;
+    this.scene.tick(seconds,signal,this.reduced.matches);
+  }
+  idle(start:number){
+    if(this.pending&&performance.now()-start<10&&this.pending.next().done)this.pending=undefined;
+  }
+  dispose(){this.scene.dispose();this.soil.dispose();}
 }

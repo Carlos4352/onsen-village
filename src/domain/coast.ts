@@ -1,8 +1,10 @@
 import {IslandWorks,bridgeCrossing,type WorkOrder} from './islandWorks';
 import { Terrain } from './terrain';
+import {CoastSurvey} from './coastSurvey';
+import type {FieldAction,RodSignal} from './springDiscovery/field';
 import {BathCare,type CareOp,type BathConditions} from './coastMaintenance';
 import {planBathAccess,type BathAccess} from './coastWashFloor';
-import {CoastWater,bucketCapacity,discardReason} from './coastWater';
+import {CoastWater,bucketCapacity,discardReason,type CoastBath} from './coastWater';
 import {poolProfile,seatCount,seatPath,tileCenter} from './coastHospitality';
 import {decorations,isDecoration,type DecorationId} from './decorations';
 import { Economy } from './economy';
@@ -10,7 +12,7 @@ import { cleanBath, type BathState } from './bath';
 import { minimumWaterL } from './scenario';
 import { CoastGuests, needsCleaning, timetable, type CoastConfig, type Stop } from './coastGuests';
 import type { Result } from '../ports/types';
-import { err, ok, type Tile } from './types';
+import { err, ok, type Tile,type Vec2 } from './types';
 import {key,same,roadRoute,jointKind,variation,type Footprint} from './tilemap';
 import {sideStarts,type IslandGrid} from './quadGrid';
 import {coastGrid} from './dualIsland';
@@ -21,7 +23,7 @@ import {entrances,fitBanks,type Landing} from './quadFit';
 export const tools = ['dig','build','bucket','road','erase','entry','lamp','brush','bridge','gate'] as const;
 export {bucketIntent,bucketPreview} from './coastWater';
 export type CoastTool = typeof tools[number];
-type ToolAction={tool:CoastTool;tile:Tile;side?:number;edge?:string;span?:readonly number[];remove?:true;decoration?:DecorationId;turn?:number;discard?:boolean;positionOnly?:true;care?:CareOp;patch?:number};
+type ToolAction={tool:CoastTool;tile:Tile;survey?:FieldAction;side?:number;edge?:string;span?:readonly number[];remove?:true;decoration?:DecorationId;turn?:number;discard?:boolean;positionOnly?:true;care?:CareOp;patch?:number};
 export type CoastAction =
   | { tool:'move'; from:Tile; tile:Tile; turn:number }
   | ToolAction
@@ -32,7 +34,7 @@ type Route = ReturnType<typeof roadRoute<Landing>>;
 interface Pool {
   number:number;
   shape:Footprint;
-  bath:BathState;
+  bath:CoastBath;
   care?:BathCare;
   access?:BathAccess;
   rejectedDoors?:Set<string>;
@@ -89,7 +91,8 @@ export class Coast {
   private dualTiles:readonly DualTile[]=[];
   private groundTiles:readonly DualTile[]=[];
   private readonly land:Terrain;
-  private readonly source:Tile;
+  private readonly source?:Tile;
+  private readonly survey?:CoastSurvey;
   private readonly roads = new Map<string,Tile>();
   private readonly lamps = new Map<string,PlacedDecoration>();
   private readonly guests:CoastGuests;
@@ -118,21 +121,44 @@ export class Coast {
     this.water=new CoastWater(config.maintenance?.bucketL??bucketCapacity(this.grid,b.water.poolTargetDepthM,c.bucketStepL),b.spring.quality);
     this.dual=new DualGrid(this.grid);
     if(this.grid.primal)this.junctions=new DualGrid(this.grid,'junctions');
-    const area=this.grid.survey.filter(t=>{
-      const one=this.grid.trace([t]);
-      return one.ok&&this.landings(one.value).length>0;
-    });
-    if(!area.length)throw Error('探泉区没有可容纳入口的地格');
-    this.source=area[variation(seed,'spring')%area.length];
+    if(config.surveyMode){
+      if(!this.works||flatFixture||b.terrain.bedrockHeightM>-.5)throw Error('实地探泉需要潮见岛台地和半米土层');
+    }else{
+      const area=this.grid.survey.filter(t=>{
+        const one=this.grid.trace([t]);
+        return one.ok&&this.landings(one.value).length>0;
+      });
+      if(!area.length)throw Error('探泉区没有可容纳入口的地格');
+      this.source=area[variation(seed,'spring')%area.length];
+    }
     const storage=this.grid.primal?{width:this.grid.cells.length,depth:1}:{width:this.grid.stats.parents,depth:4};
     this.land=new Terrain({...b.terrain,...storage,springTile:this.source,
       springDepthM:b.spring.discoveryDepthM,detectRadiusTiles:0});
     this.guests=new CoastGuests(config,this.grid.station,seed,id=>this.pools.find(p=>p.bath.id===id)!.bath);
     this.economy=new Economy(b.simulation.openingCash,[],b.progression.stages);
     this.roads.set(key(this.grid.station),this.grid.station);
+    if(config.surveyMode){
+      const tile=(id:number)=>this.grid.cells[id].id;
+      this.survey=new CoastSurvey(this.grid,this.land,{
+        blocked:id=>this.roads.has(key(tile(id)))||this.lamps.has(key(tile(id)))||!!this.at(tile(id))||
+          this.works!.bridges.ids.includes(id)||this.pools.some(p=>p.door?.dry.i===id),
+        excavated:id=>this.land.heightAt(tile(id))!<0,
+        canWalk:id=>!this.lamps.has(key(tile(id)))&&!this.at(tile(id))&&
+          (this.works!.bridges.tiles.find(t=>t.id===id)?.walkable??(this.land.heightAt(tile(id))!>=-.5)),
+        canCross:(a,b)=>canCross(this,tile(a),tile(b))&&bridgeCrossing(this.works!.bridges,tile(a),tile(b)),
+      });
+      this.updateBeds();
+    }
+  }
+  inDeposit(id:number){return this.survey?.inDeposit(id)??false;}
+  signal(position:Vec2,yaw:number):RodSignal|undefined {
+    return this.survey?.field.signal(position,yaw);
+  }
+  private isSource(t:Tile){
+    return this.survey?this.survey.sources.some(s=>s.id===t.i):!!this.source&&same(t,this.source);
   }
   private at(t:Tile) { return this.pools.find(p=>p.shape.cells.some(a=>same(a,t))); }
-  private onSource(p:Pool) {return p.shape.cells.some(t=>same(t,this.source));}
+  private onSource(p:Pool) {return p.shape.cells.some(t=>this.isSource(t));}
   private landings(shape:Footprint) {
     return entrances(this.grid,shape).filter(e=>!rampAt(this,e.dry)&&baseY(this,e.water)===baseY(this,e.dry));
   }
@@ -161,7 +187,8 @@ export class Coast {
     const all=this.candidates(p);
     if(p.pinned&&!all.some(e=>p.pinned===e.id))p.pinned=undefined;
     const fixed=p.care?.working||p.care?.inside?p.door?.id:p.pinned;
-    const allowed=all.filter(e=>(!fixed||e.id===fixed)&&!this.lamps.has(key(e.dry))&&this.land.heightAt(e.dry)===0);
+    const allowed=all.filter(e=>(!fixed||e.id===fixed)&&!this.inDeposit(e.dry.i)&&
+      !this.lamps.has(key(e.dry))&&this.land.heightAt(e.dry)===0);
     const roads=new Set(this.roads.keys());
     for(const t of this.works?.bridges.tiles??[])if(t.walkable)roads.add(key(this.grid.cells[t.id].id));
     // Only the selected entrance needs a walk graph. Discard inaccessible
@@ -186,14 +213,19 @@ export class Coast {
       const height=this.land.heightAt(id)!;
       if(height<0&&!this.at(id))holes.push({i:id.i,height});
     }
-    const lining=this.pools.find(p=>this.onSource(p))?.shape.cells.map(t=>t.i);
-    this.works.terrain(holes,this.discovered===undefined?[]:[
-      {id:this.source.i,flowLPerTick:spring.initialFlowLPerMinute,temperatureC:spring.temperatureC,...(lining?{lining}:{})}
-    ],blocked,[...this.roads.values()].map(t=>t.i));
+    const sources=this.survey?.sources??(this.discovered===undefined?[]:[
+      {id:this.source!.i,flowLPerTick:spring.initialFlowLPerMinute,temperatureC:spring.temperatureC}
+    ]);
+    const inlets=sources.map(s=>{
+      const lining=this.at(this.grid.cells[s.id].id)?.shape.cells.map(t=>t.i);
+      return lining?{...s,lining}:s;
+    });
+    this.works.terrain(holes,inlets,blocked,[...this.roads.values()].map(t=>t.i),id=>this.inDeposit(id));
   }
   private changed(tile?:Tile) {
     if(tile)this.updateBeds();
     for(const p of this.pools)if(!this.guests.uses(p.bath.id))this.connects(p);
+    this.survey?.field.refreshSite();
     this.revision++;
     if(tile)this.edits.set(key(tile),tile);
   }
@@ -222,11 +254,21 @@ export class Coast {
       const taken=this.guests.taken(pool.bath.id);
       if(taken.size>=profile.seats)continue;
       const {door,path}=pool.route;
-      const water=seatPath(this.grid,pool.shape,door.water,this.source,taken);
+      const source=pool.shape.cells.find(t=>this.isSource(t))??this.grid.station;
+      const water=seatPath(this.grid,pool.shape,door.water,source,taken);
       if(water.length)stops.push({poolId:pool.bath.id,profile,landing:door.slot,
         steps:[...path,...water],entryIndex:path.length});
     }
     return stops;
+  }
+  private surveyAct(t:Tile,action:FieldAction):ActionResult {
+    if(!this.survey)return err('这座岛没有实地探泉任务');
+    const result=this.survey.act(t,action);
+    if(!result.ok)return result;
+    if(result.value.opened)this.discovered??=this.clock;
+    if(result.value.terrain)this.changed(t);
+    else this.revision++;
+    return ok(result.value.message);
   }
   // Normal digging never creates a spring, no matter how many nearby tiles hit bedrock.
   private dig(t:Tile):ActionResult {
@@ -243,13 +285,19 @@ export class Coast {
     return ok(this.soilHint(t));
   }
   private hotSoil(t:Tile) {
-    return this.discovered===undefined&&this.grid.adjacent(t).some(a=>same(a,this.source));
+    return !this.survey&&this.discovered===undefined&&this.grid.adjacent(t).some(a=>this.isSource(a));
   }
   private soilHint(t:Tile) {
     const b=this.config.balance, h=this.land.heightAt(t)!;
+    if(this.survey){
+      const depth='已挖 '+(-h).toFixed(2)+' 米';
+      if(this.inDeposit(t.i))return depth+' · 沿白碎石继续清土';
+      if(this.discovered===undefined)return depth+' · 5 回填，去草地上找热石';
+      return depth+(h<=-b.water.poolTargetDepthM?' · 可砌池或继续开沟':' · 沿沟继续挖，半米深可砌池');
+    }
     const remaining=Math.ceil((h-b.spring.discoveryDepthM)/b.terrain.digRateM3PerMinute);
     const outside=this.works&&!this.grid.survey.some(s=>same(s,t));
-    const hint=outside?'碎石少，已到探泉区外 · 5 回填':same(t,this.source)?'脚下轰鸣，再挖 '+remaining+' 铲':
+    const hint=outside?'碎石少，已到探泉区外 · 5 回填':this.isSource(t)?'脚下轰鸣，再挖 '+remaining+' 铲':
       this.hotSoil(t)?'土层烫手，试试邻格':'土层凉，换一格试试';
     return '已挖 '+(-h).toFixed(2)+' 米 · '+(this.discovered===undefined?hint:
       h<=-b.water.poolTargetDepthM?'深度已够，按 2 查看池岸':'继续挖至 '+b.water.poolTargetDepthM+' 米');
@@ -299,10 +347,12 @@ export class Coast {
       const capacityL=Math.floor(shape.areaM2*b.water.poolTargetDepthM*1000);
       // Keep the visible number together with the id across expansion and replay.
       const number=first?.number??this.nextId++;
-      const bath:BathState={id:'bath-'+number,vertices:shape.outer.vertices,
+      const bath:CoastBath={id:'bath-'+number,vertices:shape.outer.vertices,
         islands:shape.islands.map(h=>h.vertices),areaM2:shape.areaM2,capacityL,
         volumeL:Math.min(liters,capacityL),dirtyLoad:total(p=>p.dirtyLoad),
         solidWaste:total(p=>p.solidWaste),quality,lined:true,guestIds:[]};
+      if(this.survey&&liters>0)
+        bath.temperatureC=joined.reduce((sum,p)=>sum+p.bath.volumeL*(p.bath.temperatureC??0),0)/liters;
       this.water.overflow(liters-bath.volumeL);
       // Keep the same dirt account on an extension. A new rim needs a fresh
       // opening check, so shallow water cannot silently admit another guest.
@@ -312,10 +362,10 @@ export class Coast {
       this.pools.push({number,shape,bath,care,type:first?.type??'ladder',pinned,route:undefined});
     } else this.water.overflow(liters);
     // A constructed basin has a lined half-metre floor. Its spring shaft stays below the lining.
-    if(remove&&!same(this.source,t))this.land.restore(t,-b.terrain.bedrockHeightM);
+    if(remove&&!this.isSource(t))this.land.restore(t,-b.terrain.bedrockHeightM);
     this.changed(t);
     return ok(remove?'已拆除这一格并恢复地面':this.config.maintenance?
-      '汤池已砌好 · 按 3 提水，接通梯前路后用 8 翻牌':cells.some(c=>same(c,this.source))?
+      '汤池已砌好 · 按 3 提水，接通梯前路后用 8 翻牌':cells.some(c=>this.isSource(c))?
       '泉池接通，泉眼将持续注水':'已砌好远池，用木桶从泉眼运水');
   }
   private bucket(t:Tile,p:Pool|undefined,discard:boolean):ActionResult {
@@ -325,17 +375,21 @@ export class Coast {
     }
     if(this.discovered===undefined)return err('先在探泉区挖出泉眼');
     if(this.water.carried&&p?.care?.fillError)return err(p.care.fillError);
-    if(!p&&!same(t,this.source)&&this.works&&this.water.space>0){
+    if(this.survey&&p&&this.onSource(p)&&!this.water.carried)
+      return this.water.takeBath(p.bath,this.guests.uses(p.bath.id)?this.conditions(p).minimum:0);
+    if(!p&&(!this.isSource(t)||this.survey)&&this.works&&this.water.space>0){
       const scoop=this.works.water.take(t.i,this.water.space);
       if(scoop)return this.water.receive(scoop.liters,scoop.temperatureC);
     }
-    return this.water.transfer(same(t,this.source)||!!p&&this.onSource(p),p?.bath);
+    if(this.survey&&!p)return err(this.water.space?'这里还没有水，请对准有积水的地方':'木桶已满，请到汤池倒水');
+    return this.water.transfer(!this.survey&&(this.isSource(t)||!!p&&this.onSource(p)),p?.bath);
   }
   private entryPlan(p:Pool,t:Tile,side?:number,positionOnly=false):Result<Landing,string> {
     if(this.guests.uses(p.bath.id))return err('入口使用中，等灵客回站再改');
     if(p.care?.working)return err('检修时不能移动或更换梯子');
     const candidate=side===undefined?undefined:this.grid.cell(t).sides[side];
     if(rampAt(this,candidate))return err('坡道不能当梯口，请选同高的平地');
+    if(candidate&&this.inDeposit(candidate.i))return err('这片岩层还在探泉，请换一侧放梯');
     if(candidate&&baseY(this,t)!==baseY(this,candidate))return err('梯口两侧要同高，请改选同层的岸边');
     const edge=this.landings(p.shape).find(e=>candidate&&same(e.water,t)&&same(e.dry,candidate));
     if(!edge)return err('这里放不下完整梯槽，请换一边或向外扩池');
@@ -366,6 +420,7 @@ export class Coast {
     if(rampAt(this,t))return '坡道要留给行人和石路，请把装饰放在平地';
     if(this.discovered===undefined)return '先找到泉眼，避免盖住泉脉';
     if(this.at(t))return '池里不能放置装饰';
+    if(this.inDeposit(t.i))return '这片岩层还在探泉，请换一格放置';
     if(this.works?.bridges.ids.includes(t.i))return '木桥上需要留出通道';
     if((this.lamps.has(key(t))&&(!from||!same(from,t)))||this.roads.has(key(t)))return '此处已有路或装饰，请换一格或在第一人称下拆除';
     if(this.land.heightAt(t)!==0)return '坑上不能放置，请在第一人称下回填';
@@ -387,6 +442,10 @@ export class Coast {
   private targetError(action:ToolAction):string|undefined {
     const {tool,tile:t}=action;
     if(this.occupiedBath&&tool!=='brush')return '检修中，先从梯子上岸';
+    if('survey' in action){
+      if(tool!=='dig'||!action.survey||!this.survey)return '探泉指令无效';
+      return this.survey.check(t,action.survey);
+    }
     if(tool==='bucket')return !action.discard&&this.water.carried?this.at(t)?.care?.fillError:undefined;
     if(tool==='lamp')return;
     if(tool==='bridge'||tool==='gate'){
@@ -408,7 +467,7 @@ export class Coast {
     if(tool==='erase'){
       if(p)return;
       if(this.guests.blocks(t))return '灵客还要沿原路回站，稍后再拆';
-      if(same(t,this.source)&&this.discovered!==undefined)return '已打开的泉眼会保留';
+      if(this.isSource(t)&&this.discovered!==undefined)return '已打开的泉眼会保留';
       if(!this.lamps.has(k)&&!this.roads.has(k)&&this.land.heightAt(t)===0)return '这里已经是平地';
       return;
     }
@@ -427,12 +486,13 @@ export class Coast {
     if(this.lamps.has(k)||this.roads.has(k))return '此处已有路或装饰，请换一格或在第一人称下拆除';
     if(tool==='dig'){
       if(this.pools.some(pool=>pool.care&&pool.door&&same(pool.door.dry,t)))return '请给检修梯留出干岸，先移开梯子';
-      if(this.discovered!==undefined&&same(t,this.source))return '泉眼已打开，选择砌池或取水';
+      if(this.discovered!==undefined&&this.isSource(t))return '泉眼已打开，选择砌池或取水';
       const terrain=this.config.balance.terrain;
       if(this.land.heightAt(t)!-terrain.digRateM3PerMinute<terrain.bedrockHeightM-1e-9)return '挖到基岩了，换一格或回填';
       return;
     }
     if(this.discovered===undefined)return '先找到泉眼，避免盖住泉脉';
+    if(this.inDeposit(t.i))return '先探明这里的岩层，再继续施工';
     if(tool==='build'){
       if(this.land.heightAt(t)! > -this.config.balance.water.poolTargetDepthM)return '这里太浅，继续挖到半米';
       return;
@@ -448,6 +508,7 @@ export class Coast {
 
   private apply(action:CoastAction):ActionResult {
     if(!action||typeof action!=='object')return err('工具无效');
+    if('survey' in action&&(action.tool!=='dig'||!action.survey||!this.survey))return err('探泉指令无效');
     if(('care' in action||'patch' in action)&&(action.tool!=='brush'||!this.config.maintenance))
       return err('检修指令无效');
     if(this.occupiedBath&&action.tool!=='brush'&&action.tool!=='service')return err('检修中，先从梯子上岸');
@@ -457,6 +518,7 @@ export class Coast {
     if('positionOnly' in action&&(action.tool!=='entry'||action.positionOnly!==true))return err('梯位指令无效');
     if(action.tool!=='lamp'&&('decoration' in action||action.tool!=='move'&&'turn' in action))return err('请使用装饰工具');
     if(action.tool==='service') {
+      if(this.survey&&this.discovered===undefined)return err('先找到热石并开出暖雾泉，再迎客');
       this.open=!this.open;
       return ok(this.open?'恢复迎客':'暂停接新客，站台灵客会继续等候');
     }
@@ -486,6 +548,11 @@ export class Coast {
     if(tool==='bucket')return this.bucket(t,p,action.discard===true);
     const reason=this.targetError(action);
     if(reason)return err(reason);
+    if(action.survey)return this.surveyAct(t,action.survey);
+    if(this.inDeposit(t.i)){
+      if(tool==='dig')return err('请沿探泉线索逐层揭土');
+      if(tool==='erase')return this.surveyAct(t,{type:'fill',id:t.i});
+    }
     if(tool==='bridge'||tool==='gate'){
       const result=this.works!.act(action as WorkOrder);
       if(result.ok)this.changed();
@@ -559,11 +626,21 @@ export class Coast {
 
   step() {
     this.clock++;
+    if(this.survey&&this.discovered===undefined)return;
     if(this.discovered!==undefined) {
-      const local=this.pools.find(p=>this.onSource(p));
-      const flow=this.config.maintenance&&!this.works?0:this.config.balance.spring.initialFlowLPerMinute;
-      const surplus=this.water.step(flow,this.config.maintenance?undefined:local?.bath,!!this.works);
-      this.works?.water.step(surplus);
+      if(this.survey){
+        const excess=new Map<number,number>();
+        for(const inlet of this.survey.sources){
+          const local=this.at(this.grid.cells[inlet.id].id);
+          excess.set(inlet.id,this.water.supply(inlet,local?.care&&!local.care.inletOpen?undefined:local?.bath));
+        }
+        this.works!.water.step(excess);
+      }else{
+        const local=this.pools.find(p=>this.onSource(p));
+        const flow=this.config.maintenance&&!this.works?0:this.config.balance.spring.initialFlowLPerMinute;
+        const surplus=this.water.step(flow,this.config.maintenance?undefined:local?.bath,!!this.works);
+        this.works?.water.step(surplus);
+      }
       for(const p of this.pools)if(p.care?.stage==='draining')
         this.water.drain(p.care.step(p.bath,p.access,baseY(this,p.shape.cells[0])));
     }
@@ -588,7 +665,7 @@ export class Coast {
         this.junctions.update(this.groundTiles,this.edits.values(),read):this.junctions.resolve(read);
       this.edits.clear();
     }
-    const source=this.discovered===undefined?undefined:this.source;
+    const source=this.discovered===undefined?undefined:this.survey?this.grid.cells[this.survey.sources[0].id].id:this.source;
     const waterway=this.works?.water.snapshot(),bridges=this.works?.bridges;
     const network=new Set(this.roads.keys());
     for(const b of bridges?.tiles??[])if(b.kind==='end')network.add(key(this.grid.cells[b.id].id));
@@ -606,13 +683,15 @@ export class Coast {
     const holes=this.grid.cells.flatMap(({id:t})=>{
       const height=this.land.heightAt(t)!;
       if(!height||this.at(t))return [];
-      return [{...t,height,hot:this.hotSoil(t),rumbling:!source&&same(t,this.source),hint:source&&same(t,source)?'泉眼 · 可取水或原地砌池':this.soilHint(t)}];
+      return [{...t,height,hot:this.hotSoil(t),rumbling:!this.survey&&!source&&this.isSource(t),
+        hint:source&&this.isSource(t)?'泉眼 · 可取水或原地砌池':this.soilHint(t)}];
     });
     const center=this.center();
     const pools=this.pools.map(p=>({
       ...poolProfile(this.grid,p.shape,center,c.guests),waitReason:this.obstacle(p)?.reason,
       occupied:this.guests.taken(p.bath.id).size,bathing:p.bath.guestIds.length,
       id:p.bath.id,number:p.number,shape:p.shape,volume:p.bath.volumeL,capacity:p.bath.capacityL,
+      ...(this.survey?{temperatureC:p.bath.volumeL?p.bath.temperatureC:undefined}:{}),
       baseY:baseY(this,p.shape.cells[0]),
       surfaceY:baseY(this,p.shape.cells[0])+p.bath.volumeL/(1000*p.shape.areaM2)-b.water.poolTargetDepthM,
       minimum:Math.ceil(minimumWaterL(p.shape.areaM2,b)),quality:p.bath.quality,waste:p.bath.solidWaste,
@@ -622,12 +701,13 @@ export class Coast {
       parts:fitBanks(p.shape,p.door,p.type),candidates:this.candidates(p),
     }));
     return {tick:this.clock,seed:this.seed,maintenance:this.config.maintenance,grid:this.grid,station:this.grid.station,elevations:this.elevations,ramps:this.ramps,
-      revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.grid.survey,holes,
+      revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.survey?[]:this.grid.survey,holes,
+      ...(this.survey?{field:this.survey.view}:{}),
       center,seatAreaM2:c.guests.seatAreaM2,centerRadiusM:c.guests.centerRadiusM,
-      pools,roads,lamps:Array.from(this.lamps.values(),t=>({...t})),bridges,waterway,...this.water.snapshot(waterway),
+      pools,roads,lamps:Array.from(this.lamps.values(),t=>({...t})),bridges,waterway,...this.water.snapshot(waterway,!!this.survey),
       arrived:this.guests.arrived,departed:this.guests.departed,events:this.guests.events(),
       waitReason:this.guests.waitReason,waitPoolId:this.guests.waitPoolId,
-      open:this.open,paid:this.guests.paid,missed:0,guests:this.guests.snapshot(),
+      open:this.open&&(!this.survey||this.discovered!==undefined),paid:this.guests.paid,missed:0,guests:this.guests.snapshot(),
       waiting:this.guests.waiting,queueLimit:b.guests.maxQueue,receipts:this.guests.receipts(),
       train:timetable(this.clock,c.train),money:this.economy.snapshot()};
   }
