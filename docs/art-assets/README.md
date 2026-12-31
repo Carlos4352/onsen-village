@@ -10,7 +10,7 @@
 
 [模型与内嵌贴图](#模型与内嵌贴图) · [材质与特效](#材质与特效) · [程序造型](#程序造型) · [界面与样式](#界面与样式) · [SVG 图标](#svg-图标) · [制作源与导出](#制作源与导出) · [Blender 模型库](#blender-模型库) · [未实装清单](#未实装清单) · [手作工位交接](#手作工位交接) · [叠翠岛归档](#叠翠岛归档) · [GLB 规格](#glb-规格)
 
-169 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 110 · 制作工具 31 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
+177 条登记，含 29 个海岛加载 ID、16 个 SVG 定义。已接入 118 · 制作工具 31 · 占位 1 · 待制作 6 · 暂缓 17 · 未接入 4。
 
 > 由 sync.ts 生成，请编辑 entries.ts 后同步。项目声明原创的依据见 3D 规范，项目源码表示实现出处。
 
@@ -64,10 +64,11 @@
 | 动作光圈与工具摆动 `impact` | 海岛 | 已接入 | 操作后观察淡出的金环、挥铲和倾桶。 | [coastMotion.ts L142](../../src/adapters/renderer/coastMotion.ts#L142) | 项目源码 |
 | 灵客行动 `travel` | 海岛 | 已接入 | 按实际路径、候客、入池与付款回程阶段驱动。 | [coastMotion.ts L47](../../src/adapters/renderer/coastMotion.ts#L47) | 项目源码 |
 | 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L60](../../src/adapters/renderer/coastRenderer.ts#L60) | 项目源码 |
-| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L149](../../src/adapters/renderer/coastRenderer.ts#L149) | 项目源码 |
+| 选格、描边与双网格 `overlay` | 海岛 | 已接入 | 格线默认隐藏。俯视按 G 依次显示对偶格、主格并隐藏。悬停检查真实坑口描边。 | [coastRenderer.ts L158](../../src/adapters/renderer/coastRenderer.ts#L158) | 项目源码 |
 | 第一人称镜头 `field_camera` | 海岛 | 已接入 | 台阶间平滑过渡。用 C 校验角色眼高、工具和准星。 | [coastCamera.ts L84](../../src/adapters/renderer/coastCamera.ts#L84) | 项目源码 |
 | 台面与立面选格 `coast_pick` | 海岛 | 已接入 | 准星、俯视沿同一射线选择最近台面或台阶立面。挖深时保留坑口目标。 | [coastPicking.ts L11](../../src/adapters/renderer/coastPicking.ts#L11) | 项目源码 |
 | 俯视镜头构图 `camera` | 海岛 | 已接入 | 调整正交取景和缩放，检查全岛边界。 | [coastCamera.ts L22](../../src/adapters/renderer/coastCamera.ts#L22) | 项目源码 |
+| 热汽、涌水和入海溪流 `field.water` | 探泉实地试玩 | 已接入 | 热石冒汽，深盖高低涌水。第二铲画出路线，掀盖后沿共边溪路出水。 | [water.ts L10](../../src/adapters/renderer/spring3d/water.ts#L10) | 项目源码 |
 
 ## 程序造型
 
@@ -103,6 +104,10 @@
 | 海上列车 `train_box` | 海岛 | 占位 | 按时刻表移动的单盒体，供到站和路线验证。 | [coastSea.ts L141](../../src/adapters/renderer/coastSea.ts#L141) | 项目源码 |
 | 斗笠苦工 `avatar` | 海岛 | 已接入 | B05。俯视显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。 | [coastAttendant.ts L105](../../src/adapters/renderer/coastAttendant.ts#L105) | 项目源码 |
 | 长柄铲 `spade` | 海岛 | 已接入 | B06。按 1 挖掘。握点为原点，铲头朝局部 +Y，三个视角共用网格。 | [coastAttendant.ts L8](../../src/adapters/renderer/coastAttendant.ts#L8) | 项目源码 |
+| 开泉现场与取水岸 `field.scene` | 探泉实地试玩 | 已接入 | 起点、尺印和出水后的岸按当前地形放置。第三铲显示泉池。 | [index.ts L13](../../src/adapters/renderer/spring3d/index.ts#L13) | 项目源码 |
+| 探泉低模几何 `field.shapes` | 探泉实地试玩 | 已接入 | 用着色面、条带和分段截面合并热石、岩盖、双手与泉流。 | [shapes.ts L13](../../src/adapters/renderer/spring3d/shapes.ts#L13) | 项目源码 |
+| 热石、白岩边和三盖 `field.rock` | 探泉实地试玩 | 已接入 | 按圆角坑沿铺出暖砂、石槽、气孔及深层晶簇。原位显示木签和开盖进度。 | [rock.ts L93](../../src/adapters/renderer/spring3d/rock.ts#L93) | 项目源码 |
+| 双手寻龙尺 `field.rod` | 探泉实地试玩 | 已接入 | 研究后双手各执一根 L 形铜杆，依据方位、强度及锁定状态偏转与合拢。 | [rod.ts L36](../../src/adapters/renderer/spring3d/rod.ts#L36) | 项目源码 |
 | 围岩轮廓与共边 `spring.projection` | 围岩探泉试玩 | 已接入 | 按实际对偶地块投影。共边连接，草岛留空，角点相碰的坑保持独立。 | [geometry.ts L58](../../src/app/springLab/geometry.ts#L58) | 项目源码 |
 | 草地、石脉与海岸 `spring.lawn` | 围岩探泉试玩 | 已接入 | 程序绘制草坡、花木、热石与海岸。看入海路时按真实高程分层。 | [landscape.ts L154](../../src/app/springLab/landscape.ts#L154) | 项目源码 |
 | 揭土、岩盖与泉溪 `spring.rock` | 围岩探泉试玩 | 已接入 | 原创 SVG 按已露线索绘白岩、暖砂、石槽、岩盖。第二铲预告溪路，第三铲沿该路出水。 | [field.ts L234](../../src/app/springLab/field.ts#L234) | 项目源码 |
@@ -119,14 +124,17 @@
 | 头顶气泡和池号避让 `labels` | 海岛 | 已接入 | 先排付款和心愿，再排池号。避开准星与界面面板。 | [coastLabels.ts L23](../../src/ui/coastLabels.ts#L23) | 项目源码 |
 | 庭院装饰目录 `gardenMenu` | 海岛 | 已接入 | 7 选择装饰，Q 旋转。 | [coastGarden.ts L6](../../src/ui/coastGarden.ts#L6) | 项目源码 |
 | 公共字体与加载页 `base` | 共用 | 已接入 | 使用系统中文字体回退，不分发字体文件。 | [style.css L1](../../src/app/style.css#L1) | 项目源码 |
-| 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L181](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L181) | 项目源码 |
-| 台地漫游入口 `ui.height-launch` | 启动页 | 已接入 | 山峰与等高线图标，打开地图 1 的台地全景。 | [开始游戏.html L264](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L264) | 项目源码 |
-| 围岩探泉入口 `ui.spring-launch` | 启动页 | 已接入 | 打开独立的揭土、定眼与开泉练习。 | [开始游戏.html L261](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L261) | 项目源码 |
+| 潮见岛入口小景 `ui.coast-launch` | 启动页 | 已接入 | 启动页上方的潮见岛原创 SVG 插图。 | [开始游戏.html L187](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L187) | 项目源码 |
+| 台地漫游入口 `ui.height-launch` | 启动页 | 已接入 | 山峰与等高线图标，打开地图 1 的台地全景。 | [开始游戏.html L277](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L277) | 项目源码 |
+| 围岩探泉入口 `ui.spring-launch` | 启动页 | 已接入 | 打开独立的揭土、定眼与开泉练习。 | [开始游戏.html L274](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L274) | 项目源码 |
 | 海岛操作面板与手记 `hud` | 海岛 | 已接入 | 工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。 | [coastHud.ts L76](../../src/ui/coastHud.ts#L76) | 项目源码 |
 | 海岛界面样式 `coast_style` | 海岛 | 已接入 | 改 .co- 系列选择器，检查俯视和第一人称。 | [coast.css L1](../../src/ui/coast.css#L1) | 项目源码 |
 | 主格工坊示意图 `grid` | 工坊 | 已接入 | 第 1–4 步查看网格、权重、可用梯位和 SVG 映射图。 | [gridLab.ts L74](../../src/app/gridLab.ts#L74) | 项目源码 |
 | 对偶试铺与扇区图 `dual` | 工坊 | 已接入 | 第 5 步切材料、点交点检查扇区。 | [dualLab.ts L33](../../src/app/dualLab.ts#L33) | 项目源码 |
 | 工坊界面样式 `grid_style` | 工坊 | 已接入 | 调整图例、试铺面板和图形样式。 | [gridLab.css L1](../../src/app/gridLab.css#L1) | 项目源码 |
+| 探泉实地试玩入口 `field.launch` | 启动页 | 已接入 | 双杆原创线图标。进入潮见岛第一人称探泉。 | [开始游戏.html L267](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L267) | 项目源码 |
+| 探泉目标与岩盖拓印 `field.hud` | 探泉实地试玩 | 已接入 | 汤印、世界标牌、三盖证据、寻龙信号与手动研究面板。 | [springFieldHud.ts L6](../../src/ui/springFieldHud.ts#L6) | 项目源码 |
+| 站姿探泉界面样式 `field.style` | 探泉实地试玩 | 已接入 | 常规站姿下同时保留准星、岩面、手持物和关键操作。 | [springField.css L1](../../src/ui/springField.css#L1) | 项目源码 |
 | 围岩探泉入口与操作 `spring.entry` | 围岩探泉试玩 | 已接入 | 双击围岩探泉，按阶段绘制原位地块、手记和动作。 | [main.ts L38](../../src/app/springLab/main.ts#L38) | 项目源码 |
 | 探泉手记与标记图标 `spring.journal` | 围岩探泉试玩 | 已接入 | 原创 24 × 24 线图标与共用海岛图标。插签、划记、确认和提示可分别操作。 | [journal.ts L13](../../src/app/springLab/journal.ts#L13) | 项目源码 |
 | 探泉手记版式与动效 `spring.style` | 围岩探泉试玩 | 已接入 | 桌面左右分栏，窄屏上下排列。可减少动效。 | [spring.css L32](../../src/app/springLab/spring.css#L32) | 项目源码 |
@@ -199,7 +207,7 @@
 
 | 名称与 ID | 入口 | 状态 | 用法与出现条件 | 文件与定位 | 来源 |
 |---|---|---|---|---|---|
-| 池畔手作入口茶杯 `workshop.entry` | 启动页 | 已接入 | 开始页的池畔手作入口。 | [开始游戏.html L292](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L292) | 项目源码 |
+| 池畔手作入口茶杯 `workshop.entry` | 启动页 | 已接入 | 开始页的池畔手作入口。 | [开始游戏.html L305](../../%E5%BC%80%E5%A7%8B%E6%B8%B8%E6%88%8F.html#L305) | 项目源码 |
 | 摊前与入浴路 `workshop.yard` | 池畔手作试玩 | 已接入 | 地图 1 摆四处工位，用庭院原件和短路连接药圃与摊位。 | [workshopScene.ts L8](../../src/app/workshopScene.ts#L8) | 项目源码 |
 | 备货单与工位指引 `workshop.hud` | 池畔手作试玩 | 已接入 | 显示库存、工位名称、备货进度和实物操作提示。 | [workshopHud.ts L10](../../src/ui/workshopHud.ts#L10) | 项目源码 |
 | 手作操作 `workshop.controls` | 池畔手作试玩 | 已接入 | 图册和试玩共用的操作、材料和反馈文字。 | [workshopControls.ts L14](../../src/ui/workshopControls.ts#L14) | 项目源码 |

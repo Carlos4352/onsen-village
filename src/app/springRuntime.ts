@@ -1,0 +1,271 @@
+import {CoastLook} from '../adapters/input/coastLook'
+import {aimAtGround,stepEyeLevel} from '../adapters/renderer/coastCamera'
+import {CoastRenderer,type CoastCameraState} from '../adapters/renderer/coastRenderer'
+import {SpringScenery} from '../adapters/renderer/spring3d'
+import {SpringSession} from '../application/springSession'
+import {terraceConfig} from '../content/load'
+import {gap} from '../domain/quadGrid'
+import type {SpringResult} from '../domain/springDiscovery'
+import {clamp} from '../domain/types'
+import {defaultLens,lookRate} from '../ports/coastLens'
+import {springFieldHud} from '../ui/springFieldHud'
+import {aim} from './coastField'
+
+/** 独立潮见岛试玩，不读写经营存档。E、R 只辅助步行和朝向。 */
+export async function startSpring(root:HTMLElement){
+  const params=new URLSearchParams(location.search)
+  const requested=Number(params.get('seed'))
+  const seed=Number.isSafeInteger(requested)&&requested>0&&requested<=0x7fffffff?requested:1
+  const game=new SpringSession(terraceConfig,seed)
+  const {grid,elevations}=game.view
+  const canvas=document.createElement('canvas')
+  canvas.tabIndex=0
+  canvas.setAttribute('aria-label','潮见岛探泉')
+  const renderer=new CoastRenderer(canvas,grid,terraceConfig.coast,game.view)
+  const backend=await renderer.init(params.get('backend')==='webgl2',params.get('quality')==='low')
+  const scenery=new SpringScenery(grid,elevations,id=>renderer.rim(game.tile(id)))
+  renderer.props.add(scenery.root)
+  renderer.attachHand(scenery.hand)
+  const hud=springFieldHud(backend)
+  root.replaceChildren(canvas,hud.root)
+  document.title='探泉实地试玩 · 潮见岛'
+  renderer.resize()
+  const abort=new AbortController(),on={signal:abort.signal}
+  const keys=new Set<string>(),lens=defaultLens
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  const pan={x:0,z:0}
+  let eye=game.floor,zoom=1,previous=performance.now(),frame=0,time=0,lower=0
+  let {yaw,pitch}=aim(game.position,game.at(game.active.hotStone),lens.eye+eye-game.height(game.active.hotStone)-.44)
+  const look=new CoastLook(canvas,abort.signal,()=>{},(dx,dy)=>{
+    if(game.moving||hud.open||game.mode!=='first')return
+    yaw+=dx*lookRate(lens.look)
+    pitch=clamp(pitch-dy*lookRate(lens.look),-1.47,.81)
+  })
+  look.setField(true)
+  const pose=():CoastCameraState=>({first:game.mode==='first',position:game.position,groundY:eye,yaw,pitch,lens,pan,zoom})
+  const anchor=(id:number)=>{
+    if(game.active.frontier.includes(id)&&game.active.hotStone===id&&!game.survey.deep)return .44
+    return game.active.rocks.some(r=>r.id===id&&r.cap)?.145:0
+  }
+  function face(id:number){
+    const angle=aim(game.position,game.at(id),lens.eye+eye-game.height(id)-anchor(id))
+    yaw=angle.yaw
+    pitch=angle.pitch
+  }
+  function point(){
+    if(game.searching){
+      const signal=game.signal(yaw)
+      if(!signal.locked){yaw+=signal.bearing;pitch=-.13}
+    }else if(game.goal!==undefined)face(game.goal)
+    else hud.message('先用 1、2、3 选一块盖')
+  }
+
+  // 降到坑底的盖与原草皮不在一个平面。按实际高度取交点，避免准星在盖上却铲中前一格。
+  function picked(){
+    if(game.mode!=='first'||game.searching||game.stage==='flowing')return
+    const camera=pose()
+    renderer.pose(camera)
+    const s=game.active
+    const deck=renderer.pick(canvas.clientWidth/2,canvas.clientHeight/2)?.tile.i
+    let best=.24,hit:number|undefined
+    for(const id of [...s.frontier,...s.rocks.map(r=>r.id)]){
+      const p=aimAtGround(camera,game.height(id)+anchor(id))
+      if(!p)continue
+      const d=gap(p,game.at(id))
+      if(d<best){hit=id;best=d}
+      // 准星落在冒汽热石的侧面也算命中。
+      if(!game.survey.deep&&id===s.hotStone&&s.frontier.includes(id)){
+        for(const y of [.1,.26,.44,.56]){
+          const stone=aimAtGround(camera,game.height(id)+y)
+          if(stone&&gap(stone,game.at(id))<.44)return id
+        }
+      }
+    }
+    if(hit!==undefined)return hit
+    if(deck!==undefined&&s.rocks.some(r=>r.id===deck)){
+      const p=aimAtGround(camera,game.height(deck)+.06)
+      const floor=p&&grid.at(p)?.i
+      if(floor!==undefined&&s.rocks.some(r=>r.id===floor))return floor
+    }
+    return deck
+  }
+  function focus(hover?:number){
+    if(game.stage==='dig'&&hover!==undefined&&game.active.frontier.includes(hover))return hover
+    if(game.stage==='choose'&&game.goal===undefined&&game.caps.some(r=>r.id===hover))return hover
+    return game.goal
+  }
+  function refresh(){
+    renderer.prepareGround(game.view,game.clearance())
+    scenery.update(game.survey)
+    hud.refresh(game)
+  }
+  function panel(show:boolean){
+    keys.clear()
+    game.stop()
+    hud.refresh(game)
+    hud.panel(show)
+    look.setPanel(show)
+    if(!show)canvas.focus({preventScroll:true})
+  }
+  function apply(result:SpringResult){
+    if(result.ok)refresh()
+    hud.message(result.message,!result.ok||game.active.contradiction!==undefined)
+  }
+  function command(cmd:string){
+    if(cmd==='tech'){panel(!hud.open);return}
+    if(hud.open){
+      if(cmd==='unlock'){
+        const result=game.research()
+        if(result.ok){panel(false);pitch=-.14}
+        apply(result)
+      }else if(cmd==='another'&&hud.confirmNew()){
+        const url=new URL(location.href)
+        url.searchParams.set('seed',String(seed%0x7fffffff+1))
+        location.assign(url.href)
+      }
+      return
+    }
+    if(cmd==='map'){
+      keys.clear()
+      game.setMode(game.mode==='map'?'first':'map')
+      look.setField(game.mode==='first')
+      hud.refresh(game)
+      hud.message()
+      return
+    }
+    if(game.mode==='map'){hud.message('按 M 回到地面再动手',true);return}
+    if(cmd.startsWith('cap')){
+      const rock=game.caps[Number(cmd.slice(3))]
+      if(rock&&game.select(rock.id)){
+        face(rock.id)
+        hud.message(rock.cap+'盖　·　'+(game.reachable(rock.id)?'按 F 插签':'按 E 走近'))
+      }
+      return
+    }
+    if(cmd==='aim'){point();return}
+    const id=picked()
+    if(cmd==='go'){
+      const target=focus(id)
+      const result=game.approach(target)
+      hud.walking(game.moving)
+      if(!result.ok)hud.message(result.message,true)
+      else if(target!==undefined){hud.message();face(target)}
+      return
+    }
+    if(game.searching){if(cmd==='work')apply(game.probe());return}
+    if(cmd==='confirm'){
+      const marked=game.active.marked
+      if(marked!==undefined&&marked!==id){hud.message('请先对准已插签的盖，再按回车确认',true);return}
+      apply(game.act('confirm',marked))
+      return
+    }
+    if(cmd!=='work'&&cmd!=='exclude'&&cmd!=='fill')return
+    if(game.stage==='flowing'){hud.message(game.survey.points?'按 T 打开科技树，解锁寻龙尺':'两眼泉都开了，按 M 看入海溪道');return}
+    const type=cmd==='fill'||cmd==='exclude'?cmd:game.stage==='dig'?'reveal':game.stage==='choose'?'mark':'open'
+    const result=game.act(type,id)
+    if(result.ok&&id!==undefined&&type!=='exclude'&&type!=='mark')renderer.action(game.tile(id),game.height(id))
+    apply(result)
+  }
+
+  hud.root.addEventListener('click',event=>{
+    const el=event.target instanceof Element?event.target.closest<HTMLElement>('[data-do]'):null
+    if(el?.dataset.do){
+      command(el.dataset.do)
+      if(!hud.open)canvas.focus({preventScroll:true})
+    }else if(hud.open&&event.target instanceof Element&&event.target.classList.contains('sf-book'))panel(false)
+  },on)
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||hud.open||game.mode==='map'||event.altKey||event.metaKey)return
+    if(!look.looking)look.enter()
+    else command('work')
+  },on)
+  canvas.addEventListener('wheel',event=>{
+    if(hud.open)return
+    event.preventDefault()
+    if(game.mode==='map')zoom=clamp(zoom*Math.exp(-event.deltaY*.0014),.78,4.5)
+    else pitch=clamp(pitch-event.deltaY*.002,-1.47,.81)
+  },{...on,passive:false})
+  const controls:Record<string,string>={KeyM:'map',KeyT:'tech',KeyE:'go',KeyR:'aim',KeyF:'work',KeyB:'fill',
+    KeyX:'exclude',Enter:'confirm',NumpadEnter:'confirm',Digit1:'cap0',Digit2:'cap1',Digit3:'cap2'}
+  window.addEventListener('keydown',event=>{
+    if(event.metaKey||event.ctrlKey||event.altKey||event.isComposing)return
+    const code=event.code
+    if(hud.open){
+      if(!event.repeat&&(code==='Escape'||code==='KeyT')){event.preventDefault();panel(false)}
+      return
+    }
+    if((code==='Enter'||code==='Space')&&event.target instanceof HTMLButtonElement)return
+    if(code==='Escape'){game.stop();return}
+    if(controls[code]){
+      event.preventDefault()
+      if(!event.repeat)command(controls[code])
+      return
+    }
+    if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(code)){
+      event.preventDefault()
+      keys.add(code)
+      game.stop()
+    }
+  },on)
+  window.addEventListener('keyup',event=>keys.delete(event.code),on)
+  window.addEventListener('blur',()=>{keys.clear();game.stop()},on)
+  function move(dt:number){
+    if(game.moving){
+      const arrived=game.advance(dt*3.6)
+      if(arrived){
+        eye=game.floor
+        if(arrived.arrived)face(arrived.id)
+        else hud.message('路被挡住了，换个方向走近',true)
+      }
+      return
+    }
+    const axis=(plus:string,minus:string)=>Number(keys.has(plus))-Number(keys.has(minus))
+    const f=axis('KeyW','KeyS'),r=axis('KeyD','KeyA')
+    if(game.mode==='map'){
+      const step=renderer.mapHeight*dt*.6
+      pan.x=clamp(pan.x-step*r,-grid.width*.5,grid.width*.5)
+      pan.z=clamp(pan.z+step*f,-grid.depth*.5,grid.depth*.5)
+      return
+    }
+    yaw+=axis('ArrowRight','ArrowLeft')*dt*1.9
+    pitch=clamp(pitch+axis('ArrowUp','ArrowDown')*dt*1.4,-1.47,.81)
+    if(!f&&!r)return
+    const distance=dt*3.6/Math.hypot(f,r),steps=Math.max(1,Math.ceil(distance/.1))
+    const dx=(Math.cos(yaw)*r+Math.sin(yaw)*f)*distance/steps,dz=(Math.sin(yaw)*r-Math.cos(yaw)*f)*distance/steps
+    for(let i=0;i<steps;i++){
+      game.move(game.position.x+dx,game.position.z)
+      game.move(game.position.x,game.position.z+dz)
+    }
+  }
+  function draw(now:number){
+    const dt=clamp((now-previous)*.001,0,.18)
+    previous=now
+    frame=requestAnimationFrame(draw)
+    if(document.hidden||hud.open)return
+    time+=dt
+    move(dt)
+    eye=stepEyeLevel(eye,game.floor,dt)
+    const camera=pose()
+    renderer.pose(camera)
+    const hover=picked(),goal=focus(hover),signal=game.searching?game.signal(yaw):undefined
+    // 不用原草皮平面的框去遮住已出土的盖、断槽或热石。
+    const valid=hover!==undefined&&hover!==game.active.hotStone&&game.active.frontier.includes(hover)
+    const rest=game.stage==='choose'||game.stage==='flowing'?.72:0
+    lower=reduced.matches?rest:stepEyeLevel(lower,rest,dt)
+    renderer.lowerHand(lower)
+    scenery.tick(time,camera.first?signal:undefined,reduced.matches)
+    renderer.render(game.view,signal?null:'dig',valid?game.tile(hover):undefined,camera,time,0)
+    hud.frame(game,hover,goal,signal,look.looking,(id,lift)=>renderer.project(game.at(id),game.height(id)+lift))
+  }
+  window.addEventListener('resize',()=>renderer.resize(),on)
+  document.addEventListener('visibilitychange',()=>{previous=performance.now()},on)
+  window.addEventListener('pagehide',event=>{
+    if(event.persisted)return
+    cancelAnimationFrame(frame)
+    abort.abort()
+    scenery.dispose()
+    renderer.dispose()
+  },on)
+  refresh()
+  draw(performance.now())
+}

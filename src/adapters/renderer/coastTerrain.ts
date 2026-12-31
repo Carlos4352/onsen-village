@@ -52,8 +52,8 @@ export class CoastTerrain {
     }
     this.root.add(this.fixed,this.surfaces);
   }
-  update(view:CoastView){
-    if(this.revision!==view.revision){this.rebuild(view);this.revision=view.revision;}
+  update(view:CoastView,clear?:ReadonlySet<number>){
+    if(this.revision!==view.revision){this.rebuild(view,clear);this.revision=view.revision;}
     for(const p of view.pools){
       const water=this.waters.get(p.id)!;
       water.visible=p.volume>0;
@@ -71,7 +71,7 @@ export class CoastTerrain {
     if(this.fittedOutline)return this.fittedOutline(tile)??[];
     return Array.from({length:count},(_,side)=>this.template.edge(this.turf!.geometry,tile,side).slice(0,-1)).flat();
   }
-  private rebuild(view:CoastView){
+  private rebuild(view:CoastView,clear?:ReadonlySet<number>){
     this.clear();
     const kit=this.kit,batch=new Batch(kit),terrain=new Surface(),paving=new Surface(),banks=new Surface();
     const paint=new Map<string,GroundPaint>();
@@ -162,7 +162,7 @@ export class CoastTerrain {
         const {x,z}=q.center;
         pavedPath(paving,q,view,road.mask,salt);
         if(same(q.id,view.station))batch.draw(kit.ring,0xffebae,x,baseY(view,q.id)+.048,z,.62,.62,.62,0,0,Math.PI/2);
-      } else if(!digging&&!pool&&!survey.has(k)&&!wet.has(k)){
+      } else if(!digging&&!pool&&!survey.has(k)&&!wet.has(k)&&!clear?.has(q.id.i)){
         const rng=(n:number)=>variation(salt,String(n))/4294967296;
         // Group flecks into small patches with breathing space in between.
         // Fewer stems grow in the shadow of a placed ornament.
@@ -187,7 +187,7 @@ export class CoastTerrain {
       }
     }
     this.lawn.apply(mesh,view,paving.footprints,batch,this.showPieces?undefined:fitted?.edge);
-    plantGrove(view,batch,kit);
+    plantGrove(view,batch,kit,clear);
     for(const patch of view.groundTiles){
       for(const [i,sector] of patch.sectors.entries()){
         if(patch.states[i]!=='pool')continue;

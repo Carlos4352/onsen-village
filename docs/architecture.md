@@ -12,6 +12,9 @@
 |`domain/quadGrid.ts`、`dualIsland.ts`、`tilemap.ts`|`coastGrid(seed,rules)` 依据规则选择布局。普通游戏用 `pole-aware-v1`，原格顶点 P 的编号对应一个可编辑地块 `{i:P,j:0}`。`at` 拾取，`adjacent` 查共边，`stroke` 补路径，`trace` 生成岸环。|
 |`domain/coastElevation.ts`|`islandRelief(grid)` 按对偶格 i 生成 `elevations` 和 `ramps`。平地标高为 0、0.8、1.6 米，坡格记录下口标高与完整坡面。`islandElevations(grid)` 供探泉练习读取标高。`baseY(view,t)` 取格心，`groundY(view,t,p)` 按三角扇插值，`surfaceY(view,t,p?)` 再计入开挖或水面。挖深相对于本层，池底和水面以站台为零。旧布局及角件样地两数组均空。|
 |`domain/coast.ts`、`domain/quadGrid.ts`|`grid.stroke(start,end,(to,from)=>…)` 为每条共边传入两端。`canCross(view,from,to)` 检查相邻格的同高平地及双向坡口。`roadAllowed` 只查占地，`roadStroke`、道路接头、灵客寻路和铺路建议还要查共边。`roadWork(view,focus?)` 在没有绕行路线时给出待清理地块及 `blockedByPool`。|
+|`domain/springDiscovery/field.ts`、`deep.ts`|[实地探泉](gameplay/spring-discovery/field-3d.md)用 `new SpringField(grid)` 组合两次 `SpringDiscovery`。`act` 增加 `research`、`probe`，`snapshot()` 只公开已发现的岩面，`signal(position,yaw)` 给出双尺偏角和强度，合拢才有入口编号。旧练习的单泉接口和存档不变。|
+|`application/springSession.ts`、`app/springRuntime.ts`、`ui/springFieldHud.ts`|`?preview=spring3d` 用 `new SpringSession(terraceConfig,1)` 创建独立地形与步行会话。`approach`、`advance` 只移动，`act` 限第一人称近身操作。`view` 从公开岩面重建坑和对偶地块，`survey` 提供线索及手记。无经营指令、时钟和持久化。|
+|`adapters/renderer/spring3d/`|`CoastRenderer.prepareGround` 按地形修订号生成坑沿并避开已知物件，`rim` 提供圆角轮廓。`SpringScenery.update` 在状态变化后重建岩面与泉流，`tick` 更新尺尖和水汽。手持物经 `attachHand` 挂到站姿相机，`lowerHand` 放低铲子，`action` 可传入实际着力高度。调用方负责释放试玩几何。|
 |`domain/springDiscovery/`、`app/springLab/`|[围岩探泉](gameplay/spring-discovery/excavation.md)独立使用 `terraceConfig` 和 `SpringDiscovery`。`act` 处理揭土、回填、划记、插签、定眼和开泉，`snapshot` 仅公开当前可见的岩面和水路。`SpringSite` 提供高程、占地与步行查询。界面只读快照，无经营时钟、存档或营业结算。|
 |`domain/dualGrid.ts`|每个主顶点构造一个对偶格。按共边遍历有序扇区，开放边界在岛边截断。`resolve` 全量选件，`around` 查相邻扇区集合，`update` 针对变更重算选件。详见[调用示例](quad-tilemap.md#dual-grid)。|
 |`domain/quadFit.ts`，`quadCage.ts`|计算净空、切向与水侧、生成入口与石岸分段。`mapSquare` 读取四角权重，`mapSweep(piece,t,depth)` 以共享截面和二次曲线拟合岸件。木梯、石阶独占 1 米刚性槽。|

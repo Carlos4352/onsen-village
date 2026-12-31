@@ -1,0 +1,124 @@
+import {expect,it} from 'vitest'
+import {SpringSession} from '../src/application/springSession'
+import {terraceConfig} from '../src/content/load'
+import {gap} from '../src/domain/quadGrid'
+
+function walk(game:SpringSession){
+  const id=game.goal!
+  const before=game.survey
+  expect(game.approach(id).ok).toBe(true)
+  for(let n=0;game.moving&&n<200;n++)game.advance(.2)
+  expect(game.moving).toBe(false)
+  expect(game.reachable(id)).toBe(true)
+  expect(game.survey).toBe(before)
+  return id
+}
+function clearBed(game:SpringSession){
+  for(let i=0;i<11&&game.stage==='dig';i++){
+    const id=walk(game)
+    expect(game.act('reveal',id).ok).toBe(true)
+    expect(game.view.holes.find(t=>t.i===id)?.height).toBe(game.survey.partial===id?-.25:-game.active.depthM)
+  }
+  expect(game.stage).toBe('choose')
+  expect(game.goal).toBeUndefined()
+  expect(game.caps.map(c=>c.cap)).toEqual(['松','竹','石'])
+}
+function open(game:SpringSession){
+  const chosen=game.caps.find(r=>game.survey.deep?r.highJet&&r.crystal:r.warm&&r.connection==='joined')!
+  expect(game.select(chosen.id)).toBe(true)
+  const id=walk(game)
+  const terrain=game.view
+  expect(game.act('mark',id).ok).toBe(true)
+  expect(game.view).toBe(terrain)
+  expect(game.act('confirm',id).ok).toBe(true)
+  expect(game.stage).toBe('opening')
+  for(let i=0;i<3;i++){
+    expect(game.active.strokes).toBe(i)
+    expect(game.act('open',id).ok).toBe(true)
+  }
+  expect(game.stage).toBe('flowing')
+  expect(game.view.holes).toHaveLength(0)
+}
+
+it('walks and aims independently of work, never revealing an island survey from overhead',()=>{
+  const game=new SpringSession(terraceConfig,1)
+  const start=game.position,id=game.goal!
+  expect(gap(start,game.at(id))).toBeCloseTo(2.28)
+  expect(game.reachable(id)).toBe(true)
+  expect(game.view.survey).toEqual([])
+  expect(game.survey.points).toBe(0)
+  expect(game.research().ok).toBe(false)
+  expect(game.act('reveal',999999).ok).toBe(false)
+  expect(game.act('reveal',id).ok).toBe(true)
+  expect(game.view.holes.map(h=>h.i)).toEqual([id])
+  game.setMode('map')
+  const state=game.survey
+  expect(game.act('fill',id).ok).toBe(false)
+  expect(game.act('reveal',game.goal).ok).toBe(false)
+  expect(game.approach().ok).toBe(false)
+  expect(game.move(start.x+.1,start.z)).toBe(false)
+  expect(game.probe().ok).toBe(false)
+  expect(game.survey).toBe(state)
+  game.setMode('first')
+  expect(game.act('fill',id).ok).toBe(true)
+  expect(game.goal).toBe(id)
+  expect(game.view.holes).toEqual([])
+  expect(game.view.tick).toBe(0)
+})
+
+it('rejects distant and queued manual work even during an assisted walk',()=>{
+  const game=new SpringSession(terraceConfig,1)
+  const p=game.position
+  expect(game.move(p.x,p.z+.45)).toBe(true)
+  const id=game.goal!,before=game.survey
+  expect(game.reachable(id)).toBe(false)
+  expect(game.act('reveal',id).ok).toBe(false)
+  expect(game.approach().ok).toBe(true)
+  expect(game.moving).toBe(true)
+  expect(game.act('reveal',id).ok).toBe(false)
+  game.setMode('map')
+  expect(game.moving).toBe(false)
+  game.setMode('first')
+  walk(game)
+  expect(game.survey).toBe(before)
+  expect(game.act('reveal',id).ok).toBe(true)
+})
+
+it.each([1,7,183])('follows the visible rod from shallow to deep with the same standing height on island %i',seed=>{
+  const game=new SpringSession(terraceConfig,seed)
+  clearBed(game)
+  open(game)
+  const first=game.active
+  expect(game.survey).toMatchObject({points:1,unlocked:false})
+  game.setMode('map')
+  expect(game.research().ok).toBe(false)
+  game.setMode('first')
+  expect(game.research().ok).toBe(true)
+  expect(game.survey.points).toBe(0)
+  expect(game.research().ok).toBe(false)
+  expect(game.stage).toBe('search')
+  expect(game.approach().ok).toBe(false)
+  expect(game.probe().ok).toBe(false)
+  const yaw=game.signal(0).bearing
+  for(let n=0;n<180&&!game.signal(yaw).locked;n++){
+    const p=game.position
+    const ok=game.move(p.x+Math.sin(yaw)*.085,p.z-Math.cos(yaw)*.085)
+    expect(ok).toBe(true)
+  }
+  expect(game.signal(yaw).locked).toBe(true)
+  expect(game.probe().ok).toBe(true)
+  const id=walk(game)
+  expect(game.act('reveal',id).ok).toBe(true)
+  expect(game.view.holes[0].height).toBe(-.25)
+  expect(game.active.rocks).toHaveLength(0)
+  expect(game.act('fill',id).ok).toBe(true)
+  expect(game.survey.partial).toBeUndefined()
+  clearBed(game)
+  open(game)
+  expect(game.survey.shallow).toEqual(first)
+  expect(game.survey.deep?.firstTry).toBe(true)
+  expect(game.view.source).toBeUndefined()
+  expect(game.view.tick).toBe(0)
+  expect(game.view.holes).toHaveLength(0)
+  expect(game.survey.points).toBe(0)
+})

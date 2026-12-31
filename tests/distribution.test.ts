@@ -32,10 +32,10 @@ it('生产入口先选打开方式，再加载网页资源，双击使用同目�
   const launcher=packagedLauncher(process.cwd());
   expect(launcher).toContain('<html lang="zh-CN" data-packaged>');
   expect(launcher).not.toMatch(/叠翠岛|双岛试玩|\.\/square[./]|data-folders/);
-  for (const href of ['./','./?preview=heights','./?preview=first','./?preview=water','./?preview=camera','./?preview=workshop','./onsen.html']) {
+  for (const href of ['./','./?preview=spring3d','./?preview=heights','./?preview=first','./?preview=water','./?preview=camera','./?preview=workshop','./onsen.html']) {
     expect(launcher).toContain('href="'+href+'"');
   }
-  for(const file of ['./spring.html','./本地交付/围岩探泉.html','./src/app/springLab/index.html'])expect(launcher).toContain(file);
+  for(const file of ['./spring.html','./本地交付/围岩探泉.html','./本地交付/探泉实地试玩.html','./src/app/springLab/index.html'])expect(launcher).toContain(file);
 });
 
 it('探泉练习独立打包，脚本、图形和样式齐全，断网无需主游戏或模型',async()=>{

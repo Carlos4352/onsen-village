@@ -89,6 +89,12 @@
     }
     nav a:hover { border-color: var(--cedar); background: #f0f0df }
     nav .icon { color: var(--rust) }
+    nav [aria-labelledby="field-title"] { grid-column: 1 / -1; background: #ecf0df }
+    @media (min-width: 721px) {
+      nav [aria-labelledby="field-title"] { grid-template-columns: auto auto 1fr auto }
+      #field-text { grid-column: 3; grid-row: 1; margin-left: 10px }
+      #field-title + .arrow { grid-column: 4 }
+    }
     nav strong { font-size: 18px; letter-spacing: .035em }
     nav small { grid-column: 1 / -1; font-size: 14px; color: #42594e; text-wrap: balance }
     .arrow { font-size: 21px; line-height: 1 }
@@ -254,6 +260,13 @@
           <p>不会改动海岛进度，刷新即可重来。</p>
         </div>
         <nav aria-label="选择试玩场景">
+          <a data-game href="./?preview=spring3d" aria-labelledby="field-title" aria-describedby="field-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 19v-6l8-9m8 15v-6l-8-9M2 16h4m12 0h4M9 19q3 2 6 0"/>
+            </svg>
+            <strong id="field-title">探泉实地试玩</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="field-text">第一人称揭土辨泉，开出浅泉后研究寻龙尺。</small>
+          </a>
           <a id="spring" href="./src/app/springLab/index.html" aria-labelledby="spring-title" aria-describedby="spring-text">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 16c0-3 3-5 9-5s9 2 9 5-3 5-9 5-9-2-9-5Zm4 0q5 3 10 0M8 8c2-2-2-3 0-5m4 5c2-2-2-4 0-7m4 7c2-2-2-3 0-5"/>
@@ -334,7 +347,9 @@
     function setLinks(base) {
       for (const { link, query } of links) {
         const search = query.toString();
-        link.setAttribute('href', base + (search ? '?' + search : ''));
+        const file = !packaged && base === './本地交付/海雾汤庭.html' && query.get('preview') === 'spring3d'
+          ? './本地交付/探泉实地试玩.html' : base;
+        link.setAttribute('href', file + (search ? '?' + search : ''));
       }
     }
     if (location.protocol === 'file:') {

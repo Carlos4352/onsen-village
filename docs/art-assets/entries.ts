@@ -29,6 +29,8 @@ const scene = renderer + 'coastRenderer.ts'
 const lab = 'src/app/gridLab.ts'
 const springLab = 'src/app/springLab/'
 const spring = '围岩探泉试玩'
+const field = '探泉实地试玩'
+const spring3d = renderer + 'spring3d/'
 const coast = '海岛'
 const project = '项目源码'
 const models = '模型与内嵌贴图'
@@ -217,6 +219,15 @@ export const entries: Entry[] = [
   plan('bank_dry_spillway', '溢口', '水路规则待定。', '暂缓'),
   plan('channel', '水渠', '暂无海岛地表水路。', '暂缓'),
   plan('fall', '瀑布', '不随泉柱或池岸交付。', '暂缓'),
+
+  code(ui, 'field.launch', '探泉实地试玩入口', '开始游戏.html', 'id="field-title"', '双杆原创线图标。进入潮见岛第一人称探泉。', '启动页'),
+  code(ui, 'field.hud', '探泉目标与岩盖拓印', 'src/ui/springFieldHud.ts', 'const emblem=', '汤印、世界标牌、三盖证据、寻龙信号与手动研究面板。', field),
+  code(ui, 'field.style', '站姿探泉界面样式', 'src/ui/springField.css', '.spring-field{', '常规站姿下同时保留准星、岩面、手持物和关键操作。', field),
+  code(generated, 'field.scene', '开泉现场与取水岸', spring3d+'index.ts', 'class SpringScenery', '起点、尺印和出水后的岸按当前地形放置。第三铲显示泉池。', field),
+  code(generated, 'field.shapes', '探泉低模几何', spring3d+'shapes.ts', 'class Shapes', '用着色面、条带和分段截面合并热石、岩盖、双手与泉流。', field),
+  code(generated, 'field.rock', '热石、白岩边和三盖', spring3d+'rock.ts', 'function bedrock(', '按圆角坑沿铺出暖砂、石槽、气孔及深层晶簇。原位显示木签和开盖进度。', field),
+  code(generated, 'field.rod', '双手寻龙尺', spring3d+'rod.ts', 'class Rod', '研究后双手各执一根 L 形铜杆，依据方位、强度及锁定状态偏转与合拢。', field),
+  code(fx, 'field.water', '热汽、涌水和入海溪流', spring3d+'water.ts', 'class Water', '热石冒汽，深盖高低涌水。第二铲画出路线，掀盖后沿共边溪路出水。', field),
 
   code(ui, 'spring.entry', '围岩探泉入口与操作', springLab+'main.ts', 'function paint()', '双击围岩探泉，按阶段绘制原位地块、手记和动作。', spring),
   code(ui, 'spring.journal', '探泉手记与标记图标', springLab+'journal.ts', 'function pen(', '原创 24 × 24 线图标与共用海岛图标。插签、划记、确认和提示可分别操作。', spring),

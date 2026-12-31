@@ -1,11 +1,12 @@
 import type {IslandGrid} from '../quadGrid';
-import {makePuzzle} from './puzzle';
+import {makePuzzle,type SpringPuzzle} from './puzzle';
 import {creek} from './stream';
 import type {SpringAction,SpringResult,SpringSite,SpringView} from './types';
 export type {Cap,RockView,SpringAction,SpringResult,SpringSite,SpringView} from './types';
 
 // 独立首眼练习取《岩盖选择题》的练习赏与《探泉、开泉和第一次营业》的暖雾原水。
 const mist={practiceReward:6,temperatureC:41,flowLPerTick:32,depthM:.25} as const;
+const ember={practiceReward:6,temperatureC:47,flowLPerTick:18,depthM:.5} as const;
 const accept=(message:string):SpringResult=>({ok:true,message});
 const reject=(message:string):SpringResult=>({ok:false,message});
 
@@ -15,7 +16,7 @@ const reject=(message:string):SpringResult=>({ok:false,message});
  * game.act({type:'reveal',id:game.snapshot().hotStone});
  */
 export class SpringDiscovery {
-  readonly #puzzle:ReturnType<typeof makePuzzle>;
+  readonly #puzzle:SpringPuzzle;
   readonly #exposed=new Set<number>();
   readonly #excluded=new Set<number>();
   #marked?:number;
@@ -27,12 +28,16 @@ export class SpringDiscovery {
   #strokes=0;
   #flow?:ReturnType<typeof creek>;
 
-  constructor(private readonly grid:IslandGrid,private readonly site:SpringSite={}) {
-    this.#puzzle=makePuzzle(grid);
+  #partial=false;
+  get partial(){return this.#partial?this.#puzzle.hotStone:undefined;}
+
+  constructor(private readonly grid:IslandGrid,private readonly site:SpringSite={},puzzle=makePuzzle(grid)) {
+    this.#puzzle=puzzle;
   }
 
   snapshot():SpringView {
-    const {ids,hotStone,source,rock}=this.#puzzle;
+    const {ids,hotStone,source,rock,kind}=this.#puzzle;
+    const profile=kind==='ember'?ember:mist;
     const rocks=ids.filter(id=>this.#exposed.has(id)).map(id=>rock(id,this.#exposed));
     const frontier=new Set(rocks.flatMap(r=>r.edges));
     if(!this.#exposed.has(hotStone))frontier.add(hotStone);
@@ -45,32 +50,50 @@ export class SpringDiscovery {
       strokes:this.#strokes,source:this.#confirmed?source:undefined,
       stream:route?[...route.path]:[],outlet:route?{...route.outlet}:undefined,
       streamLengthM:(route?.mm??0)/1000,bank:route?.bank,
-      ...mist,reward:this.#flow?mist.practiceReward:0,
+      ...profile,reward:this.#flow?profile.practiceReward:0,
     };
   }
 
   /** ok 表示动作已受理。选错也是有效判断，首判仅结算一次。 */
   act({type,id}:SpringAction):SpringResult {
     if(!Number.isSafeInteger(id))return reject('请对准地块');
-    if(this.#flow)return reject('暖雾泉已经开了');
+    const deep=this.#puzzle.kind==='ember';
+    if(this.#flow)return reject(deep?'赤晶泉已经开了':'暖雾泉已经开了');
     if(this.#confirmed)return type==='open'?this.open(id):reject('已经定眼，回到泉盖前继续开泉');
     const view=this.snapshot();
     const here=view.rocks.find(r=>r.id===id);
     if(type==='fill'){
+      if(this.partial===id){
+        this.#partial=false;
+        return accept('已放回表土，尺印仍在');
+      }
       if(!here)return reject('只能放回已经揭开的草皮');
       this.#exposed.delete(id);
       this.#marked=undefined;
       this.#contradiction=undefined;
       this.#excluded.delete(id);
-      return accept(id===view.hotStone?'草皮已放回，热石回到原位':'草皮已放回，沿白岩边可以再揭开');
+      if(id===view.hotStone)return accept(deep?'草皮已放回，尺印仍在':'草皮已放回，热石回到原位');
+      return accept('草皮已放回，沿白岩边可以再揭开');
     }
     if(type==='reveal'){
       if(here)return reject('铲尖已经触到岩面，沿白岩边往旁边修');
-      if(!view.frontier.includes(id))return reject(view.rocks.length?'岩边到头了，请跟着白岩伸入草下的方向修':'先从冒热气的石头旁揭土');
+      if(!view.frontier.includes(id)){
+        if(view.rocks.length)return reject('岩边到头了，请跟着白岩伸入草下的方向修');
+        return reject(deep?'从寻龙尺留下的印记下铲':'先从冒热气的石头旁揭土');
+      }
+      // 深泉先在尺印下方挖穿两层，再贴着岩层侧边平铲相邻覆土。
+      if(deep&&!view.rocks.length&&!this.#partial){
+        this.#partial=true;
+        this.#digs++;
+        return accept('表土下还有一层硬泥，原地再挖一铲');
+      }
+      this.#partial=false;
       this.#exposed.add(id);
       this.#digs++;
       const next=this.snapshot();
-      if(next.stage==='choose')return accept('围岩已清。找出暖砂里、水槽通到气孔的盖，插签后再定眼');
+      if(next.stage==='choose')return accept(deep?
+        '围岩已清。找出长着赤晶、涌水又高的盖，插签后再定眼':
+        '围岩已清。找出暖砂里、水槽通到气孔的盖，插签后再定眼');
       const found=next.rocks.find(r=>r.id===id)!;
       if(found.cap)return accept('露出'+found.cap+'盖，沿白岩边继续揭土');
       if(found.vent)return accept('气孔露出来了，顺着石槽看它通向哪里');
@@ -99,8 +122,12 @@ export class SpringDiscovery {
     this.#firstTry??=hit;
     if(!hit){
       this.#marked=undefined;
+      if(deep){
+        this.#contradiction=id;
+        return accept(here.cap+'盖'+(here.crystal?'有赤晶，涌水却太低':'水涌得高，却没有赤晶')+'，再看看另外两盖');
+      }
       this.#contradiction=here.warm?view.rocks.find(r=>r.broken)!.id:id;
-      return accept(here.cap+'盖'+(here.warm?'的两截槽没接上':'在暖砂外')+'，换一块盖再试。练习赏钱照给');
+      return accept(here.cap+'盖'+(here.warm?'的两截槽没接上':'在暖砂外')+'。围岩还在，换一块盖再试');
     }
     this.#confirmed=true;
     return accept(here.cap+'盖定眼成功。第一铲挑土，露出盖缝');
@@ -120,6 +147,6 @@ export class SpringDiscovery {
     if(!route)return reject('水路或取水岸被挡住了，清出通路后可以继续掀盖');
     this.#strokes=3;
     this.#flow=route;
-    return accept('暖雾泉开了！练习赏钱 '+mist.practiceReward+' 文');
+    return accept(this.#puzzle.kind==='ember'?'赤晶泉开了！深浅两眼泉都已出水':'暖雾泉开了！练习赏钱 '+mist.practiceReward+' 文');
   }
 }

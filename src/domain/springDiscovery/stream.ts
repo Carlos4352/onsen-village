@@ -27,11 +27,14 @@ function dryBank(grid:IslandGrid,path:number[],site:SpringSite) {
   const queue=[grid.station.i],seen=new Set(queue);
   const banks=new Set(grid.adjacent(grid.cells[path[0]].id).map(t=>t.i));
   const walk=(id:number)=>site.canWalk?.(id)??!site.blocked?.(id);
-  if(!walk(grid.station.i))return;
+  if(!walk(grid.station.i)||(site.protectedBank!==undefined&&!walk(site.protectedBank)))return;
+  let nearest:number|undefined;
   for(const id of queue){
-    if(banks.has(id))return id;
+    if(nearest===undefined&&banks.has(id)&&id!==grid.station.i&&!site.ramp?.(id)&&
+      !site.blocked?.(id)&&(site.canCross?.(id,path[0])??true))nearest=id;
+    if(nearest!==undefined&&(site.protectedBank===undefined||seen.has(site.protectedBank)))return nearest;
     for(const n of grid.adjacent(grid.cells[id].id)){
-      if(!seen.has(n.i)&&!blocked.has(n.i)&&walk(n.i)){
+      if(!seen.has(n.i)&&!blocked.has(n.i)&&walk(n.i)&&(site.canCross?.(id,n.i)??true)){
         queue.push(n.i);
         seen.add(n.i);
       }
@@ -60,7 +63,7 @@ export function creek(grid:IslandGrid,source:number,site:SpringSite) {
         continue;
       }
       const to=next.i;
-      if(to===grid.station.i||site.blocked?.(to)||level(to)>level(id))continue;
+      if(to===grid.station.i||site.ramp?.(to)||site.blocked?.(to)||level(to)>level(id))continue;
       const candidate={path:[...route.path,to],mm:cost+mm(p,grid.cells[to].center)};
       const old=best.get(to);
       if(old&&compare(old,candidate)<=0)continue;
