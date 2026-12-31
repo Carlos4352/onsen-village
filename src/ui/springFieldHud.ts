@@ -226,7 +226,7 @@ export function springFieldHud(backend:string,read:Rubbing){
         if(element.style.transform!==xy)element.style.transform=xy
       }
     }
-    write(look,first?(looking?'WASD 移动　·　左键操作　·　Alt 鼠标':'WASD 移动　·　点击画面转向'):'WASD 平移　·　滚轮缩放')
+    write(look,first?(looking?'WASD 移动　·　左键操作　·　Alt 鼠标':'WASD 移动　·　点击画面转向'):'右键或 WASD 平移　·　滚轮缩放')
     let text=''
     if(first&&!signal&&s.stage!=='flowing'){
       const rock=s.rocks.find(r=>r.id===hover)
@@ -276,5 +276,5 @@ export function springFieldHud(backend:string,read:Rubbing){
     if(root.dataset.sketch!==String(active))attr(root,'sketch',active)
     attr(root,'planned',count)
   }
-  return {root,refresh,message,walking,frame,panel,toggleClean,confirmNew,sketch,get open(){return !book.hidden}}
+  return {root,refresh,message,walking,frame,panel,toggleClean,confirmNew,sketch,get clean(){return root.dataset.clean==='true'},get open(){return !book.hidden}}
 }

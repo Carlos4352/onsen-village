@@ -85,6 +85,15 @@ for(const backend of ['webgpu','webgl2']){
     await check('mode','first')
     for(let n=1;n<=9;n++){
       await walk();await key('f');await check('count',n)
+      if(n===1){
+        // Tip the standing view from uncovered P183 to ordinary P54 in front of it.
+        await page.mouse.move(680,382);await page.mouse.wheel(0,158);await paint(page)
+        await key('f');await check('count',1)
+        await expect(hud.locator('.sf-flash')).toContainText('探泉区外')
+        await shot('edge')
+        await key('b');await check('count',1)
+        await expect(hud.locator('.sf-flash')).toContainText('已填平')
+      }
     }
     await hud.locator('[data-evidence="暖土内 · 水痕连通"]').click()
     await walk();await key('f');await key('Enter');await check('stage','opening')
@@ -142,10 +151,42 @@ for(const backend of ['webgpu','webgl2']){
     await expect(readout).toHaveAttribute('data-outflow','0')
     await key('m');await check('mode','first')
     await shot('gate-ground')
+    await key('Shift+f')
+    await expect(readout).toHaveAttribute('data-gates','0')
+    await expect(readout).toHaveAttribute('data-connected','1')
     await key('m');await page.mouse.click(...sea);await page.mouse.click(...sea)
     await expect(readout).toHaveAttribute('data-connected','1')
     await key('q');await page.mouse.move(800,130)
     await shot('channel')
+    // Drag the island while the pencil is active. No new trenches or marks.
+    await key('n')
+    const [x,z]=xy(87),center:[number,number]=[682,391]
+    await page.mouse.move(x,z)
+    await page.mouse.down({button:'right'})
+    await page.mouse.move(...center,{steps:4})
+    await page.mouse.up({button:'right'});await paint(page)
+    await check('planned',0)
+    const moved=(id:number):[number,number]=>[xy(id)[0]+center[0]-x,xy(id)[1]+center[1]-z]
+    await drag(page,moved,[87])
+    await expect(hud.locator('.sf-flash')).toContainText('已经挖开')
+    if(capture){
+      await key('h');await page.mouse.move(677,380);await page.mouse.wheel(0,-740)
+      await paint(page,320);await shot('bridge-map')
+      await page.mouse.wheel(0,740);await paint(page,300);await key('h')
+    }
+    // After researching, a player can take out the spade, continue a marked line
+    // and return to the rods without spending another research point.
+    await drag(page,moved,[89]);await check('planned',1)
+    await key('m');await key('t')
+    await page.getByRole('button',{name:/解锁寻龙尺/}).click()
+    await check('tool','rod')
+    await key('q');await check('tool','dig')
+    await walk()
+    await key('m');await key('n');await drag(page,moved,[90])
+    await key('m');await key('r')
+    await key('m');await key('n');await key('Escape');await check('planned',0)
+    await key('m');await key('h');await shot('bridge-ground');await key('h')
+    await key('q');await check('tool','rod')
     expect(errors).toEqual([])
   })
 
@@ -209,16 +250,31 @@ for(const backend of ['webgpu','webgl2']){
     await key('j');await drag(page,xy,[244,87])
     await expect(readout).toHaveAttribute('data-bridges','3')
     await key('k')
+    // Either bank at the source must address a single shared gate.
+    const aimBank=(i:number,other:number)=>{
+      const q=grid.cells[i],side=q.sides.findIndex(t=>t?.i===other)
+      const a=mid(q.points[side],q.points[(side+1)%q.points.length])
+      return xy(i,mid(a,mid(a,standingPoint(q))))
+    }
+    await page.mouse.click(...aimBank(268,34))
+    await expect(page.locator('.co-toast')).toContainText('半开')
+    await page.mouse.click(...aimBank(34,268))
+    await expect(page.locator('.co-toast')).toContainText('全开')
+    await expect(readout).toHaveAttribute('data-gates','1')
+    await page.mouse.click(...aimBank(268,34))
+    await expect(readout).toHaveAttribute('data-connected','0')
+    await page.mouse.click(...aimBank(34,268));await page.mouse.click(...aimBank(268,34))
+    await expect(readout).toHaveAttribute('data-connected','1')
     const sea=xy(16,coastEdge(session.view,16))
     await page.mouse.click(...sea)
-    await expect(readout).toHaveAttribute('data-gates','1')
+    await expect(readout).toHaveAttribute('data-gates','2')
     await expect(page.locator('.co-toast')).toContainText('半开')
     await shot('channel')
     await page.mouse.click(...sea);await page.mouse.click(...sea)
     await expect(readout).toHaveAttribute('data-connected','0')
     await page.reload()
     await check('view','map')
-    await expect(readout).toHaveAttribute('data-gates','1')
+    await expect(readout).toHaveAttribute('data-gates','2')
     await expect(readout).toHaveAttribute('data-bridges','3')
     await expect(readout).toHaveAttribute('data-connected','0')
     await key('k')
@@ -226,6 +282,17 @@ for(const backend of ['webgpu','webgl2']){
     await expect(readout).toHaveAttribute('data-connected','1')
     await key('m')
     await shot('gate-ground')
+    if(capture){
+      await key('m')
+      const deck=(await cast())(89)
+      await page.mouse.move(...deck)
+      await page.mouse.down({button:'right'})
+      await page.mouse.move(682,376,{steps:4})
+      await page.mouse.up({button:'right'})
+      await page.mouse.wheel(0,-1200)
+      await page.mouse.move(920,135)
+      await shot('bridge-map')
+    }
     expect(errors).toEqual([])
   })
 }

@@ -1,5 +1,5 @@
 import {CoastLook} from '../adapters/input/coastLook'
-import {aimAtGround,stepEyeLevel} from '../adapters/renderer/coastCamera'
+import {aimAtGround,mapTilt,stepEyeLevel} from '../adapters/renderer/coastCamera'
 import {CoastRenderer,type CoastCameraState} from '../adapters/renderer/coastRenderer'
 import {SpringScenery} from '../adapters/renderer/spring3d'
 import {SpringSoil} from '../adapters/renderer/spring3d/soil'
@@ -43,6 +43,7 @@ export async function startSpring(root:HTMLElement){
   const planned=()=>game.active.stage==='flowing'&&tool==='dig'?sketch.next:undefined
   let tool:FieldTool='dig',speed=1,elapsed=0
   let mouse:{x:number;z:number}|undefined
+  let panning:number|undefined
   const hitTest=()=>game.mode==='first'?renderer.pick(canvas.clientWidth/2,canvas.clientHeight/2):
     mouse&&renderer.pick(mouse.x,mouse.z)
   let eye=game.floor,zoom=1,previous=performance.now(),frame=0,time=0,lower=0
@@ -117,6 +118,7 @@ export async function startSpring(root:HTMLElement){
     hud.refresh(game,tool,speed)
   }
   function panel(show:boolean){
+    panning=undefined
     sketch.leave()
     works.cancel()
     keys.clear()
@@ -163,6 +165,7 @@ export async function startSpring(root:HTMLElement){
       return
     }
     if(cmd==='map'){
+      panning=undefined
       keys.clear()
       sketch.leave()
       works.cancel()
@@ -248,9 +251,20 @@ export async function startSpring(root:HTMLElement){
       if(!hud.open)canvas.focus({preventScroll:true})
     }else if(hud.open&&event.target instanceof Element&&event.target.classList.contains('sf-book'))panel(false)
   },on)
+  canvas.addEventListener('contextmenu',e=>{if(game.mode==='map')e.preventDefault()},on)
   canvas.addEventListener('pointermove',e=>{
     if(game.mode==='map'){
+      if(panning!==undefined&&panning!==e.pointerId)return
+      const prior=mouse
       mouse={x:e.clientX,z:e.clientY}
+      if(panning!==undefined&&prior){
+        // The map faces inland. The terrain under the cursor follows the drag
+        // at every zoom, with foreshortening only along the depth axis.
+        const scale=renderer.mapHeight/canvas.clientHeight
+        pan.x=clamp(pan.x+(mouse.x-prior.x)*scale,-grid.width*.5,grid.width*.5)
+        pan.z=clamp(pan.z+(mouse.z-prior.z)*scale/Math.sin(mapTilt),-grid.depth*.5,grid.depth*.5)
+        return
+      }
       if(sketch.drawing){
         const h=hitTest()
         if(h)sketch.drag(game.view,h.tile)
@@ -258,7 +272,15 @@ export async function startSpring(root:HTMLElement){
     }
   },on)
   canvas.addEventListener('pointerdown',event=>{
-    if(event.button!==0||hud.open||event.altKey||event.metaKey)return
+    if(panning!==undefined||hud.open||event.altKey||event.metaKey)return
+    if(game.mode==='map'&&(event.button===2||event.button===1)){
+      if(sketch.drawing||works.dragging)return
+      mouse={x:event.clientX,z:event.clientY}
+      panning=event.pointerId
+      canvas.setPointerCapture(panning)
+      return
+    }
+    if(event.button!==0)return
     if(game.mode==='map'){
       mouse={x:event.clientX,z:event.clientY}
       const h=hitTest()
@@ -276,6 +298,7 @@ export async function startSpring(root:HTMLElement){
     else command('work',event.shiftKey)
   },on)
   canvas.addEventListener('pointerup',e=>{
+    if(panning===e.pointerId){panning=undefined;return}
     if(e.button!==0)return
     mouse={x:e.clientX,z:e.clientY}
     if(sketch.drawing){
@@ -288,8 +311,9 @@ export async function startSpring(root:HTMLElement){
     if(game.mode==='map'&&!hud.open)build(hitTest())
     else works.cancel()
   },on)
-  canvas.addEventListener('pointercancel',()=>{works.cancel();sketch.cancel()},on)
-  canvas.addEventListener('pointerleave',()=>{if(!works.dragging)mouse=undefined},on)
+  canvas.addEventListener('pointercancel',()=>{panning=undefined;works.cancel();sketch.cancel()},on)
+  canvas.addEventListener('lostpointercapture',e=>{if(e.pointerId===panning)panning=undefined},on)
+  canvas.addEventListener('pointerleave',()=>{if(panning===undefined&&!works.dragging)mouse=undefined},on)
   canvas.addEventListener('wheel',event=>{
     if(hud.open)return
     event.preventDefault()
@@ -327,7 +351,7 @@ export async function startSpring(root:HTMLElement){
     }
   },on)
   window.addEventListener('keyup',event=>keys.delete(event.code),on)
-  window.addEventListener('blur',()=>{keys.clear();game.stop();works.cancel();sketch.cancel()},on)
+  window.addEventListener('blur',()=>{panning=undefined;keys.clear();game.stop();works.cancel();sketch.cancel()},on)
   function move(dt:number){
     if(game.moving){
       const arrived=game.advance(dt*3.6)
@@ -372,7 +396,8 @@ export async function startSpring(root:HTMLElement){
     renderer.pose(camera)
     const target=hitTest()
     const preview=works.hover(game.view,target,tool,ids=>game.bridgePreview(ids))
-    renderer.previewWorks({...preview,marks:game.mode==='map'?sketch.ids:planned()!==undefined?[planned()!]:[]})
+    const clean=hud.clean
+    renderer.previewWorks(clean?{}:{...preview,marks:game.mode==='map'?sketch.ids:planned()!==undefined?[planned()!]:[]})
     hud.sketch(sketch.active,sketch.ids.length)
     const hover=picked(),goal=focus(hover),signal=tool==='rod'?game.signal(yaw):undefined
     // 土面、湿痕与碎石要在站姿下读得清。对准时只更新底部提示。
@@ -380,7 +405,7 @@ export async function startSpring(root:HTMLElement){
     lower=reduced.matches?rest:stepEyeLevel(lower,rest,dt)
     renderer.lowerHand(lower)
     scenery.tick(time,camera.first?signal:undefined,reduced.matches)
-    const highlight=tool!=='gate'&&(tool==='bucket'||game.active.stage==='flowing'&&tool==='dig')&&camera.first?target?.tile:undefined
+    const highlight=!clean&&tool!=='gate'&&(tool==='bucket'||game.active.stage==='flowing'&&tool==='dig')&&camera.first?target?.tile:undefined
     renderer.render(game.view,tool==='rod'?null:tool,highlight,camera,time,0)
     hud.frame(game,hover,goal,signal,look.looking,(id,lift)=>renderer.project(game.at(id),game.height(id)+lift),preview?.text??(tool==='dig'&&(game.mode==='map'||planned()!==undefined)?sketch.text:''))
     // 按帧分摊底土采样。没有余量或玩家先下铲时，正常绘制会补齐缺的块。
