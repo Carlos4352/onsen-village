@@ -7,31 +7,44 @@ import {Shapes,point,radial,shift} from './shapes';
 type V=T.Vector3;
 const foam=0xd4fcf4;
 
+// Only the exposed vent and a releasing spring emit vapour. The softened
+// density field is shared by every wisp and contains no light or shadow.
+function vapor(){
+  const n=64,rgba=new Uint8Array(n*n*4).fill(255);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=(x+.5)/n*2-1,v=(y+.5)/n*2-1;
+    const bend=u+.12*Math.sin(4*v+1.1)+.04*Math.cos(11*v+3*u);
+    const radius=1.32*bend*bend+v*v;
+    const lobe=.87+.08*Math.sin(8*u-6*v)+.05*Math.cos(13*v+3*u);
+    rgba[(y*n+x)*4+3]=Math.round(255*Math.max(0,1-radius)**2*lobe);
+  }
+  const map=new T.DataTexture(rgba,n,n);
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
+  return new T.SpriteMaterial({map,color:0xfffaec,transparent:true,depthWrite:false,opacity:.32});
+}
+
 export class Water {
   private readonly motion:((t:number)=>void)[]=[];
 
-  constructor(private root:T.Group,private water:T.Material,private mist:T.Material){}
+  private mist?:T.SpriteMaterial;
+
+  constructor(private root:T.Group,private water:T.Material){}
 
   steam(at:V,scale:number){
-    const wisps=new Shapes();
-    for(const n of [-1,0,1]){
-      const p=new T.Vector3(n*.119,0,n===0?-.056:.035);
-      const h=n===0 ? .83 : .61;
-      wisps.stack(p,Array.from({length:13},(_,i)=>[h*i/12,.017+.026*Math.sin(i*Math.PI/13),foam]),6,
-        v=>{v.x+=.043*Math.sin(9*v.y+n*.61);v.z+=.032*Math.sin(7*v.y+n*.28);});
-    }
-    const mesh=wisps.mesh(this.mist);
-    const position=mesh.geometry.getAttribute('position');
-    const fade=new T.BufferAttribute(new Float32Array(position.count*4),4);
-    for(let i=0;i<position.count;i++){
-      const y=position.getY(i);
-      fade.setXYZW(i,1,1,1,Math.min(1,14*y,Math.max(0,1.19-y*1.66)));
-    }
-    mesh.geometry.setAttribute('color',fade);
-    mesh.position.copy(at);this.root.add(mesh);
+    const mist=this.mist??=vapor();
+    const wisps=Array.from({length:6},()=>new T.Sprite(mist));
+    this.root.add(...wisps);
     this.motion.push(t=>{
-      mesh.rotation.y=.46*Math.sin(1.47*t);
-      mesh.scale.set(scale,scale*(.95+.065*Math.sin(t*2.2)),scale);
+      for(const [i,wisp] of wisps.entries()){
+        const f=(t*.67+i/wisps.length)%1;
+        const a=at.x*3+at.z+i*2.4+f*2.5;
+        const spread=scale*(.022+.115*f);
+        wisp.position.set(at.x+spread*Math.cos(a)+.106*scale*f*f,
+          at.y+scale*(.035+.79*f),at.z+spread*Math.sin(a));
+        const size=scale*(.14+.31*f)*Math.sin(f*Math.PI)**.62;
+        wisp.scale.set(size,size*1.63,1);
+      }
     });
   }
 
@@ -181,4 +194,8 @@ export class Water {
   }
 
   reset(){this.motion.length=0;}
+
+  dispose(){
+    this.reset();this.mist?.map?.dispose();this.mist?.dispose();this.mist=undefined;
+  }
 }

@@ -1,6 +1,7 @@
 import {canCross,islandRelief} from '../coastElevation';
 import {gap,type IslandGrid} from '../quadGrid';
 import type {Vec2} from '../types';
+import {soilClues} from './clues';
 import {SpringDiscovery} from './index';
 import {deepDeposit} from './deep';
 import type {SpringAction,SpringResult,SpringSite,SpringView} from './types';
@@ -48,7 +49,7 @@ export class SpringField {
       canCross:(a,b)=>canCross(relief,grid.cells[a].id,grid.cells[b].id),
       ...site,
     };
-    this.#shallow=new SpringDiscovery(grid,this.#site);
+    this.#shallow=new SpringDiscovery(grid,this.#site,undefined,soilClues);
   }
 
   snapshot():FieldView {
@@ -90,7 +91,7 @@ export class SpringField {
       const found=deepDeposit(this.grid,this.#site,shallow);
       if(!found)return reject('没有能同时留出取水岸和溪道的深层岩床');
       const {puzzle,site,canProbe}=found;
-      this.#buried={game:new SpringDiscovery(this.grid,site,puzzle),entry:puzzle.hotStone,canProbe};
+      this.#buried={game:new SpringDiscovery(this.grid,site,puzzle,soilClues),entry:puzzle.hotStone,canProbe};
       return {ok:true,message:'寻龙尺已解锁，顺着尺尖寻找深层泉脉'};
     }
     if(action.type==='probe'){

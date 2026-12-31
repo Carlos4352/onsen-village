@@ -133,8 +133,9 @@ export class CoastMotion {
     const p=this.spirits.get(id)?.position;
     if(p)return {x:p.x,y:p.y+haloHeight*mossScale+.068,z:p.z};
   }
-  action(point:Vec2,time:number,groundY=0){
+  action(point:Vec2,time:number,groundY=0,showRing=true){
     this.actionTime=time;
+    this.flash.visible=showRing;
     this.impact.position.set(point.x,groundY+.06,point.z);
   }
   update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera,groundY=surfaceY(view,view.grid.at(p),p)) {

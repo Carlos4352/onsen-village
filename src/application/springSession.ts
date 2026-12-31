@@ -59,7 +59,7 @@ export class SpringSession {
     if(this.stage==='opening'||this.stage==='flowing')return this.active.source
     if(this.stage==='choose')return this.selected??this.active.marked
     if(this.stage!=='dig')return
-    // 只沿已露出的白岩找下一格，绝不查询尚未出土的盖。
+    // 只沿已露出的白碎石找下一格，绝不查询尚未出土的盖。
     return this.active.frontier.slice().sort((a,b)=>this.distance(a)-this.distance(b))[0]
   }
   tile(id:number){return this.scene.grid.cells[id].id}
@@ -94,7 +94,7 @@ export class SpringSession {
     if(this.camera!=='first')return reject('按 M 回到地面再走近')
     if(this.searching)return reject('看尺尖转向，按 W 自己走近泉脉')
     if(id===undefined||!this.scene.grid.cells[id])return reject('先选一个岩盖，按 1、2 或 3 查看')
-    if(id!==this.goal&&!this.active.frontier.includes(id)&&!this.caps.some(r=>r.id===id))return reject('请先找露出的白岩边')
+    if(id!==this.goal&&!this.active.frontier.includes(id)&&!this.caps.some(r=>r.id===id))return reject('请先找露出的白碎石')
     const path=approach(this.scene,this.position,this.tile(id),this.coast.reach)
     if(!path)return reject('前面被挡住了，换个方向走近')
     this.destination=path.length?{id,path}:undefined

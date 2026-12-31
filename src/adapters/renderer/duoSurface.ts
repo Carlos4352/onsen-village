@@ -37,6 +37,7 @@ function groups(w:Wedge[]){
  * Heights and ownership are read only from the simulation. */
 export class DuoSurface {
   private readonly deck=new MeshWriter();
+  private readonly dugFaces?:number[];
   private readonly edge:CornerBatch;
   private readonly ports=new Map<Vec2,Port>();
   private readonly colors=new Map<Vec2,Colours>();
@@ -47,7 +48,8 @@ export class DuoSurface {
   private readonly seaEnds=new Set<Vec2>();
 
   constructor(master:DuoCorner,grid:IslandGrid,tiles:readonly DualTile[],paint:ReadonlyMap<string,GroundPaint>,seed:number,
-    showPieces=false,ramps:readonly (Ramp|undefined)[]=[]){
+    showPieces=false,ramps:readonly (Ramp|undefined)[]=[],splitDug=false){
+    if(splitDug)this.dugFaces=[];
     this.edge=new CornerBatch(master,showPieces);
     this.seed=seed;
     // Dug earth on a ridge can be higher than intact grass in a valley.
@@ -139,6 +141,9 @@ export class DuoSurface {
   private cap(ring:Vec2[],place:Place,tint=this.tint(place)){
     const h=place.h;
     const ids=ring.map(p=>this.deck.add(p,h,tint(p)));
+    // Use the actual owner of this cap. A shared plateau can span several
+    // cells, and an excavated floor can be higher than a neighbouring lawn.
+    const faces=this.dugFaces&&!place.grass?this.dugFaces:this.deck.faces;
     // A cap can be concave and has mandatory collinear stations at the
     // next patch. Find the triangulation with the best worst triangle,
     // in the precision the GPU will actually see. A fan may fill a pit.
@@ -158,7 +163,7 @@ export class DuoSurface {
     const write=(i:number,j:number)=>{
       if(j-i<2)return;
       const k=cut[i*n+j];
-      this.deck.faces.push(ids[i],ids[j],ids[k]);
+      faces.push(ids[i],ids[j],ids[k]);
       write(i,k);write(k,j);
     };
     write(0,n-1);
@@ -342,9 +347,10 @@ export class DuoSurface {
 
   build(){
     const rims=this.rims;
-    return {deck:this.deck.geometry(),edge:this.edge.geometry(),
+    const deck=this.deck.geometry(this.dugFaces);
+    return {deck,edge:this.edge.geometry(),
       outline:(t:Tile)=>rims.get(t.i)?.flatMap(s=>s.slice(0,-1)),
       stats:{convex:this.edge.convex,concave:this.edge.concave,straight:this.edge.strips,
-        triangles:(this.deck.faces.length+this.edge.faces.length)/3}};
+        triangles:(deck.index!.count+this.edge.faces.length)/3}};
   }
 }

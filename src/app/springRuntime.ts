@@ -2,6 +2,8 @@ import {CoastLook} from '../adapters/input/coastLook'
 import {aimAtGround,stepEyeLevel} from '../adapters/renderer/coastCamera'
 import {CoastRenderer,type CoastCameraState} from '../adapters/renderer/coastRenderer'
 import {SpringScenery} from '../adapters/renderer/spring3d'
+import {SpringSoil} from '../adapters/renderer/spring3d/soil'
+import {slatePrint} from '../adapters/renderer/spring3d/slateRelief'
 import {SpringSession} from '../application/springSession'
 import {terraceConfig} from '../content/load'
 import {gap} from '../domain/quadGrid'
@@ -23,10 +25,11 @@ export async function startSpring(root:HTMLElement){
   canvas.setAttribute('aria-label','潮见岛探泉')
   const renderer=new CoastRenderer(canvas,grid,terraceConfig.coast,game.view)
   const backend=await renderer.init(params.get('backend')==='webgl2',params.get('quality')==='low')
-  const scenery=new SpringScenery(grid,elevations,id=>renderer.rim(game.tile(id)))
+  const scenery=new SpringScenery(grid,elevations,id=>renderer.rim(game.tile(id)),seed)
+  const soil=new SpringSoil(grid,seed)
   renderer.props.add(scenery.root)
   renderer.attachHand(scenery.hand)
-  const hud=springFieldHud(backend)
+  const hud=springFieldHud(backend,slatePrint)
   root.replaceChildren(canvas,hud.root)
   document.title='探泉实地试玩 · 潮见岛'
   renderer.resize()
@@ -35,7 +38,8 @@ export async function startSpring(root:HTMLElement){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const pan={x:0,z:0}
   let eye=game.floor,zoom=1,previous=performance.now(),frame=0,time=0,lower=0
-  let {yaw,pitch}=aim(game.position,game.at(game.active.hotStone),lens.eye+eye-game.height(game.active.hotStone)-.44)
+  const flakesY=.03
+  let {yaw,pitch}=aim(game.position,game.at(game.active.hotStone),lens.eye+eye-game.height(game.active.hotStone)-flakesY)
   const look=new CoastLook(canvas,abort.signal,()=>{},(dx,dy)=>{
     if(game.moving||hud.open||game.mode!=='first')return
     yaw+=dx*lookRate(lens.look)
@@ -44,8 +48,8 @@ export async function startSpring(root:HTMLElement){
   look.setField(true)
   const pose=():CoastCameraState=>({first:game.mode==='first',position:game.position,groundY:eye,yaw,pitch,lens,pan,zoom})
   const anchor=(id:number)=>{
-    if(game.active.frontier.includes(id)&&game.active.hotStone===id&&!game.survey.deep)return .44
-    return game.active.rocks.some(r=>r.id===id&&r.cap)?.145:0
+    if(game.active.hotStone===id&&!game.survey.deep&&game.active.frontier.includes(id))return flakesY
+    return game.active.rocks.some(r=>r.id===id&&r.cap)?.025:0
   }
   function face(id:number){
     const angle=aim(game.position,game.at(id),lens.eye+eye-game.height(id)-anchor(id))
@@ -73,13 +77,6 @@ export async function startSpring(root:HTMLElement){
       if(!p)continue
       const d=gap(p,game.at(id))
       if(d<best){hit=id;best=d}
-      // 准星落在冒汽热石的侧面也算命中。
-      if(!game.survey.deep&&id===s.hotStone&&s.frontier.includes(id)){
-        for(const y of [.1,.26,.44,.56]){
-          const stone=aimAtGround(camera,game.height(id)+y)
-          if(stone&&gap(stone,game.at(id))<.44)return id
-        }
-      }
     }
     if(hit!==undefined)return hit
     if(deck!==undefined&&s.rocks.some(r=>r.id===deck)){
@@ -95,7 +92,7 @@ export async function startSpring(root:HTMLElement){
     return game.goal
   }
   function refresh(){
-    renderer.prepareGround(game.view,game.clearance())
+    renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey))
     scenery.update(game.survey)
     hud.refresh(game)
   }
@@ -113,6 +110,7 @@ export async function startSpring(root:HTMLElement){
   }
   function command(cmd:string){
     if(cmd==='tech'){panel(!hud.open);return}
+    if(cmd==='clean'&&!hud.open){hud.toggleClean();return}
     if(hud.open){
       if(cmd==='unlock'){
         const result=game.research()
@@ -163,7 +161,7 @@ export async function startSpring(root:HTMLElement){
     if(game.stage==='flowing'){hud.message(game.survey.points?'按 T 打开科技树，解锁寻龙尺':'两眼泉都开了，按 M 看入海溪道');return}
     const type=cmd==='fill'||cmd==='exclude'?cmd:game.stage==='dig'?'reveal':game.stage==='choose'?'mark':'open'
     const result=game.act(type,id)
-    if(result.ok&&id!==undefined&&type!=='exclude'&&type!=='mark')renderer.action(game.tile(id),game.height(id))
+    if(result.ok&&id!==undefined&&type!=='exclude'&&type!=='mark')renderer.action(game.tile(id),game.height(id),false)
     apply(result)
   }
 
@@ -185,7 +183,7 @@ export async function startSpring(root:HTMLElement){
     if(game.mode==='map')zoom=clamp(zoom*Math.exp(-event.deltaY*.0014),.78,4.5)
     else pitch=clamp(pitch-event.deltaY*.002,-1.47,.81)
   },{...on,passive:false})
-  const controls:Record<string,string>={KeyM:'map',KeyT:'tech',KeyE:'go',KeyR:'aim',KeyF:'work',KeyB:'fill',
+  const controls:Record<string,string>={KeyH:'clean',KeyM:'map',KeyT:'tech',KeyE:'go',KeyR:'aim',KeyF:'work',KeyB:'fill',
     KeyX:'exclude',Enter:'confirm',NumpadEnter:'confirm',Digit1:'cap0',Digit2:'cap1',Digit3:'cap2'}
   window.addEventListener('keydown',event=>{
     if(event.metaKey||event.ctrlKey||event.altKey||event.isComposing)return
@@ -248,13 +246,12 @@ export async function startSpring(root:HTMLElement){
     const camera=pose()
     renderer.pose(camera)
     const hover=picked(),goal=focus(hover),signal=game.searching?game.signal(yaw):undefined
-    // 不用原草皮平面的框去遮住已出土的盖、断槽或热石。
-    const valid=hover!==undefined&&hover!==game.active.hotStone&&game.active.frontier.includes(hover)
-    const rest=game.stage==='choose'||game.stage==='flowing'?.72:0
+    // 土面、湿痕与碎石要在站姿下读得清。对准时只更新底部提示。
+    const rest=game.stage==='choose'||game.stage==='flowing'?.82:game.stage==='dig'?.13:0
     lower=reduced.matches?rest:stepEyeLevel(lower,rest,dt)
     renderer.lowerHand(lower)
     scenery.tick(time,camera.first?signal:undefined,reduced.matches)
-    renderer.render(game.view,signal?null:'dig',valid?game.tile(hover):undefined,camera,time,0)
+    renderer.render(game.view,signal?null:'dig',undefined,camera,time,0)
     hud.frame(game,hover,goal,signal,look.looking,(id,lift)=>renderer.project(game.at(id),game.height(id)+lift))
   }
   window.addEventListener('resize',()=>renderer.resize(),on)
@@ -264,6 +261,7 @@ export async function startSpring(root:HTMLElement){
     cancelAnimationFrame(frame)
     abort.abort()
     scenery.dispose()
+    soil.dispose()
     renderer.dispose()
   },on)
   refresh()

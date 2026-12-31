@@ -1,5 +1,5 @@
 import type {SpringSession} from '../application/springSession'
-import type {RockView,RodSignal} from '../domain/springDiscovery/field'
+import type {Cap,RockView,RodSignal} from '../domain/springDiscovery/field'
 import {defaultLens} from '../ports/coastLens'
 import './springField.css'
 
@@ -15,7 +15,7 @@ const attr=(el:HTMLElement,k:string,v:string|boolean|number)=>{
 }
 const evidence=(r:RockView)=>r.crystal!==undefined
   ?[r.crystal?'赤晶':'灰岩',r.highJet?'高涌':'低涌']
-  :[r.warm?'暖砂内':'暖砂外',r.connection==='unknown'?'槽未明':r.connection==='joined'?'槽相通':'槽断开']
+  :[r.warm?'暖土内':'暖土外',r.connection==='unknown'?'水痕未明':r.connection==='joined'?'水痕连通':'水痕中断']
 
 function objective(game:SpringSession){
   const {active:s,survey:v,stage}=game,deep=!!v.deep
@@ -24,10 +24,10 @@ function objective(game:SpringSession){
     case 'dig':
       if(v.partial!==undefined)return ['挖穿第二层土','露出的是硬泥。对准原来的位置再挖一铲。']
       if(!s.rocks.length)return deep?['在尺印下挖两铲','这里没有热石。先揭草皮，再挖穿下面的硬泥。']:
-        ['揭开热石下的草皮','热石只指示范围。沿着白岩边，找出藏在草下的三块岩盖。']
-      return ['沿白岩边修出围岩',deep?'贴着深层岩面平铲，留意晶簇和涌水的高低。':'白岩伸进了旁边的草下。沿边揭土，留意金色暖砂和水槽。']
+        ['揭开热石下的草皮','草间有一小片暖色碎石。从这里下铲，找出地下的三块板岩。']
+      return ['顺着白碎石揭土',deep?'沿白碎石密集的一侧平铲，留意赤晶和涌水的高低。':'白碎石聚在哪一侧，就往那边挖。留意暖土的淡金纹和土里的深色水痕。']
     case 'choose':return s.marked===undefined?
-      ['找出泉眼，插上木签',deep?'找同时长着赤晶、涌水又高的岩盖。':'找位于暖砂带内，且水槽与气孔相通的岩盖。']:
+      ['找出泉眼，插上木签',deep?'找同时长着赤晶、涌水又高的岩盖。':'找出暖土里的岩盖。深色水痕要一路连到冒汽的气孔。']:
       ['确认这块岩盖',s.attempts?'可换签，确认后检查两条线索。':'确认前可以换签。第一次就选对，手记会留下「一签定泉」。']
     case 'opening':return [['挑开盖缝里的泥','撬走卡石','掀盖放水'][s.strokes],
       s.strokes===2?'金色路标通向大海。再挖一铲，让泉水流出去。':'对准定下的岩盖，每按一次只挖一铲。']
@@ -36,11 +36,36 @@ function objective(game:SpringSession){
   }
 }
 
-export function springFieldHud(backend:string){
+type Rubbing=(cap:Cap)=>{size:number;depth:Float32Array}
+
+/** 手记拓印与板岩共享同一凹痕。把局部 +V 翻到画布上方，留一圈空白。 */
+function printCap(name:Cap,read:Rubbing){
+  const {size,depth}=read(name)
+  const canvas=document.createElement('canvas')
+  canvas.setAttribute('aria-hidden','true')
+  const side=Math.ceil(size*.49),inset=Math.floor((size-side)/2)
+  canvas.width=canvas.height=side
+  const ctx=canvas.getContext('2d')
+  if(ctx){
+    const paper=ctx.createImageData(side,side)
+    for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+      const v=depth[(size-1-inset-y)*size+inset+x]
+      if(v<=0)continue
+      const i=(y*side+x)*4
+      paper.data[i]=245;paper.data[i+1]=222;paper.data[i+2]=168
+      paper.data[i+3]=Math.min(252,98+v*5800)
+    }
+    ctx.putImageData(paper,0,0)
+  }
+  return canvas
+}
+
+export function springFieldHud(backend:string,read:Rubbing){
+  const prints=new Map<Cap,HTMLCanvasElement>()
   const root=document.createElement('div')
   root.className='spring-field'
   root.setAttribute('aria-label','探泉现场')
-  Object.assign(root.dataset,{backend,eye:defaultLens.eye,fov:defaultLens.fov})
+  Object.assign(root.dataset,{backend,eye:defaultLens.eye,fov:defaultLens.fov,clean:false})
   root.innerHTML=`
     <section class="sf-task sf-plate">
       <header><i>${emblem}</i><div><small class="sf-location"></small><h1></h1></div></header>
@@ -55,7 +80,7 @@ export function springFieldHud(backend:string){
       <div class="sf-flash" role="status" hidden></div><div class="sf-prompt"></div>
       <div class="sf-tools sf-plate"></div>
     </div>
-    <div class="sf-look"></div>
+    <div class="sf-look"></div><div class="sf-clean">${button('clean','H','隐藏界面')}</div>
     <div class="sf-book" hidden>
       <section role="dialog" aria-modal="true" aria-label="探泉科技树">
         <button type="button" class="sf-close" aria-label="关闭手记" data-do="tech">×</button>
@@ -102,7 +127,7 @@ export function springFieldHud(backend:string){
     progress.hidden=!first||stage==='search'
     const opened=stage==='flowing',opening=stage==='opening'
     const n=opening?strokes:rocks.length,total=opening?3:s.total
-    write(el('.sf-progress span'),opened?(s.firstTry?'一签定泉':'开泉成功'):opening?'开凿':'围岩')
+    write(el('.sf-progress span'),opened?(s.firstTry?'一签定泉':'开泉成功'):opening?'开凿':'揭土')
     el('.sf-progress div').innerHTML=opened?'':Array.from({length:total},(_,i)=>i<n?'<i class="done"></i>':'<i></i>').join('')
     write(el('.sf-progress b'),opened?s.temperatureC+' ℃　'+s.flowLPerTick+' 升 / 分钟':n+' / '+total)
     attr(tech,'ready',!!v.points)
@@ -116,6 +141,11 @@ export function springFieldHud(backend:string){
           data-evidence="${a} · ${b}" data-crossed="${s.excluded.includes(r.id)}" data-signed="${marked===r.id}">
         ${key(String(i+1))}<b>${r.cap}盖</b><span>${a} <em>·</em> ${b}</span></button>`
     }).join(''):''
+    if(compare)for(const [i,r] of game.caps.entries()){
+      const name=r.cap!
+      if(!prints.has(name))prints.set(name,printCap(name,read))
+      el('[data-do="cap'+i+'"] b').before(prints.get(name)!)
+    }
     rod.hidden=!first||!game.searching
     let actions=''
     if(!first)actions=button('map','M','回到地面')
@@ -126,28 +156,21 @@ export function springFieldHud(backend:string){
       if(compare){
         actions+=button('work','F','插签 / 收签')+button('exclude','X','划记')
         if(marked!==undefined)actions+=button('confirm','↵','确认定眼')
-      }else actions+=button('work','F',opening?title:v.partial!==undefined?'挖硬泥':rocks.length?'修围岩':'揭草皮')
+      }else actions+=button('work','F',opening?title:v.partial!==undefined?'挖硬泥':rocks.length?'揭土':'揭草皮')
       if(!opening&&(rocks.length||v.partial!==undefined))actions+=button('fill','B','回填')
     }
     tools.innerHTML=actions
     labels.length=0
     world.replaceChildren()
-    for(const [spring,name] of [[v.shallow,'暖雾泉'],[v.deep,'赤晶泉']] as const){
+    // 只在俯视图标注位置。第一人称把读到的物证写进手记，石面保持干净。
+    if(!first)for(const [spring,name] of [[v.shallow,'暖雾泉'],[v.deep,'赤晶泉']] as const){
       if(!spring)continue
       if(spring.stage==='flowing'){
         label(spring.source!,name,'water',1.08)
-        if(!first)label(spring.bank!,'取水岸','bank',.22)
-        continue
-      }
-      if(spring.frontier.includes(spring.hotStone)){
-        label(spring.hotStone,spring===v.shallow?'热石':v.partial!==undefined?'硬泥':'尺印','stone',spring===v.shallow?.83:.44)
-      }
-      if(!first)continue
-      for(const id of spring.frontier)if(id!==spring.hotStone)label(id,'','edge',.09)
-      for(const r of spring.rocks){
-        if(r.cap)label(r.id,(r.id===marked?'已插签 · ':'')+r.cap+'盖','cap',.67)
-        if(r.id===spring.contradiction&&!r.cap)label(r.id,'断槽','break',.33)
-      }
+        label(spring.bank!,'取水岸','bank',.22)
+      }else if(spring.frontier.includes(spring.hotStone)){
+        label(spring.hotStone,spring===v.shallow?'热石':v.partial!==undefined?'硬泥':'尺印','stone',.12)
+      }else if(spring.rocks.length)label(spring.hotStone,'探泉区','stone',.12)
     }
     write(el('.sf-points'),v.points+' 点研究点')
     el('.sf-research').innerHTML=[
@@ -188,7 +211,6 @@ export function springFieldHud(backend:string){
       const p=project(id,lift)
       element.hidden=!p
       if(p){
-        attr(element,'active',id===focus)
         const xy='translate('+Math.round(p.x)+'px,'+Math.round(p.y)+'px) translate(-50%,-100%)'
         if(element.style.transform!==xy)element.style.transform=xy
       }
@@ -204,15 +226,20 @@ export function springFieldHud(backend:string){
       else if(focus!==undefined){
         const dist=game.distance(focus).toFixed(1)+' 米'
         const title=target?target.cap+'盖':game.survey.partial!==undefined?'硬泥':
-          focus===s.hotStone?(game.survey.deep?'尺印':'热石'):'白岩边'
+          focus===s.hotStone?(game.survey.deep?'尺印':'热石'):'白碎石旁'
         text=title+'　·　'+dist+(!near?'　按 E 走近':hover!==focus?'　按 R 对准':'')
       }
       if(rock?.cap&&s.stage==='dig'&&hover!==focus&&notice.hidden)text=rock.cap+'盖　·　'+evidence(rock).join('　·　')
     }
     write(prompt,text)
-    prompt.hidden=!text
+    // Keep the notice and the aiming hint on one line of screen space.
+    prompt.hidden=!text||!notice.hidden
+  }
+  function toggleClean(){
+    attr(root,'clean',root.dataset.clean!=='true')
   }
   function panel(open:boolean){
+    if(open)attr(root,'clean',false)
     book.hidden=!open
     if(open)(learn.disabled?el('.sf-close'):learn).focus({preventScroll:true})
   }
@@ -222,5 +249,5 @@ export function springFieldHud(backend:string){
     write(btn,'确认换岛，放弃本次进度')
     return false
   }
-  return {root,refresh,message,walking,frame,panel,confirmNew,get open(){return !book.hidden}}
+  return {root,refresh,message,walking,frame,panel,toggleClean,confirmNew,get open(){return !book.hidden}}
 }

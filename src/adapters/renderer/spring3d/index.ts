@@ -3,9 +3,11 @@ import type {IslandGrid} from '../../../domain/quadGrid';
 import type {FieldView,RodSignal,SpringView} from '../../../domain/springDiscovery/field';
 import type {Vec2} from '../../../domain/types';
 import {turfDrop} from '../duoSurface';
-import {bedrock,clearance,cover,hotStone,pin} from './rock';
+import {clearance,hotStone,pin} from './rock';
+import {cover} from './slate';
+import {SlateRelief} from './slateRelief';
 import {Rod} from './rod';
-import {clear,point,radial,Shapes,shift} from './shapes';
+import {clear,point,Shapes,shift} from './shapes';
 import {Water} from './water';
 
 /** Local props for the field trial. The coast owns both cameras, terrain and picking.
@@ -15,15 +17,20 @@ export class SpringScenery {
   private readonly stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.87,side:T.DoubleSide});
   private readonly brass=new T.MeshStandardMaterial({vertexColors:true,roughness:.46,metalness:.19});
   private readonly wet=new T.MeshStandardMaterial({vertexColors:true,roughness:.33,emissive:0x134854,side:T.DoubleSide});
-  private readonly mist=new T.MeshBasicMaterial({color:0xfffbed,vertexColors:true,transparent:true,opacity:.48,depthWrite:false});
+  private readonly relief=new SlateRelief();
   private readonly rod=new Rod(this.brass);
-  private readonly water=new Water(this.root,this.wet,this.mist);
+  private readonly water=new Water(this.root,this.wet);
   readonly hand=this.rod.hand;
 
   constructor(private grid:IslandGrid,private elevations:readonly number[],
-    private outline?:(id:number)=>readonly Vec2[]){}
+    private outline?:(id:number)=>readonly Vec2[],private seed=0){}
 
   private level=(id:number,depth=0)=>(this.elevations[id]??0)-depth-(this.elevations.length||!depth?turfDrop:0);
+
+  private rim(id:number){
+    const fitted=this.outline?.(id);
+    return fitted?.length?fitted:this.grid.cells[id].points;
+  }
 
   update(view:FieldView){
     clear(this.root);this.water.reset();
@@ -71,34 +78,19 @@ export class SpringScenery {
     if(!view.rocks.some(r=>r.id===view.hotStone)){
       const p=center(view.hotStone,partial===view.hotStone ? .25 : 0);
       if(deep){
-        pin(s,shift(p,-.22,0,0),true);
-        for(const d of [-1,1])s.strip(shift(p,-.146,.012,.146*d),shift(p,.146,.012,-.146*d),.052,0xffe9a3);
-      }else{
-        hotStone(s,p);
-        this.water.steam(shift(p,-.09,.55,0),1.12);
-      }
+        pin(s,shift(p,-.126,-.014,0),true);
+      }else hotStone(s,p,this.rim(view.hotStone),this.seed,view.hotStone);
     }
     for(const rock of view.rocks){
-      const {id}=rock,q=cells[id],p=center(id,view.depthM);
-      const edge=this.outline?.(id);
-      const rim=edge?.length?edge:q.points;
-      const radius=Math.min(.47,clearance(q.center,rim)*.82);
-      bedrock(s,q,rim,p,rock);
-      if(rock.vent)this.water.steam(shift(p,0,.072,0),.79);
-      if(rock.cap){
-        const strokes=id===view.source?view.strokes:0;
-        const spout=cover(s,rock,p,radius,strokes,view.excluded.includes(id));
-        if(id===view.marked)pin(s,shift(p,-radius*.84,.062,0));
-        if(strokes===2)this.water.steam(shift(p,radius*.71,.091,0),.58);
-        if(rock.highJet!==undefined)this.water.jet(spout,rock.highJet ? .49 : .115,.076);
-      }
-      if(id===view.contradiction){
-        const r=radius+.04;
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4;
-          s.strip(radial(p,r,.089,a),radial(p,r,.089,a+.59),.044,0xfe794a);
-        }
-      }
+      const {id}=rock,p=center(id,view.depthM);
+      if(rock.vent)this.water.steam(p,.48);
+      if(!rock.cap)continue;
+      const radius=Math.min(.474,clearance(p,this.rim(id))*.876);
+      const strokes=id===view.source?view.strokes:0;
+      const {spout,gap}=cover(s,this.root,this.relief,this.seed,rock,p,radius,strokes,
+        id===view.marked,view.excluded.includes(id));
+      if(strokes===2)this.water.steam(gap,.48);
+      if(rock.highJet!==undefined)this.water.jet(spout,rock.highJet ? .42 : .093,.054);
     }
   }
 
@@ -108,8 +100,8 @@ export class SpringScenery {
   }
 
   dispose(){
-    clear(this.root);clear(this.hand);this.water.reset();
-    this.root.removeFromParent();this.hand.removeFromParent();
-    this.stone.dispose();this.brass.dispose();this.wet.dispose();this.mist.dispose();
+    clear(this.root);clear(this.hand);this.water.dispose();
+    this.root.removeFromParent();this.hand.removeFromParent();this.relief.dispose();
+    this.stone.dispose();this.brass.dispose();this.wet.dispose();
   }
 }
