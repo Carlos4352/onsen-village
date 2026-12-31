@@ -248,6 +248,7 @@ export class CoastRenderer {
       this.outlineRevision=v.revision;
       this.hovered=undefined;
     }
+    this.environment.extension.visible=!!v.tech?.tools.find(t=>t.id==='station')?.owned;
     this.environment.setTrain(timetable(v.tick+alpha,this.rules.train).offset);
     this.motion.update(v,detail?null:tool,pose.position,Math.PI-pose.yaw,!!detail||pose.first,time,alpha,this.environment.stationX,
       pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined,pose.groundY,this.pressing);

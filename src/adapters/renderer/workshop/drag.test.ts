@@ -19,6 +19,65 @@ function station(id:Station, state=trialStart()) {
   return {tables,point,start}
 }
 
+it('扩畦后各畦的可点作物和木牌留在镜头内，四份收获按原料区分',()=>{
+  for(const count of [3,4]){
+    const s=initial()
+    while(s.beds.length<count) s.beds.push({age:3,crop:s.beds.length%3,keep:false,next:null})
+    const {tables,point}=station('garden',s)
+    for(let i=0;i<count;i++) for(const prefix of ['seed','keep']){
+      const p=point(prefix+i)
+      expect(Math.max(Math.abs(p.x),Math.abs(p.y))).toBeLessThan(1)
+    }
+    const harvested=act(s,'harvest')
+    tables.update('garden',harvested,'harvest')
+    tables.tick(Infinity)
+    expect(harvested.stock.reduce((a,b)=>a+b)).toBe(9+3*count)
+    tables.dispose()
+  }
+})
+
+it('分味只在购得杯托后允许拖料至杯口。点料碟仍可整壶选味',()=>{
+  const s=initial()
+  const {tables,point,start}=station('tea',s)
+  expect(start('tea1')).toBeUndefined()
+  tables.update('tea',{...s,tools:['tray']})
+  for(const cmd of ['tea0','tea1','tea2']){
+    const target=point('cup1')
+    expect(start(cmd).end(target.x,target.y)).toBe('tray1'+cmd.at(-1))
+  }
+  tables.dispose()
+})
+
+it('双签可分别拾取，小刷只在碰过的丸子上落酱',()=>{
+  const s=initial()
+  s.tools=['grill','brush']
+  const {tables,point,start}=station('dango',act(act(act(s,'second'),'small'),'dip1'))
+  point('swap')
+  const rice=point('fire')
+  expect(start('brush').end(rice.x,rice.y)).toBe('paint12')
+  tables.dispose()
+})
+
+it('分香碟在实物上能留取和回钵。开启连磨，整圈松手得到两档',()=>{
+  const s=initial()
+  s.tools=['dish','pestle']
+  const {tables,point,start}=station('herbs',s)
+  const plate=point('plate'), center=point('mortar')
+  expect(start('plate')).toBeUndefined()
+  expect(start('bowl0').end(plate.x,plate.y)).toBe('split0')
+  tables.update('herbs',act(act(s,'split0'),'scale'))
+  expect(start('plate').end(center.x,center.y)).toBe('returnDose')
+  const grip=point('grind')
+  const dx=grip.x-center.x,dy=grip.y-center.y
+  const rotate=start('grind')
+  for(let k=1;k<22;k++){
+    const a=Math.PI*k/11
+    rotate.move(center.x+dx*Math.cos(a)-dy*Math.sin(a),center.y+dy*Math.cos(a)+dx*Math.sin(a))
+  }
+  expect(rotate.end(grip.x,grip.y)).toBe('fine')
+  tables.dispose()
+})
+
 it('固定左右杯。提壶拖空或中途取消不倒茶，松手不会重复执行',()=>{
   const {tables,point,start}=station('tea')
   const target=point('cup0'), pot=tables.root.getObjectByName('月纹提梁壶')!

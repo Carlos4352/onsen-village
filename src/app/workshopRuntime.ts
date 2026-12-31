@@ -60,6 +60,37 @@ export async function startWorkshop(root:HTMLElement) {
     redraw:()=>{repaint=true}
   })
   const clear=pointer.cancel
+  const {tech}=hud
+  function toggleBook(){
+    clear();keys.clear()
+    if(tech.dialog.open){
+      tech.dialog.close()
+      look.setField(!game.active)
+    }else{
+      game.stop()
+      look.setField(false)
+      tech.show(game.state,game.orders)
+      tech.dialog.showModal()
+    }
+    repaint=true;previous=performance.now()
+  }
+  function manage(data:DOMStringMap){
+    if(data.close!==undefined) return toggleBook()
+    let note=''
+    if(data.buy && game.buy(data.buy)){
+      note=game.state.message
+      // 置办时刷新对应陈列。成品展示仍等「再做一份」后才切到下一份草稿。
+      if(data.buy==='bed3'||data.buy==='bed4') tables.update('garden',game.state)
+      if(game.active && !game.product && game.active!=='garden') tables.update(game.active,game.state)
+    }
+    if(data.clip && game.clip(data.clip)) note=game.state.message
+    if(data.sample!==undefined && game.menu('sample',data.sample)) note=data.sample?'下桌试卖已选好。':'已保留本次试卖机会。'
+    if(data.feature!==undefined && game.menu('feature',data.feature)) note=data.feature?'已换好推荐，下桌生效。':'推荐已摘下。'
+    show()
+    tech.show(game.state,game.orders,note,data.tab)
+    repaint=true
+  }
+  tech.dialog.addEventListener('cancel',e=>{e.preventDefault();toggleBook()},on)
   show()
   function point(place:Place) {
     const height=place.id==='garden'?.34:.96
@@ -149,7 +180,9 @@ export async function startWorkshop(root:HTMLElement) {
     const button=(e.target as HTMLElement).closest('button')
     if(!button || button.disabled) return
     const data=button.dataset
+    if(tech.dialog.open) return manage(data)
     if(!hud.resume.hidden){hud.resume.hidden=true;return}
+    if(data.tech!==undefined) return toggleBook()
     clear()
     if(data.ticket) ticket(Number(data.ticket))
     else if(data.serve!==undefined) serve(data.serve.split(',').map(Number))
@@ -187,6 +220,8 @@ export async function startWorkshop(root:HTMLElement) {
   window.addEventListener('keydown',e=>{
     if(e.altKey || e.metaKey || e.ctrlKey || e.repeat) return
     const code=e.code
+    if(code==='KeyT' && hud.resume.hidden && !pointer.busy){toggleBook();return}
+    if(tech.dialog.open) return
     if(code==='Escape'){
       if(game.active) leave()
       else game.stop()
@@ -216,7 +251,7 @@ export async function startWorkshop(root:HTMLElement) {
   function draw(now:number){
     const dt=clamp((now-previous)*.001,0,.25)
     previous=now
-    if(!document.hidden && !game.active){
+    if(!document.hidden && !game.active && !tech.dialog.open){
       move(dt)
       time+=dt
       partial+=dt/coastConfig.balance.simulation.realSecondsPerGameMinute

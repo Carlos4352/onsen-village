@@ -98,7 +98,7 @@ export class Watercourse {
   private outflow=0
   private beforeSpill=0
 
-  constructor(grid:IslandGrid,elevations:readonly number[]){
+  constructor(grid:IslandGrid,elevations:readonly number[],previous?:Watercourse){
     if(!grid.primal)throw Error('水道需要潮见岛的对偶地块')
     this.beds=grid.cells.map(({area,id:{i}})=>({
       id:i,scale:area*1000,top:elevations[i]??0,bottom:elevations[i]??0,volume:0,temperature:0,exits:[],blocked:false
@@ -107,6 +107,17 @@ export class Watercourse {
     for(const p of this.links){
       this.beds[p.a].exits.push(p)
       if(p.b!==undefined)this.beds[p.b].exits.push(p)
+    }
+    // New coastline only appends dry cells. Carry every stored litre, heat
+    // and gate through the new adjacency graph, without advancing a minute.
+    if(previous){
+      for(const old of previous.wet){
+        const b=this.beds[old.id]
+        b.volume=old.volume;b.temperature=old.temperature;b.bottom=old.bottom
+        this.wet.add(b)
+      }
+      for(const [key,value] of previous.settings)this.settings.set(key,value)
+      this.sea=previous.sea;this.taken=previous.taken;this.supplied=previous.supplied;this.seeped=previous.seeped
     }
   }
 
@@ -260,7 +271,7 @@ export class Watercourse {
 
   /** One deterministic game minute. In a lined business bath only its
    * measured surplus, if any, reaches the natural watercourse. */
-  step(surplusL?:number){
+  step(surplusL?:number|ReadonlyMap<number,number>){
     this.flux.clear()
     this.outflow=0
     // The extent can increase while a shallow sheet is already subsiding.
@@ -268,7 +279,7 @@ export class Watercourse {
     this.beforeSpill=0
     for(const b of this.wet)this.beforeSpill+=Math.max(0,b.volume-capacity(b))
     for(const s of this.sources){
-      const amount=surplusL??s.flowLPerTick
+      const amount=typeof surplusL==='number'?surplusL:surplusL?.get(s.id)??s.flowLPerTick
       if(!amount)continue
       this.supplied+=amount
       const rim=this.rims.get(s.id)

@@ -38,7 +38,7 @@ export function mapRestriction(tool:CoastAction['tool']|'inspect',terrainReview=
     case 'brush':return '切到第一人称，走近后清理';
     case 'inspect':return '切到第一人称，走近后查看';
     case 'service':return '切到第一人称后调整迎客状态';
-    case 'gate':case 'bridge':case 'build':case 'entry':case 'lamp':case 'move':case 'road':return;
+    case 'project':case 'gate':case 'bridge':case 'build':case 'entry':case 'lamp':case 'move':case 'road':return;
     default:return '俯视只能建造、移动和铺路';
   }
 }
@@ -46,7 +46,7 @@ const distance=(a:Vec2,b:Vec2)=>Math.hypot(a.x-b.x,a.z-b.z);
 const lowestStep=-.5;
 
 export function walkable(view:CoastView,reserved?:ReadonlySet<string>){
-  const blocked=new Set([...view.lamps,...view.pools.flatMap(p=>p.shape.cells),
+  const blocked=new Set([...view.lamps,...view.buildings,...view.pools.flatMap(p=>p.shape.cells),
     ...view.holes.filter(p=>p.height<lowestStep&&(!view.bridges||bridgeDeck(view.bridges,p.i)===undefined)),
     ...(view.bridges?.tiles.filter(p=>!p.walkable).map(p=>view.grid.cells[p.id].id)??[])].map(key));
   return (t?:Tile)=>!!t&&view.grid.contains(t)&&!blocked.has(key(t))&&!reserved?.has(key(t));
@@ -102,6 +102,7 @@ export function approach(view:CoastView,from:Vec2,target:Tile,range:number,reser
 }
 
 export class CoastSession {
+  private readonly version:3|4;
   private readonly sim:Coast;
   private readonly history:CoastSave['actions']=[];
   private allowed:ReturnType<typeof walkable>;
@@ -127,6 +128,7 @@ export class CoastSession {
   }
   get reach(){return this.sim.config.balance.player.interactionRangeM;}
   constructor(config:CoastConfig,seed:number,private readonly terrainReview=false) {
+    this.version=config.maintenance?4:3;
     this.sim=new Coast(config,seed,terrainReview);
     this.current=this.sim.snapshot();
     this.allowed=walkable(this.current);
@@ -210,7 +212,7 @@ export class CoastSession {
     if(this.playerMode!=='first'||!this.view.grid.contains(tile)||this.tooFar(tile))return;
     const pool=this.view.pools.find(p=>p.shape.cells.some(t=>same(t,tile)));
     if(pool)return {kind:'pool',pool} as const;
-    if(this.view.source&&same(tile,this.view.source))return {kind:'spring'} as const;
+    if(this.view.source&&same(tile,this.view.source)||this.view.supply?.wells.some(w=>w.id===tile.i))return {kind:'spring'} as const;
     const item=this.view.lamps.find(t=>same(t,tile));
     if(item)return {kind:'item',item} as const;
   }
@@ -225,6 +227,18 @@ export class CoastSession {
   }
   private checkAction(action:CoastAction,checkSetupDistance:boolean):string|undefined {
     if(!action||typeof action!=='object')return '工具无效';
+    if(action.tool==='project'){
+      const order=action.order;
+      if(!order||this.terrainReview)return '此处不能升级经营设施';
+      const replace=order.kind==='lay'&&this.view.supply?.lines.some(l=>l.pool===order.plan?.pool);
+      if(order.kind==='remove'||order.kind==='unfilter'||replace){
+        if(this.playerMode!=='first')return mapRestriction('erase');
+        const id=order.kind==='lay'?order.plan.pool:order.pool;
+        const p=this.view.pools.find(b=>b.id===id);
+        if(!p?.shape.cells.some(t=>!this.tooFar(t)))return '先走近这口池，再收回设备';
+      }
+      return;
+    }
     if(this.playerMode==='map'){
       if('remove' in action)return mapRestriction('erase');
       const reason=mapRestriction(action.tool,this.terrainReview);
@@ -305,7 +319,7 @@ export class CoastSession {
   step(){this.sim.step();this.refresh();}
   save():CoastSave {
     const layout=layoutFor(!!this.view.grid.primal,this.terrainReview);
-    return {version:this.view.maintenance?4:3,...(layout?{layout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
+    return {version:this.version,...(layout?{layout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
       position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
   }
   static restore(config:CoastConfig,save:CoastSave,terrainReview=false) {
@@ -316,10 +330,9 @@ export class CoastSession {
     const session=new CoastSession(config,save.seed,terrainReview);
     // v3 is the irregular coast and the new service simulation. Older formats
     // use incompatible tile IDs or transfer rules, even for the same seed.
-    if(save.bucketCapacity!==session.view.bucketCapacity)throw Error('木桶容量不匹配，无法重放此档');
     for(const record of save.actions) {
       if(!record||!Number.isSafeInteger(record.tick)||record.tick<session.sim.tick||record.tick>save.tick||
-        !record.action||!(record.action.tool==='service'||record.action.tool==='move'||tools.includes(record.action.tool)))
+        !record.action||!(record.action.tool==='service'||record.action.tool==='move'||record.action.tool==='project'||tools.includes(record.action.tool)))
         throw Error('存档指令顺序或工具无效');
       while(session.sim.tick<record.tick) session.sim.step();
       // Movement was already authorised when the action entered the journal.
@@ -328,6 +341,7 @@ export class CoastSession {
     }
     while(session.sim.tick<save.tick)session.sim.step();
     session.refresh();
+    if(save.bucketCapacity!==session.view.bucketCapacity)throw Error('木桶容量不匹配，无法重放此档');
     // An interrupted stroke was never an action. A stale position in a
     // dry bath falls back to its foot, keeping every completed layer.
     const inside=session.sim.occupiedBath;

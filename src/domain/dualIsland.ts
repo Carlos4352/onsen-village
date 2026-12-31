@@ -16,7 +16,7 @@ export class DualIsland extends IslandGrid {
   readonly survey:readonly Tile[];
   readonly stats:QuadGrid['stats'];
 
-  constructor(override readonly primal:QuadGrid,surveySize:number){
+  constructor(override readonly primal:QuadGrid,surveySize:number,original?:Pick<IslandGrid,'station'|'survey'>){
     super(primal.seed);
     this.width=primal.width;this.depth=primal.depth;this.stats=primal.stats;
     const points:Vec2[]=[],ids=new Map<Vec2,number>();
@@ -43,7 +43,7 @@ export class DualIsland extends IslandGrid {
     });
     if(edges.size!==dual.cells.filter(c=>c.boundary).length*2)throw Error('对偶地块共边不完整');
     this.vertices=points;this.cells=cells;
-    const {station,survey}=this.landmarks(surveySize);
+    const {station,survey}=original??this.landmarks(surveySize);
     this.station=station;this.survey=survey;
   }
 }

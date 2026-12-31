@@ -23,7 +23,7 @@ export function partsOf(root:Object3D, station:Station):Part[] {
     if(name==='cedar_counter') add(o,station==='tea'?'TeaDesk':'Desk')
     if(name==='__BASKET') add(o,'Basket')
     if(name==='杉木畦边') add(o,'Rails')
-    if(name==='__CROP') add(o,o.userData.action==='seed0'?'BedLeft':'BedRight')
+    if(name==='__CROP') add(o,/^seed[02]$/.test(o.userData.action)?'BedLeft':'BedRight')
     if(name==='__CUP_L'||name==='__CUP_R') add(o,'Cup')
     if(name==='壶座') add(o,'Hearth')
     if(name==='月纹提梁壶') add(o,'Kettle')
@@ -41,7 +41,7 @@ export function partsOf(root:Object3D, station:Station):Part[] {
       o.traverse(m=>{if(fixed(m)&&m.name!=='__BRUSH_TIP')all.push(m)})
       add(o,name==='DG-01'?'Grill':'Brush',all)
     }
-    if(o.userData.action==='flip') add(o,'Skewer')
+    if(o.userData.action==='flip'||o.name==='__SPARE_HANDLE') add(o,'Skewer')
   })
   return parts
 }

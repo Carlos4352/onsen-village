@@ -1,4 +1,8 @@
 import {bridgeDeck} from '../domain/tileBridge';
+import {SupplyRenderer} from '../adapters/renderer/coastSupply';
+import {StreetRenderer} from '../adapters/renderer/coastStreet';
+import {CoastBook} from '../ui/coastBook';
+import {PipeDraft} from './pipeDraft';
 import {ChannelSketch,WaterTools} from './waterTools';
 import {CoastLook} from '../adapters/input/coastLook';
 import {loadLens,storeLens} from '../adapters/persistence/coastLens';
@@ -26,7 +30,8 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   validateContent();
   const opts=new URLSearchParams(location.search);
   scene??=opts.get('preview');
-  const rehearsal=scene==='maintenance'||scene==='heights'&&opts.get('bath')==='red';
+  const supplyTrial=scene==='supply'||scene==='heights'&&opts.get('bath')==='supply';
+  const rehearsal=supplyTrial||scene==='maintenance'||scene==='heights'&&opts.get('bath')==='red';
   if(rehearsal)scene='heights';
   const preview=scene==='camera'||scene==='water'||scene==='first'||scene==='terrain'||scene==='heights'?scene:undefined;
   const terrain=preview==='terrain';
@@ -36,9 +41,11 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const slot=poleAware?dualCoastKey:coastKey;
   const raw=opts.get('seed'),seed=raw!==null&&/^\d{1,10}$/.test(raw)&&Number(raw)<=0xffffffff?Number(raw):undefined;
   const testSeed=rehearsal?1:seed??1;
-  const testSlot=maintenanceKey+(rehearsal?'-red-':'-free-')+testSeed;
-  const store=new LocalSaveStore(heights?testSlot:seed===undefined?slot:slot+'-'+seed);
-  const beginHeights=async()=>rehearsal?(await import('./coastMaintenanceScene')).maintenanceScene():
+  const testSlot=maintenanceKey+(supplyTrial?'-supply-':rehearsal?'-red-':'-free-')+testSeed;
+  const storageKey=heights?testSlot:seed===undefined?slot:slot+'-'+seed;
+  const store=new LocalSaveStore(storageKey);
+  const beginHeights=async()=>supplyTrial?(await import('./coastSupplyScene')).supplyScene():
+    rehearsal?(await import('./coastMaintenanceScene')).maintenanceScene():
     new CoastSession(maintenanceConfig,testSeed);
   let app:CoastSession,failed=false,legacy=false,planOnLoad:number[]|undefined;
   if(terrain){
@@ -79,6 +86,18 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const classic=new URLSearchParams(opts);
   classic.set('mode','classic');classic.delete('seed');classic.delete('preview');
   const hud=new CoastHud(ui,backend,'?'+classic.toString(),app.view.seed,preview,rehearsal);
+  const canManage=poleAware&&(heights||!preview);
+  const fittings=canManage?new SupplyRenderer():undefined;
+  const streets=canManage?new StreetRenderer():undefined;
+  if(streets)renderer.props.add(streets.root);
+  if(fittings)renderer.props.add(fittings.root);
+  if(supplyTrial){
+    ui.dataset.bath='supply';
+    ui.querySelector('.co-brand small')!.textContent='引水与净化　/　独立存档';
+  }
+  let draft:PipeDraft|undefined,book:CoastBook|undefined;
+  let fetchWell:number|undefined;
+  let beforePlan:CoastMode='first';
   const abort=new AbortController(),{signal}=abort;
   let mode=app.setView(terrain||overview&&!app.inside?'map':preview?'first':startMode(opts));
   let guide:Waypoint|undefined;
@@ -118,7 +137,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const pose=():CoastCameraState=>({lens,first:mode==='first',position:app.position,groundY:eyeFloor,yaw,pitch,zoom,pan});
   const placing=()=>garden==='place'||garden==='move';
   let brush:BrushDrag|undefined,contact:BrushContact|undefined;
-  const careTool=()=>heights&&tool==='brush'&&mode==='first'&&!garden;
+  const careTool=()=>!!app.view.maintenance&&tool==='brush'&&mode==='first'&&!garden;
   const touch=()=>{
     const pool=app.inside;
     return pool&&careTool()?brushContact(pool,{...app.position,y:eyeFloor+lens.eye},yaw,pitch):undefined;
@@ -171,7 +190,8 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(leavingSpring&&(tool!=='bucket'||!tile||!app.view.pools.some(p=>p.source&&p.shape.cells.some(t=>same(t,tile)))))
       leavingSpring=false;
     const planned=tool==='dig'?sketch.next:undefined;
-    guide=pending?pending.destination:mode==='map'||garden?undefined:planned!==undefined?
+    guide=pending?pending.destination:mode==='map'||garden?undefined:tool==='bucket'&&fetchWell!==undefined?
+      {point:grid.center(grid.cells[fetchWell].id),label:'选定泉口 · 取水'}:planned!==undefined?
       {point:standingPoint(grid.cells[planned]),label:'沟线 · 余 '+sketch.ids.length+' 格'}:waypoint(app.view,tool,app.position,focus,road,{hover:tile,delivery,leavingSpring,spot:contact?.id});
     let reachError:string|undefined;
     if(hover&&(!garden||placing()))reachError=app.reachError(actionAt(hover));
@@ -184,6 +204,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     hud.update(app.view,{tool,mode,road,reachError,sketch:sketch.active,planned:sketch.ids.length,
       workHint:plan?.text??(sketch.active||planned!==undefined?sketch.text:undefined),speed,paused,focus,hover:tile,walking:!!pending,guide,overlay,decoration,turn,garden,stroke,facility,contact});
     hud.guide(guide,app.position,yaw);
+    book?.update(app.view,draft);
     dirty=false;
   };
   const save=(manual=false)=>{
@@ -202,6 +223,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     }
   };
   const cancel=()=>{
+    if(draft?.drawing)draft.cancel();
     sketch.cancel();
     works.cancel();
     brush=undefined;pending=undefined;drag=undefined;confirmTile=undefined;confirmUntil=0;stroke=[];right=false;
@@ -224,7 +246,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     cameraPanel.look(state);
     if(state==='free'||state==='ready'){keys.clear();drag=undefined;brush=undefined;}
   },(dx,dy)=>{
-    if(mode==='map'||hud.dialog.open||cameraPanel.open)return;
+    if(mode==='map'||hud.dialog.open||cameraPanel.open||book?.open)return;
     if(pending){
       // A small tremor while pressing E must not silently stop the walk.
       pending.dx+=dx;pending.dy+=dy;
@@ -259,6 +281,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     look.setPanel(next==='catalog'||cameraPanel.open||hud.dialog.open);
   }
   function use(next:CoastTool){
+    if(next!=='bucket')fetchWell=undefined;
     if(app.inside&&next!=='brush'){hud.message('沿同高的平岸走出温泉，再换工具',true);return;}
     const denied=mode==='map'&&mapRestriction(next,terrain);
     if(denied){setGarden();hud.message(denied,true);return;}
@@ -279,7 +302,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       if(sketch.next!==undefined)sketch.trim(app.view);
       let message=result.value;
       if(a.tool==='lamp'||a.tool==='move'||a.tool==='build')setGarden();
-      if(a.tool!=='service'){
+      if('tile' in a){
         if(a.tool!=='road')focus=a.tile;
         if(before!==app.position||underfoot!==undefined&&underfoot!==ground()){
           eyeFloor=ground();
@@ -296,6 +319,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
         }
         if(a.tool!=='road')renderer.action(a.tile);
         leavingSpring=transfer==='fill';
+        if(leavingSpring)fetchWell=undefined;
         if(transfer==='pour'){
           const pool=app.view.pools.find(p=>p.shape.cells.some(t=>same(t,a.tile)))!;
           if(!pool.source)delivery=pool.id;
@@ -375,7 +399,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(!dest)return;
     const tile=dest.landing??grid.at(dest.point);
     if(!tile)return;
-    const range=dest.landing?0:heights&&tool==='bucket'?1.7:app.reach;
+    const range=dest.landing?0:app.view.maintenance&&tool==='bucket'?1.7:app.reach;
     const points=dest.stand?app.washApproach(dest.stand):approach(app.view,app.position,tile,range)??(
       range>0&&range<app.reach?approach(app.view,app.position,tile,app.reach):undefined);
     if(!points){hud.message('无法靠近，先回填深坑或移走装饰',true);return;}
@@ -386,6 +410,62 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     keys.clear();
     pending={points,destination:dest,dx:0,dy:0};sync();
   };
+  function showBook(tab?:'water'){
+    if(!book||hud.dialog.open||draft)return;
+    cancel();keys.clear();cameraPanel.show(false);look.setPanel(true);
+    book.show(tab);
+  }
+  function finishPlan(confirm:boolean){
+    if(!draft)return;
+    if(confirm){
+      if(draft.drawing)return;
+      const q=draft.quote(app.view);
+      if(!q.ok){draft.message=q.error;dirty=true;return;}
+        // Commit a replacement at the original on-foot position. A rejected
+        // plan cannot take the old fittings away or spend any money.
+        if(q.replace)camera('first');
+      const res=command({tool:'project',order:{kind:'lay',plan:draft.plan,stamp:q.stamp}});
+        if(!res.ok){
+          if(q.replace){draft=undefined;cancel();hud.message(res.error);return;}
+          draft.message=res.error;dirty=true;return;
+        }
+    }
+    draft=undefined;cancel();
+      if(mode!==beforePlan)camera(beforePlan);
+    if(confirm)showBook('water');
+    else hud.message('已取消，未扣款');
+  }
+  if(canManage)book=new CoastBook(ui,{
+    view:()=>app.view,
+    order:order=>{
+      if(order.kind==='commission'){
+        try{
+          if(failed)throw Error('旧档不能重放');
+          new LocalSaveStore(storageKey+'-before-waterworks-'+app.view.seed).write({...app.save(),...sketch.save()});
+        }catch{return {ok:false,error:'无法备份旧进度，保留原岛规则。请检查浏览器存储。'};}
+      }
+      return command({tool:'project',order});
+    },
+    plan:(source,pool)=>{
+      beforePlan=mode;
+      if(mode!=='map')camera('map');else setGarden();
+      draft=new PipeDraft(app.view,source,pool);
+      zoom=1.14;pan={x:0,z:0};dirty=true;
+    },
+    locate:id=>{
+      if(mode!=='map')camera('map');else setGarden();
+      const cell=grid.cells[id];
+      pan=mapHome(grid.width,grid.depth,cell.center,groundY(app.view,cell.id,cell.center),inland);
+      zoom=3.1;dirty=true;hud.message('已定位到 '+id+' 格 · M 回到店主身边');
+    },
+    seek:(id,next)=>{
+      if(mode!=='first')camera('first');
+      sketch.leave();use(next);fetchWell=next==='bucket'?id:undefined;
+      focus=grid.cells[id].id;readSight();pointAtGuide();
+    },
+    finish:finishPlan,
+    closed:()=>{look.setPanel(cameraPanel.open||hud.dialog.open||garden==='catalog'||!!book?.open);dirty=true;},
+  },()=>showBook());
   const menu=()=>{
     cancel();keys.clear();right=false;
     if(hud.dialog.open)hud.dialog.close();
@@ -485,9 +565,15 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     target.blur();
   },{signal});
   window.addEventListener('keydown',ev=>{
-    if(ev.ctrlKey||ev.metaKey||ev.altKey||hud.dialog.open)return;
+    if(ev.ctrlKey||ev.metaKey||ev.altKey||hud.dialog.open||book?.open)return;
     const code=ev.code;
     if(ev.repeat)return;
+    if(draft){
+      if(code==='Escape'||code==='Enter'){ev.preventDefault();finishPlan(code==='Enter');return;}
+      if(['KeyW','KeyS','KeyA','KeyD'].includes(code))keys.add(code);
+      return;
+    }
+    if(book&&(code==='KeyB'||code==='KeyP')){ev.preventDefault();showBook(code==='KeyP'?'water':undefined);return;}
     if(code==='KeyC'||(code==='Escape'&&cameraPanel.open)){
       action('lens');
       return;
@@ -541,7 +627,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   window.addEventListener('blur',()=>{right=false;keys.clear();cancel();},{signal});
   canvas.addEventListener('contextmenu',e=>e.preventDefault(),{signal});
   canvas.addEventListener('wheel',e=>{
-    if(e.ctrlKey||e.altKey||e.metaKey||cameraPanel.open||hud.dialog.open||garden==='catalog')return;
+    if(e.ctrlKey||e.altKey||e.metaKey||cameraPanel.open||hud.dialog.open||book?.open||garden==='catalog')return;
     e.preventDefault();
     if(mode==='map')zoom=clamp(zoom*Math.exp(-e.deltaY*.0014),.78,terrain?9:4.5);
     else if(e.deltaY){
@@ -550,7 +636,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     }
   },{signal,passive:false});
   canvas.addEventListener('pointerdown',e=>{
-    if(cameraPanel.open||hud.dialog.open||e.altKey||e.metaKey||e.ctrlKey)return;
+    if(cameraPanel.open||hud.dialog.open||book?.open||e.altKey||e.metaKey||e.ctrlKey)return;
     if(garden==='catalog'){setGarden();return;}
     if(e.button===2&&mode==='first'&&garden){setGarden();return;}
     if(mode!=='map'){
@@ -574,6 +660,10 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(e.button!==0||right||pending)return;
     const h=renderer.pick(e.clientX,e.clientY);
     if(!h){hud.message('请选择岛上的地格',true);return;}
+    if(draft){
+      pointer=e.pointerId;canvas.setPointerCapture(pointer);
+      draft.start(app.view,h.tile.i);dirty=true;return;
+    }
     if(sketch.active){
       pointer=e.pointerId;canvas.setPointerCapture(pointer);
       sketch.start(h.tile);dirty=true;return;
@@ -611,6 +701,11 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       panBy(-x*scale,-y*scale/Math.sin(mapTilt));
       return;
     }
+    if(draft?.drawing){
+      const dest=renderer.pick(e.clientX,e.clientY);
+      if(dest){draft.drag(app.view,dest.tile.i);dirty=true;}
+      return;
+    }
     if(sketch.drawing){
       const dest=renderer.pick(e.clientX,e.clientY);
       if(dest){sketch.drag(app.view,dest.tile);dirty=true;}
@@ -631,6 +726,12 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   },{signal});
   canvas.addEventListener('pointerup',e=>{
     if(e.pointerId!==pointer)return;
+    if(draft?.drawing&&e.button===0){
+      const dest=renderer.pick(e.clientX,e.clientY);
+      if(dest){draft.drag(app.view,dest.tile.i);draft.end(app.view);}
+      else draft.cancel();
+      cancel();return;
+    }
     if(mode==='map'&&sketch.drawing&&e.button===0&&!hud.dialog.open){
       const dest=renderer.pick(e.clientX,e.clientY);
       if(dest){sketch.drag(app.view,dest.tile);hud.message(sketch.commit(app.view));save();}
@@ -686,11 +787,11 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
 
     const was=app.inside;
     const distance=dt*(was?1.3:app.view.bucket?coastConfig.balance.water.bucketCarrySpeedMPerSecond:3.6)/Math.hypot(f,r);
-    const steps=heights?Math.max(4,Math.ceil(distance/.08)):4;
+    const steps=app.view.maintenance?Math.max(4,Math.ceil(distance/.08)):4;
     for(let n=0;n<steps;n++){
       app.move(app.position.x+dx*distance/steps,app.position.z);
       app.move(app.position.x,app.position.z+dz*distance/steps);
-      if(heights&&!!was!==!!app.inside){
+      if(app.view.maintenance&&!!was!==!!app.inside){
         const entered=app.inside;
         cancel();garden=undefined;from=undefined;
         if(entered){
@@ -708,7 +809,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   }
   function draw(now:number) {
     const dt=clamp((now-previous)*.001,0,.3);previous=now;
-    if(!document.hidden&&!hud.dialog.open){
+    if(!document.hidden&&!hud.dialog.open&&!book?.open){
       const before=app.position,following=move(dt);
       if(mode==='first'&&app.view.elevations.length){
         const target=ground();
@@ -716,12 +817,13 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       }
       if(following)({yaw,pitch}=aimHere(following.point,following.y));
       if(before!==app.position)dirty=true;
-      if(!paused){
+      if(!paused&&!draft){
         seconds+=dt;
         partial+=dt*speed/coastConfig.balance.simulation.realSecondsPerGameMinute;
         while(partial>=1){
           const paid=app.view.paid;
           app.step();partial-=1;dirty=true;
+          if(!paid&&app.view.paid&&book)hud.message('首笔浴资到账 · 按 B 打开科技树，启用水务');
           if(app.view.tick%10===0||app.view.paid>paid)save();
         }
       }
@@ -737,7 +839,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     }
     if(hit&&hover?!same(hit.tile,hover.tile)||(tool==='entry'||tool==='gate')&&hit.side!==hover.side:!!hit!==!!hover)dirty=true;
     hover=hit;
-    if(heights){
+    if(app.view.maintenance){
       sampleBrush();
       hud.stroke(brush?.progress(now),brush?.active);
       renderer.setBrush(contact?.id,brush?.active);
@@ -751,6 +853,8 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     // while Shift is held, so it cannot be mistaken for a valid basin.
     if(mode!=='map'&&tool==='bucket'&&highlight&&!bucketIntent(app.view,highlight)&&
        !keys.has('ShiftLeft')&&!keys.has('ShiftRight'))highlight=undefined;
+    fittings?.update(app.view,seconds,mode==='map',draft?.path);
+    streets?.update(app.view,mode==='map');
     renderer.render(app.view,tool,highlight,state,seconds,partial);
     hud.position((p,y)=>renderer.project(p,y),id=>renderer.projectGuest(id),cameraPanel.bounds());
     anim=requestAnimationFrame(draw);
@@ -764,7 +868,8 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   }
   root.replaceChildren(canvas,ui);
   renderer.resize();
-  document.title=rehearsal?'清池换水 · 海雾汤庭':preview?previewTitles[preview]+' · 海雾汤庭':'海雾汤庭 · 温泉乡';
+  document.title=supplyTrial?'引水与净化 · 海雾汤庭':rehearsal?'清池换水 · 海雾汤庭':preview?previewTitles[preview]+' · 海雾汤庭':'海雾汤庭 · 温泉乡';
+  if(supplyTrial&&!app.view.supply?.lines.length)hud.message('已完成清池复业 · 按 P 选泉拉管，按 B 查看科技树');
   if(preview==='camera')showPanel(true);
   if(legacy)hud.message('新岛的格子已变化，已另开进度并保留旧海岛存档。');
   if(failed)hud.message('读档异常，已保留原档。此局暂不覆盖。',true);
@@ -776,7 +881,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   },{signal});
   window.addEventListener('pagehide',e=>{
     save();
-    if(!e.persisted){cancelAnimationFrame(anim);abort.abort();renderer.dispose();}
+    if(!e.persisted){cancelAnimationFrame(anim);abort.abort();fittings?.dispose();streets?.dispose();renderer.dispose();}
   },{signal});
   document.addEventListener('visibilitychange',()=>{
     previous=performance.now();if(document.hidden){cancel();keys.clear();save();}

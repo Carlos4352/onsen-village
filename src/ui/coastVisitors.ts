@@ -9,7 +9,7 @@ const summary=(r:Receipt)=>r.satisfaction+' · '+r.amount+' 文';
 function words(g:Visit){
   if(g.blocked)return '等刷洗后入浴';
   if(g.receipt)return g.receipt.satisfaction+'  +'+g.receipt.amount+' 文';
-  return '想泡'+wish(g.wish);
+  return (g.visitor?g.visitor+' · ':'')+'想泡'+wish(g.wish);
 }
 
 /** Text follows the rendered character, including interpolation between tiles.
@@ -47,9 +47,10 @@ export class CoastVisitors {
     for(const r of v.receipts){
       const row=document.createElement('div'),guest=document.createElement('span');
       const amount=document.createElement('b'),detail=document.createElement('small');
-      guest.textContent='第 '+r.number+' 位 · 想泡'+wish(r.wish);
+      guest.textContent=(r.visitor??'第 '+r.number+' 位')+' · 想泡'+wish(r.wish);
       amount.textContent=summary(r);
-      detail.textContent='实际入浴　'+r.locations.join(' / ')+' · '+r.size+'　浴资 '+(r.amount-r.tip)+' ＋ 赏钱 '+r.tip+' 文';
+      detail.textContent='实际入浴　'+r.locations.join(' / ')+' · '+r.size+'　浴资 '+(r.amount-r.tip-(r.bonus??0)-(r.medicineFee??0))+' ＋ 赏钱 '+r.tip+
+        (r.effect?' ＋ '+r.effect+' '+r.bonus:'')+(r.medicineFee?' ＋ '+r.tea+' '+r.medicineFee:'')+' 文';
       row.append(guest,amount,detail);
       this.ledger.append(row);
     }

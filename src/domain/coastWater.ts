@@ -23,7 +23,7 @@ export function discardReason(amount:number,clear:boolean) {
 const accepted=(liters:number,capacity:number,volume:number)=>Math.min(liters,capacity-volume);
 const drawable=(amount:number,capacity:number,reserve:number)=>reserve>=capacity-amount?capacity-amount:0;
 
-function deposit(bath:BathState,liters:number,quality:number) {
+export function deposit(bath:BathState,liters:number,quality:number) {
   const moved=accepted(liters,bath.capacityL,bath.volumeL);
   if(moved>0) {
     bath.quality=(bath.quality*bath.volumeL+quality*moved)/(bath.volumeL+moved);
@@ -95,6 +95,7 @@ export class CoastWater {
 type Basin={source:boolean;maintenance?:{fillError?:string};shape:{cells:readonly Tile[]}};
 type BucketView<P extends Basin=Basin>={
   source?:Tile;
+  supply?:{active:boolean;wells:readonly {id:number;reserve:number;temperature:number;type?:string}[];portion:number;migration?:number};
   waterway?:WaterView;
   bucket:number;
   bucketCapacity:number;
@@ -102,10 +103,12 @@ type BucketView<P extends Basin=Basin>={
 };
 function operationAt<P extends Basin>(v:BucketView<P>,t:Tile) {
   const pool=v.pools.find(p=>p.shape.cells.some(c=>same(c,t)));
-  const well=!!pool?.source||!!v.source&&same(v.source,t);
-  const cell=!pool&&!well?v.waterway?.cells.find(c=>c.id===t.i):undefined;
+  const active=v.supply?.active;
+  const tap=active?v.supply!.wells.find(w=>w.id===t.i||pool?.shape.cells.some(c=>c.i===w.id)):undefined;
+  const well=active?!!tap:!!pool?.source||!!v.source&&same(v.source,t);
+  const cell=!active&&!pool&&!well?v.waterway?.cells.find(c=>c.id===t.i):undefined;
   const intent=bucketOperation(v.bucket,v.bucketCapacity,well||!!cell,!!pool);
-  return {pool,cell,intent,reason:intent==='pour'?pool?.maintenance?.fillError:undefined};
+  return {pool,cell,tap,intent,reason:intent==='pour'?pool?.maintenance?.fillError:undefined};
 }
 export function bucketIntent(v:BucketView,t:Tile) {
   const op=operationAt(v,t);
@@ -116,11 +119,14 @@ export function bucketIntent(v:BucketView,t:Tile) {
  * by the session. A quote of zero means full, or waiting for the well. */
 type MeasuredBasin=Basin & {capacity:number;volume:number;minimum:number};
 export function bucketPreview(v:BucketView<MeasuredBasin> & {reserve:number},t:Tile) {
-  const {pool:p,cell,intent,reason}=operationAt(v,t);
+  const {pool:p,cell,tap,intent,reason}=operationAt(v,t);
   if(reason)return;
+  const limit=v.supply?.portion||v.bucketCapacity;
+  if(intent==='fill'&&tap)return {intent,liters:Math.min(limit,v.bucketCapacity-v.bucket,
+    tap.reserve+(tap.type==='mist'?v.supply?.migration??0:0)),temperatureC:tap.temperature};
   if(intent==='fill')return {intent,liters:cell?Math.min(v.bucketCapacity-v.bucket,cell.liters):drawable(v.bucket,v.bucketCapacity,v.reserve),...(cell?{temperatureC:cell.temperatureC}:{})};
   if(intent==='pour'&&p){
-    const liters=accepted(v.bucket,p.capacity,p.volume);
+    const liters=accepted(Math.min(v.bucket,limit),p.capacity,p.volume);
     return {intent,liters,left:v.bucket-liters,short:Math.max(0,p.minimum-p.volume-liters)};
   }
 }

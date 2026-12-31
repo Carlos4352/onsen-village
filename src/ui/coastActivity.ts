@@ -5,7 +5,9 @@ export function describeEvent(e:Activity){
   switch(e.type){
     case 'arrival':return '到站　'+e.count+' 位灵客';
     case 'departure':return '离岛　'+e.count+' 位灵客';
-    case 'payment':return '第 '+e.receipt.number+' 位 · '+e.receipt.satisfaction+'　+'+e.receipt.amount+' 文';
+    case 'payment':return (e.receipt.visitor??'第 '+e.receipt.number+' 位')+' · '+e.receipt.satisfaction+'　+'+e.receipt.amount+' 文';
+    case 'sale':return '柜前交货　+'+e.price+' 文';
+    case 'post':return e.message;
     case 'waiting':return e.count+' 位等候 · '+e.reason;
   }
 }

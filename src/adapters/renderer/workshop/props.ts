@@ -160,7 +160,7 @@ function dish(parent:T.Group,i:number,x:number,z:number,cmd:string,grade:number,
 export function teaFlavors(s:State) {
   const root=new T.Group()
   // 三碟与茶具挂在同一个托盘上。
-  for(let i=0;i<3;i++)dish(root,i,-.678+i*.177,-.315,'tea',1,s.flavor===i,.59)
+  for(let i=0;i<3;i++)dish(root,i,-.678+i*.177,-.315,'tea',1,s.cupFlavors?.includes(i)??s.flavor===i,.59)
   return root
 }
 function bag(parent:T.Group,closed:boolean) {
@@ -202,21 +202,36 @@ export function herbs(s:State) {
   const info=herbInfo(s)
   // 左边取料，中间合磨，右边试香和收绳。盘中只示范原料，真正的粗细看石钵里。
   const bowls=s.grind.map((grade,i)=>dish(root,i,-.565,(i-1)*.322,'bowl',1,grade>0,1.06))
+  if(s.tools.includes('dish')){
+    const plate=tap(part(root,[-.302,0,.395],'__SPLIT'),'plate',[-.302,.047,.395])
+    turn(plate,[[0,.009],[.047,.009],[.058,.001],[.069,.001],[.076,.014],[.105,.032],[.111,.05],[.108,.056],[.102,.048],[.087,.039],[.065,.026],[0,.022]],jade)
+    rim(plate,.05,.109,.004,ivory)
+    if(s.split?.grade===0){
+      const half=part(plate,[0,.025,0],'__HALF')
+      half.scale.setScalar(.74)
+      portions(half,s.split.id,1)
+    }
+  }
   const mortar=tap(part(root,[0,0,.06],'__MORTAR'),'mortar',[0,.17,.06])
   mortar.scale.setScalar(1.62)
   turn(mortar,[[0,0],[.13,0],[.17,.04],[.197,.133],[.20,.174],[.19,.196],[.17,.204],[.15,.192],[.146,.163],[.128,.11],[.09,.07],[0,.062]],0x81907c,.88)
   rim(mortar,.19,.185,.009,0x99a694)
   const hand=part(mortar,[.054,.105,-.012],'__PESTLE')
   const grist=part(mortar,[0,.106,0],'__GRIST')
-  const portionsInBowl=info.pick.map((i,j)=>{
-    const a=j*Math.PI*2/info.pick.length+.33
-    const r=info.pick.length===1 ? .025:.059
+  const portionsInBowl=info.layers.map(({id:i,grade},j)=>{
+    const a=j*Math.PI*2/info.layers.length+.33
+    const r=info.layers.length===1 ? .025:.059
     const portion=part(grist,[Math.cos(a)*r,0,Math.sin(a)*r])
-    portion.scale.setScalar(info.pick.length===1?.85:.59)
-    portions(portion,i,s.grind[i])
+    portion.scale.setScalar(s.split?.id===i?.49:info.layers.length===1?.85:.59)
+    portions(portion,i,grade)
     return portion
   })
   turn(hand,[[0,-.025],[.019,-.023],[.035,-.012],[.047,.015],[.045,.042],[.028,.081],[.023,.225],[.027,.251],[.036,.278],[.033,.29],[0,.295]],0x9fa28a,.8)
+  if(s.tools.includes('pestle')){
+    const marks=part(hand,[0,0,0],'__GRADUATIONS')
+    rim(marks,.192,.025,.0028,crimson)
+    rim(marks,.214,.025,.0028,0xe5ae47)
+  }
   hand.rotation.set(.48,0,-.58)
   const grip=new T.Vector3(0,.27,0).applyQuaternion(hand.quaternion).add(hand.position)
     .multiply(mortar.scale).add(mortar.position)
@@ -225,11 +240,11 @@ export function herbs(s:State) {
   turn(cup,[[0,0],[.091,0],[.12,.018],[.139,.086],[.139,.133],[.136,.136],[.127,.136],[.121,.084],[0,.042]],0xc5e2d7)
   rim(cup,.133,.134,.0045,ivory)
   turn(cup,[[0,.12],[.129,.12],[.129,.124],[0,.124]],0x71c5bc,.19)
-  const scent = (s.tested?info.pick:[]).map((i,j)=>{
-    const a=j*Math.PI*2/info.pick.length
+  const scent = (s.tested?info.layers:[]).map(({id:i,grade},j)=>{
+    const a=j*Math.PI*2/info.layers.length
     const floating=part(cup,[.057*Math.cos(a),.125,.057*Math.sin(a)])
     floating.scale.setScalar(.40)
-    portions(floating,i,s.grind[i])
+    portions(floating,i,grade)
     return floating
   })
   const pouch=bag(root,false),bundle=bag(root,true)
@@ -242,7 +257,7 @@ export function herbs(s:State) {
       const portion=portionsInBowl[info.pick.indexOf(i)]
       if(portion && !old.grind[i]) portion.position.y=.155*(1-t)**3
     }
-    if(cmd==='grind' && s.grind.some((v,i)=>v!==old.grind[i])){
+    if((cmd==='grind'||cmd==='fine') && s.grind.some((v,i)=>v!==old.grind[i])){
       const lift=Math.sin(t*Math.PI)
       const angle=t*Math.PI*1.25
       hand.rotation.z=-.58+.48*lift
@@ -252,7 +267,7 @@ export function herbs(s:State) {
       grist.scale.y=1-.24*lift
     }
     if(cmd==='smell')scent.forEach((p,j)=>{
-      const delay=.23*(s.grind[info.pick[0]]-s.grind[info.pick[j]])
+      const delay=.23*(info.layers[0].grade-info.layers[j].grade)
       const a=T.MathUtils.smoothstep(t,delay,delay+.4)
       p.position.y=.056+.069*a
       p.visible=a>.06

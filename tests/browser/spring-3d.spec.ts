@@ -224,7 +224,7 @@ test('入口 · 地图禁工，回填复挖、确认前换签、失误补救和�
   const launcher=pathToFileURL(resolve(local?'开始游戏.html':'dist/开始游戏.html')).href;
   await page.goto(launcher+'?backend=webgl2&quality=low');
   const menu=page.getByRole('navigation',{name:'选择试玩场景'});
-  await expect(menu.getByRole('link')).toHaveCount(8);
+  await expect(menu.getByRole('link')).toHaveCount(9);
   const link=menu.getByRole('link',{name:'探泉实地试玩'});
   await expect(link).toBeInViewport();
   const saves=()=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),[coastKey,dualCoastKey]);

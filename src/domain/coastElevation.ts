@@ -121,7 +121,7 @@ function regions(grid:IslandGrid,tiles:readonly Tile[]){
   return groups;
 }
 
-function slope(q:GridCell,low:Tile,high:Tile,bottom:number):Ramp{
+export function slope(q:GridCell,low:Tile,high:Tile,bottom:number):Ramp{
   const {id:tile,points,center,sides}=q;
   const a=crossing(q,sides.indexOf(low)),b=crossing(q,sides.indexOf(high));
   const axis=sub(b,a);

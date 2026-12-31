@@ -140,7 +140,62 @@
   .ws-guide{max-width:94%;gap:7px;white-space:normal;font-size:13px;padding:8px 11px}
   .ws-guide button{flex:none;font-size:13px;padding:7px}
 }
+/* 独立手作的收入、夹单与试卖同属本局。对话框打开时暂停现场。 */
+.ws .ws-till{padding:5px 11px}
+.ws .ws-till button{display:block;margin:4px auto 0;padding:3px 9px;border-radius:7px;background:#ffdb91;color:var(--ink);font-size:13px}
+.ws .ws-book{
+  width:min(952px,95vw);max-width:none;max-height:none;padding:0;overflow:hidden;
+  border:1px solid #ffefc8;border-radius:19px;background:var(--paper);color:var(--ink);
+  font-size:14px;pointer-events:auto;box-shadow:0 24px 80px #0f282369;
+}
+.ws .ws-book::backdrop{background:#102c28a1}
+.ws .ws-book button{color:var(--paper);font-size:13px;padding:7px 13px;border-radius:9px}
+.ws .ws-book button:disabled{background:#e5e6d9;color:#556858;cursor:default}
+.ws-book-title,.ws-book nav,.ws-tech-list section div,.ws-menu div{display:flex;align-items:center;gap:11px}
+.ws-book-title{padding:17px 23px;color:var(--paper);background:var(--pine)}
+.ws-book-title small{letter-spacing:.16em;color:#edd59e}
+.ws-book h2{font:bold 24px/1.35 SimSun,serif;letter-spacing:.08em;margin:0}
+.ws-book-title span{margin-left:auto;color:#ffdb91;font-size:17px;font-weight:700}
+.ws-book nav{padding:13px 22px 3px;gap:6px}
+.ws .ws-book :is(nav,.ws-menu) button{background:#e4ebda;color:var(--ink)}
+.ws .ws-book :is(nav,.ws-menu) button[aria-pressed=true]{background:#25574d;color:white}
+.ws .ws-book button:hover:not(:disabled){background:#ffdf95;color:var(--ink)}
+.ws .ws-book-content{overflow:auto;max-height:calc(94dvh - 201px);padding:12px 22px;overscroll-behavior:contain}
+.ws-tech-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ws-tech-list section{
+  display:flex;flex-direction:column;border:1px solid #d9caa8;border-radius:12px;
+  padding:12px 14px;background:#fffdf3;
+}
+.ws-tech-list section[data-owned=true]{background:#e8efdd;border-color:#b9cda7}
+.ws-tech-list section small{color:#815125;letter-spacing:.03em;border-bottom:2px solid #e7b15e}
+.ws-tech-list section b{margin-left:auto;white-space:nowrap;color:#964a29}
+.ws-tech-list section span{font-size:12px;color:#476054}
+.ws-tech-list section button{margin-left:auto;flex:none}
+.ws-book h3{font-size:17px;line-height:1.4;margin:0}
+.ws-book p{margin:6px 0 12px;color:#48645b;line-height:1.55}
+.ws-tech-list p{flex:1;font-size:13px}
+.ws-book-note{padding:12px 22px 14px;background:#f1ebd8;line-height:1.4;color:#774521}
+.ws-menu>div{gap:6px;flex-wrap:wrap;margin:6px 0 20px}
+.ws-menu .ws-sample span{flex:auto;background:#f2ead4;padding:10px 15px;border-radius:9px}
+.ws-sample b{display:block;padding-bottom:4px}
+@media(max-height:790px) and (min-width:721px){
+  .ws .ws-till{line-height:1.25;padding:4px 11px}
+  .ws .ws-till button{font-size:12px;margin-top:2px}
+}
+@media(max-width:880px){
+  .ws-tech-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:720px){
+  .ws .ws-book{font-size:13px}
+  .ws .ws-book button{padding:6px 9px}
+  .ws-book h2{font-size:20px}
+  .ws-book-title,.ws .ws-book-content,.ws-book-note,.ws-book nav{padding:9px 12px}
+  .ws-book-title span{font-size:14px}
+  .ws-tech-list{grid-template-columns:1fr}
+  .ws-tech-list section{padding:10px 12px}
+  .ws .ws-till button{font-size:11px;padding:3px 6px}
+  .ws .ws-till kbd{display:none}
+  .ws .ws-till{display:flex;gap:8px}
   .ws header{top:7px;gap:0}
   .ws .ws-order{gap:5px}
   .ws-till{position:absolute;right:0;top:86px;min-width:0;padding:6px 9px;border-radius:10px}

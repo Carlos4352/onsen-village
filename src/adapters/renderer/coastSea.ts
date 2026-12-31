@@ -58,6 +58,7 @@ export class Scenery {
   private readonly instances=new T.Group();
   private readonly water:ReturnType<typeof ocean>;
   readonly train:T.Mesh;
+  readonly extension:T.Mesh;
   readonly stationX:number;
   private readonly travel:number;
   constructor(kit:CoastAssets,grid:IslandGrid,low:boolean){
@@ -114,7 +115,7 @@ export class Scenery {
     // unsupported rail or a disappearing carriage in the zoomed-out view.
     // At minimum zoom a centred 21:9 viewport spans 1.66 island depths
     // on either side. Account for the off-centre pier and half a carriage.
-    this.travel=Math.ceil(Math.max(19,Math.abs(pier-w*.5)+d*1.7+2.1));
+    this.travel=Math.ceil(Math.max(19,Math.abs(pier-w*.5)+d*1.7+4.3));
     const halfTrack=this.travel+3;
     for(const z of [railZ-.31,railZ+.31]){
       base.box(0x43454b,pier,-.12,z,2*halfTrack,.155,.16);
@@ -139,6 +140,9 @@ export class Scenery {
     base.build(this.instances);
     const metal=kit.material(0x783a2e),lacquer=kit.material(0xc8462a),roof=kit.material(0x31424c);
     this.train=new T.Mesh(new T.BoxGeometry(4.1,1.02,.94),[metal,metal,roof,roof,lacquer,lacquer]);
+    this.extension=new T.Mesh(this.train.geometry,this.train.material);
+    this.extension.scale.x=.5;this.extension.position.x=-3.13;
+    this.extension.visible=false;this.train.add(this.extension);
     this.train.position.set(pier,.514,railZ);this.root.add(this.train);
   }
   setTrain(offset:number) {

@@ -81,6 +81,18 @@ it('实包换上低模后，四台可拾取。重建不丢挂点，共用贴图�
   expect(pouch()).toBe(dim)
   for(const name of ['__BRUSH_TIP','__PESTLE','__GRIST','__DOSE','WS_Cup','WS_Pestle','WS_Brush'])
     expect(tables.root.getObjectByName(name),name).toBeDefined()
+  const upgraded:typeof state={...initial(),tools:['bed3','bed4','grill','tray','dish','pestle','brush']}
+  upgraded.beds.push({crop:2,age:3,next:null,keep:false},{crop:0,age:3,next:null,keep:false})
+  const after=act(act(upgraded,'second'),'split0')
+  for(const {id} of layout){
+    tables.update(id,after)
+    tables.camera(id,1.6)
+    const added={garden:['seed2','seed3','keep2','keep3'],dango:['swap'],herbs:['plate','grind'],tea:['tea0','tea1','tea2']}
+    for(const cmd of [...targets[id],...added[id]]){
+      const point=tables.marker(id,cmd)!
+      expect(tables.pick(id,point.x,point.y),cmd).toBe(cmd)
+    }
+  }
   tables.dispose()
   expect(freed).not.toHaveBeenCalled()
   expect(released).not.toHaveBeenCalled()

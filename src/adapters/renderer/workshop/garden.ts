@@ -371,32 +371,46 @@ export function garden(s: State): THREE.Group {
     }
   }
   for (const x of [-1.219,-.265,.689]) rails.board([x,.088,0],[.059,.189,.936],0xc68043,.011)
-  const centers = [-.75,.22]
+  const scale=2/s.beds.length
+  const centers=s.beds.map((_,i)=>-.265+(i-(s.beds.length-1)/2)*.97*scale)
   const tags: THREE.Group[] = [], plants: THREE.Group[] = []
-  for (const x of centers) rails.board([x,.178,.428], [.052,.265,.05], wood)
-  root.add(rails.build('杉木畦边'))
+  // 沿原苗圃的长边并排分畦，操作侧与占地不变。植株和木牌始终等比缩放。
+  if(scale===1){
+    for (const x of centers) rails.board([x,.178,.428], [.052,.265,.05], wood)
+    root.add(rails.build('杉木畦边'))
+  }else{
+    const edge=new Batch()
+    for(const z of [-.49,.49]) edge.board([-.265,.092*scale,z*scale],[1.934,.188*scale,.065*scale],wood,.009)
+    for(let i=0;i<=centers.length;i++) edge.board([-1.235+i*.97*scale,.09*scale,0],[.064*scale,.19*scale,.936*scale],0xc68043,.008)
+    for(const x of centers) edge.board([x,.18*scale,.428*scale],[.044,.265*scale,.044],wood)
+    root.add(edge.build('扩畦杉木边'))
+  }
   s.beds.forEach(({age,crop,keep,next},i)=>{
-    const x = centers[i], patch = new Batch(), stem = new Batch()
+    const x = i%2===0?-.75:.22, patch = new Batch(), stem = new Batch()
+    const strip=new THREE.Group()
+    strip.scale.setScalar(scale)
+    strip.position.x=centers[i]-scale*x
+    root.add(strip)
     soil(patch,x)
     plant(stem,x,crop,age)
-    const tile = patch.build('__CROP','seed'+i,[x,.195+.08*age,-.08])
+    const tile = patch.build('__CROP','seed'+i,[centers[i],(.195+.08*age)*scale,-.08*scale])
     const leaves = stem.build('当茬作物','seed'+i)
     leaves.position.set(x,.144,0)
     leaves.children[0].position.copy(leaves.position).negate()
     plants.push(leaves)
     tile.add(leaves)
-    root.add(tile)
-    const tag = marker(x,next ?? crop,keep).build('__SIGN','keep'+i,[x,.295,.48])
+    strip.add(tile)
+    const tag = marker(x,next ?? crop,keep).build('__SIGN','keep'+i,[centers[i],.295*scale,.48*scale])
     tag.position.set(x,.274,.46)
     tag.children[0].position.copy(tag.position).negate()
     tags.push(tag)
-    root.add(tag)
+    strip.add(tag)
   })
   const bin = basket()
   root.add(bin)
   const picks: THREE.Group[] = []
   root.userData.animate = (t: number,cmd: string,old: State) => {
-    if (/^(keep|seed)[01]$/.test(cmd)) {
+    if (/^(keep|seed|rotate)[0-3]$/.test(cmd)) {
       const tag = tags[Number(cmd.slice(-1))]
       tag.rotation.x = -.44*sin(t*tau)*(1-t)
       tag.position.y = .274+.034*sin(t*PI)
@@ -418,10 +432,10 @@ export function garden(s: State): THREE.Group {
         picks[i] = produce(before.crop)
         root.add(picks[i])
       }
-      const progress = THREE.MathUtils.clamp((t-.12*n)/.84,0,1)
+      const progress = THREE.MathUtils.clamp((t-.08*n)/.76,0,1)
       const f = progress*progress*(3-2*progress)
       picks[i].position.set(mix(centers[i],.954+n*.045,f),
-        mix(.365,.127+n*.057,f)+.286*sin(f*PI),mix(0,.188,f))
+        mix(.365*scale,.127+n*.057,f)+.286*sin(f*PI),mix(0,.188,f))
       picks[i].rotation.y = f*PI
       n++
     })
