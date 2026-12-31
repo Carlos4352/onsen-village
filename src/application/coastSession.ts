@@ -21,6 +21,8 @@ export interface CoastSave {
   seed:number;
   tick:number;
   actions:{tick:number;action:CoastAction}[];
+  /** Optional map annotation. It never executes or participates in replay. */
+  channelPlan?:number[];
   position:Vec2;
 }
 export const maintenanceKey='bor-onsen-coast-heights-maintenance-v4';

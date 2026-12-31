@@ -57,9 +57,9 @@ export class CoastWater {
   drain(liters:number){this.wastewater+=liters;}
   get carried(){return this.bucket;}
   get space(){return this.capacity-this.bucket;}
-  receive(liters:number){
+  receive(liters:number,temperatureC:number){
     this.bucket+=liters;
-    return ok('从积水取了 '+displayLiters(liters)+' 升 · 桶中 '+displayLiters(this.bucket)+' 升');
+    return ok('从积水取了 '+displayLiters(liters)+' 升 · '+temperatureC.toFixed(1)+' ℃ · 桶中 '+displayLiters(this.bucket)+' 升');
   }
   overflow(liters:number){this.spill+=liters;}
   discard(clear:boolean) {

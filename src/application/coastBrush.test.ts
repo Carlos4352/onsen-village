@@ -60,7 +60,8 @@ describe('手动换水 · 三层台地',()=>{
     expect(care(a,'drain').ok).toBe(true);
     a.step();
     expect(a.view.wastewater).toBe(750);
-    expect(a.view.drawn).toBe(a.view.reserve+a.view.spill+a.view.wastewater);
+    expect(a.view.waterway!.stored).toBeGreaterThan(0);
+    expect(a.view.drawn).toBeCloseTo(a.view.reserve+a.view.spill+a.view.wastewater+a.view.waterway!.stored,7);
     expect(a.view.pools[0].maintenance).toMatchObject({remaining:3,actual:100,drainOpen:true});
     expect(care(a,'scrub',0).ok).toBe(false);
     expect(care(a,'seal').ok).toBe(false);
@@ -122,7 +123,8 @@ describe('手动换水 · 三层台地',()=>{
     expect(care(a,'open').ok).toBe(true);
     const reload=CoastSession.restore(config,a.save());
     expect(reload.view.pools[0].maintenance).toEqual(a.view.pools[0].maintenance);
-    expect(reload.view.drawn).toBe(750+750+reload.view.reserve);
+    expect(reload.view.waterway).toEqual(a.view.waterway);
+    expect(reload.view.drawn).toBeCloseTo(750+750+reload.view.reserve+reload.view.spill+reload.view.waterway!.stored,7);
     expect(reload.view.money).toEqual(s.view.money);
     tick(reload,28);
     expect(reload.view.paid).toBe(5);

@@ -60,6 +60,15 @@ export class ChannelSketch {
   active=false
   get drawing(){return !!this.draft}
   get ids():readonly number[]{return this.draft??this.path}
+  /** An unfinished stroke never replaces the player's last confirmed line. */
+  save(){return this.path.length?{channelPlan:this.path.slice()}:{}}
+  restore(v:CoastView,ids?:readonly number[]){
+    this.clear()
+    if(!v.waterway||!Array.isArray(ids)||ids.length>v.grid.cells.length||
+      ids.some(id=>!Number.isInteger(id)||!v.grid.cells[id]))return
+    this.path=[...new Set<number>(ids)]
+    this.trim(v)
+  }
   cancel(){this.draft=undefined}
   leave(){this.cancel();this.active=false}
   clear(){this.path=[];this.leave()}
@@ -79,14 +88,17 @@ export class ChannelSketch {
     const ids=this.draft
     this.cancel()
     if(!ids?.length)return '已取消'
-    if(ids.some(id=>v.ramps[id]||v.station.i===id||v.lamps.some(l=>l.i===id)||v.roads.some(r=>r.i===id)||
-      v.pools.some(p=>p.shape.cells.some(c=>c.i===id))))return '请绕开站台、坡道、道路、汤池和摆设，再画一笔'
+    if(ids.some(id=>this.obstructed(v,id)))return '请绕开站台、坡道、道路、汤池和摆设，再画一笔'
     this.path=ids
     this.trim(v)
     return this.path.length?'标好 '+this.path.length+' 格 · M 回地面，R 对准，E 走近，F 挖一铲':'这一段已经挖开了'
   }
+  private obstructed(v:CoastView,id:number){
+    return !!v.ramps[id]||v.station.i===id||v.lamps.some(l=>l.i===id)||v.roads.some(r=>r.i===id)||
+      v.pools.some(p=>p.shape.cells.some(c=>c.i===id))
+  }
   trim(v:CoastView){
-    this.path=this.path.filter(id=>!v.holes.some(h=>h.i===id)&&!v.pools.some(p=>p.shape.cells.some(t=>t.i===id)))
+    this.path=this.path.filter(id=>!v.holes.some(h=>h.i===id)&&!this.obstructed(v,id))
   }
   get next(){return this.path.at(0)}
   get text(){

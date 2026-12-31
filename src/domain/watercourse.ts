@@ -29,6 +29,8 @@ export interface WaterView {
   readonly connected:readonly number[]
   readonly alert:'none'|'rising'|'flood'
   readonly flooded:readonly number[]
+  /** Connected pit volume, including empty capacity beyond the advancing front. */
+  readonly buffer:{readonly liters:number;readonly capacity:number}
   readonly stored:number
   readonly supplied:number
   readonly taken:number
@@ -82,6 +84,8 @@ export class Watercourse {
   private sources:readonly Inlet[]=[]
   private edges:readonly GateEdge[]=[]
   private connected:readonly number[]=[]
+  private readonly basins=new Set<Bed>()
+  private available=0
   private readonly rims=new Map<number,Bed[]>()
   private supplied=0
   private taken=0
@@ -104,6 +108,7 @@ export class Watercourse {
   /** Changing the floor leaves the water in place. A filled-in wet cell
    * sheds its displaced volume to neighbouring cuts before it wets grass. */
   terrain(holes:readonly {i:number;height:number}[],sources:readonly Inlet[],blocked:Iterable<number>=[]){
+    const cutBefore=new Set([...this.wet].filter(cut))
     for(const b of this.beds){b.bottom=b.top;b.blocked=false}
     for(const i of blocked)this.beds[i].blocked=true
     for(const {i,height} of holes)this.beds[i].bottom+=Math.min(0,height)
@@ -129,7 +134,8 @@ export class Watercourse {
     this.reconnect()
     this.flux.clear()
     this.outflow=0
-    for(const b of [...this.wet])if(!cut(b)){
+    // Planting elsewhere or placing a road must never act like a free tick.
+    for(const b of [...this.wet])if(b.blocked||!cut(b)&&cutBefore.has(b)){
       const neighbours=b.exits.flatMap(e=>{
         const n=e.a===b.id?e.b:e.a
         return n===undefined||this.beds[n].blocked?[]:[this.beds[n]]
@@ -160,6 +166,20 @@ export class Watercourse {
          this.beds[next].top>=this.beds[id].top)reach.add(next)
     }
     this.connected=this.sources.filter(s=>reach.has(s.id)||this.rims.get(s.id)?.some(b=>reach.has(b.id))).map(s=>s.id)
+    this.basins.clear()
+    this.available=0
+    for(const id of this.vents){
+      for(const b of this.rims.get(id)??[this.beds[id]])if(cut(b)&&!b.blocked)this.basins.add(b)
+    }
+    for(const b of this.basins){
+      this.available+=capacity(b)
+      for(const e of b.exits){
+        const next=e.a===b.id?e.b:e.a
+        if(next===undefined||this.settings.get(e.key)==='closed')continue
+        const n=this.beds[next]
+        if(!n.blocked&&cut(n)&&n.top<=b.top)this.basins.add(n)
+      }
+    }
   }
 
   gate(key:string,remove=false,preview=false){
@@ -272,12 +292,13 @@ export class Watercourse {
 
   snapshot():WaterView{
     const cells:WaterCell[]=[],currents:Current[]=[],flooded:number[]=[]
-    let stored=0,rising=false
+    let stored=0,buffered=0,rising=false
     for(const b of this.wet){
       stored+=b.volume
       const cap=capacity(b)
+      if(this.basins.has(b))buffered+=Math.min(b.volume,cap)
       if(onGrass(b)||b.volume>cap+.1)flooded.push(b.id)
-      else if(cap>0&&b.volume>=.82*cap)rising=true
+      else if(this.basins.has(b)&&b.volume>=.82*cap)rising=true
       cells.push({id:b.id,liters:b.volume,capacity:cap,temperatureC:b.temperature,levelY:level(b),floorY:b.bottom})
     }
     for(const [edge,signed] of this.flux)if(Math.abs(signed)>.005){
@@ -288,6 +309,7 @@ export class Watercourse {
       this.outflow+.1<this.sources.reduce((n,s)=>n+s.flowLPerTick,0)
     const alert=flooded.length?'flood':rising&&insufficient?'rising':'none'
     return {sources:this.sources,edges:this.edges,connected:this.connected,cells,currents,flooded,alert,stored,
-      supplied:this.supplied,taken:this.taken,seeped:this.seeped,sea:this.sea,outflow:this.outflow}
+      buffer:{liters:buffered,capacity:this.available},supplied:this.supplied,taken:this.taken,
+      seeped:this.seeped,sea:this.sea,outflow:this.outflow}
   }
 }

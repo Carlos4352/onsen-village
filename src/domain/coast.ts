@@ -326,7 +326,7 @@ export class Coast {
     if(this.water.carried&&p?.care?.fillError)return err(p.care.fillError);
     if(!p&&!same(t,this.source)&&this.works&&this.water.space>0){
       const scoop=this.works.water.take(t.i,this.water.space);
-      if(scoop)return this.water.receive(scoop.liters);
+      if(scoop)return this.water.receive(scoop.liters,scoop.temperatureC);
     }
     return this.water.transfer(same(t,this.source)||!!p&&this.onSource(p),p?.bath);
   }

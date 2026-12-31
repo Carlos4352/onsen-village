@@ -19,7 +19,7 @@ export function waterReadout(parent:HTMLElement){
     const clear=w.connected.length===w.sources.length
     const spill=w.flooded.length
     const dam=w.edges.some(e=>e.setting==='closed'||e.setting==='half')
-    const total=w.cells.reduce((n,c)=>n+c.capacity,0)
+    const {capacity,liters}=w.buffer
     const rate=w.outflow>.05?displayLiters(w.outflow):'0'
     const rise=w.alert==='rising',flood=w.alert==='flood'
     const description=flood?'水漫出坑 · '+spill+' 格':rise?'水位将满':clear?'已通海':dam?'水闸拦水':'尚未通海'
@@ -28,7 +28,8 @@ export function waterReadout(parent:HTMLElement){
     if(title.textContent!==description)title.textContent=description
     amount.textContent='积水 '+displayLiters(w.stored)+' 升'
     if(hint.textContent!==message)hint.textContent=message
-    root.style.setProperty('--water',Math.min(100,100*w.stored/Math.max(1,total))+'%')
+    root.style.setProperty('--water',(capacity>0?100*liters/capacity:flood?100:0)+'%')
+    root.title=capacity>0?'连通坑道已蓄 '+displayLiters(liters)+' / '+displayLiters(capacity)+' 升':'积水会沿低地漫开'
     Object.assign(root.dataset,{alert:w.alert,connected:w.connected.length,stored:Math.round(w.stored),sea:Math.floor(w.sea),
       flooded:spill,outflow:rate,gates:w.edges.filter(e=>e.setting).length,bridges:v.bridges?.ids.length??0})
   }

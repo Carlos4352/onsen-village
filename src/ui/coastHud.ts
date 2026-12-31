@@ -416,7 +416,9 @@ export class CoastHud {
     const quote=tool==='bucket'&&hover?bucketPreview(v,hover):undefined;
     if(tool==='bucket'&&!walking){
       if(!v.source)detail='先用 1 挖出泉眼';
-      else if(quote?.intent==='fill')detail=quote.liters?'取泉水 '+displayLiters(quote.liters)+' 升':paused?'泉口待补水 · 空格恢复时间':'泉口正在补水';
+      else if(quote?.intent==='fill')detail=quote.temperatureC!==undefined?
+        '舀积水 '+displayLiters(quote.liters)+' 升 · '+quote.temperatureC.toFixed(1)+' ℃':
+        quote.liters?'取泉水 '+displayLiters(quote.liters)+' 升':paused?'泉口待补水 · 空格恢复时间':'泉口正在补水';
       else if(quote?.intent==='pour'&&hoverPool){
         const name=poolName(v,hoverPool);
         if(!quote.liters)detail=name+'已满 · '+(delivery&&field?'R 看'+poolName(v,delivery):'水留在桶里');

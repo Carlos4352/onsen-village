@@ -106,6 +106,22 @@ describe('shared-edge spring water',()=>{
     expect(w.snapshot().edges.every(e=>!e.setting)).toBe(true)
     balance(w.snapshot())
   })
+  it('meters the full upstream buffer before a dry channel fills and avoids moving puddles on unrelated edits',()=>{
+    const {water:w,holes,source,channel:[a,b],grid}=example()
+    w.terrain(holes,[source])
+    const total=holes.reduce((n,h)=>n+grid.cells[h.i].area*250,0)
+    const first=step(w)
+    expect(first.buffer.capacity).toBeCloseTo(total)
+    expect(first.buffer.liters).toBeCloseTo(32)
+    w.gate(passageKey(a,b));w.gate(passageKey(a,b));w.gate(passageKey(a,b))
+    expect(w.snapshot().buffer.capacity).toBeCloseTo(grid.cells[a].area*250)
+    const grass=grid.adjacent(grid.cells[a].id).find(t=>holes.every(h=>h.i!==t.i))!
+    expect(w.pour(grass.i,7,41)).toBe(true)
+    const before=w.snapshot().cells
+    w.terrain(holes,[source],[grid.station.i])
+    expect(w.snapshot().cells).toEqual(before)
+    balance(w.snapshot())
+  })
   it('counts displaced water, scoops partial buckets and conserves heat when the two springs meet',()=>{
     const {water:w,holes,source,channel:[a,b]}=example()
     w.terrain(holes.slice(0,2),[source,{...source,id:b,flowLPerTick:18,temperatureC:47}])

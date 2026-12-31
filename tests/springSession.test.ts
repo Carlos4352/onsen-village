@@ -123,6 +123,7 @@ it.each([1,7,183])('follows the visible rod from shallow to deep with the same s
   expect(game.view.source).toBeUndefined()
   expect(game.view.tick).toBe(0)
   expect(game.view.holes).toHaveLength(first.rocks.length+game.active.rocks.length)
+  expect(game.minerals.size).toBe(game.view.holes.length)
   expect(game.view.waterway!.sources.map(s=>s.temperatureC)).toEqual([41,47])
   expect(game.survey.points).toBe(0)
 })
@@ -151,7 +152,9 @@ it('can shovel ordinary dirt, retain the survey, backfill selectively, and take 
   const near=game.view.holes.find(h=>h.i!==source&&game.reachable(h.i))!
   expect(game.bucket(near.i,true).ok).toBe(true)
   expect(game.view.waterway?.stored).toBe(32)
+  expect(game.minerals.has(near.i)).toBe(true)
   expect(game.act('fill',near.i).ok).toBe(true)
+  expect(game.minerals.has(near.i)).toBe(false)
   expect(game.view.holes.some(h=>h.i===near.i)).toBe(false)
   expect(game.view.waterway?.stored).toBe(32)
   expect(game.view.holes).toHaveLength(game.active.total-1)

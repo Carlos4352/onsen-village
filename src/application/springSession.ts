@@ -66,7 +66,13 @@ export class SpringSession {
   }
   get bucketTemperature(){return this.temperature}
   get opened(){return this.state.shallow.stage==='flowing'}
-  get minerals(){return new Set(this.active.stage==='flowing'?[]:this.active.rocks.map(r=>r.id))}
+  get minerals(){
+    const ids=new Set<number>()
+    for(const s of [this.state.shallow,this.state.deep])if(s){
+      for(const r of s.rocks)if(s.stage!=='flowing'||this.cuts.has(r.id))ids.add(r.id)
+    }
+    return ids
+  }
   get caps(){return this.active.rocks.filter(r=>r.cap).sort((a,b)=>'松竹石'.indexOf(a.cap!)-'松竹石'.indexOf(b.cap!))}
   get goal():number|undefined {
     if(this.destination)return this.destination.id
@@ -200,13 +206,26 @@ export class SpringSession {
     this.scene={...this.scene,bucket:volume,waterway:this.works.water.snapshot()}
     return {ok:true,message:'舀起 '+displayLiters(water.liters)+' 升 · '+this.temperature.toFixed(1)+' ℃'}
   }
-  bridgePreview(ids:readonly number[]){return this.works.preview(ids)}
+  bridgePreview(ids:readonly number[]){
+    const next=this.works.preview(ids)
+    if(!next.ok)return next
+    const at=this.scene.grid.at(this.position)
+    if(at&&!bridgeFooting(this.scene.grid,next,at,this.position))
+      return {...next,ok:false,message:'先走到岸上，给脚下的桥身留出空间'}
+    if(this.stage!=='flowing'&&ids.some(id=>this.active.rocks.some(r=>r.id===id)))
+      return {...next,ok:false,message:'先探完这片碎石土再搭桥'}
+    return next
+  }
   construct(order:WorkOrder):SpringResult{
     if(!this.opened)return reject('先开出暖雾泉，再规划木桥和水闸')
     if(this.moving)return reject('请先站稳')
     if(this.mode==='map'&&order.remove)return reject('回到第一人称，走近后才能拆除')
     if(this.mode==='first'&&(!this.reachable(order.tile.i)||order.span?.some(id=>id!==order.tile.i)))
       return reject('请走近施工格，或用 M 俯视拖动铺桥')
+    if(order.tool==='bridge'&&!order.remove){
+      const next=this.bridgePreview(order.span??[order.tile.i])
+      if(!next.ok)return reject(next.message)
+    }
     if(order.remove&&order.tool==='bridge'){
       const unsafe=this.works.unsafeEdit(order.tile.i,this.scene.grid.at(this.position))
       if(unsafe)return reject(unsafe)

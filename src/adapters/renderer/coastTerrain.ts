@@ -83,7 +83,7 @@ export class CoastTerrain {
   }
   private rebuild(view:CoastView,clear?:ReadonlySet<number>,soil?:T.MeshStandardMaterial,deposit?:ReadonlySet<number>){
     this.clear();
-    if(view.grid.primal&&view.survey.length&&!view.source&&view.holes.length&&!soil){
+    if(view.grid.primal&&view.survey.length&&view.holes.length&&!soil){
       this.minerals??=new SpringSoil(view.grid,view.seed);
       deposit=new Set(view.survey.map(t=>t.i));
       soil=this.minerals.survey(view.survey,view.holes);

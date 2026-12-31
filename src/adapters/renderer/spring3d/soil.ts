@@ -202,11 +202,20 @@ export class SpringSoil {
     return this.update({shallow:{hotStone:area[0].i,stage:'dig',rocks,frontier:[...ids].filter(i=>!dug.has(i))}});
   }
 
-  update(view:SoilView):T.MeshStandardMaterial|undefined{
+  update(view:SoilView,retained?:ReadonlySet<number>):T.MeshStandardMaterial|undefined{
     const active=view.deep??view.shallow;
-    if(active.stage==='flowing'||!active.rocks.length)return;
+    // Keep the exposed mineral soil in both pits. Only the puzzle clues
+    // disappear when the vent opens. Backfill restores the original turf.
+    const rocks:RockView[]=active.stage==='flowing'?[]:[...active.rocks];
+    if(retained)for(const site of [view.shallow,view.deep]){
+      if(site?.stage!=='flowing')continue;
+      for(const r of site.rocks)if(retained.has(r.id))rocks.push({
+        id:r.id,warm:false,vent:false,broken:false,grooves:[],edges:[]
+      });
+    }
+    if(!rocks.length)return;
     const origin=bedKey(view);
-    const rocks=[...active.rocks].sort((a,b)=>a.id-b.id);
+    rocks.sort((a,b)=>a.id-b.id);
     const key=rocks.map(signature).join('|');
     if(this.atlas&&this.origin===origin&&this.last===key)return this.atlas.material;
     const bed=new Set([...rocks.map(r=>r.id),...active.frontier]);

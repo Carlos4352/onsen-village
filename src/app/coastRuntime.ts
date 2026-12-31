@@ -40,7 +40,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const store=new LocalSaveStore(heights?testSlot:seed===undefined?slot:slot+'-'+seed);
   const beginHeights=async()=>rehearsal?(await import('./coastMaintenanceScene')).maintenanceScene():
     new CoastSession(maintenanceConfig,testSeed);
-  let app:CoastSession,failed=false,legacy=false;
+  let app:CoastSession,failed=false,legacy=false,planOnLoad:number[]|undefined;
   if(terrain){
     const {terrainScene}=await import('./coastTerrainScene');
     app=terrainScene(coastConfig);
@@ -48,7 +48,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     let saved:CoastSave|null=null;
     try{saved=store.read<CoastSave>();}catch{failed=true;}
     if(saved){
-      try{app=CoastSession.restore(maintenanceConfig,saved);}
+      try{app=CoastSession.restore(maintenanceConfig,saved);planOnLoad=saved.channelPlan;}
       catch{failed=true;app=await beginHeights();}
     }else app=await beginHeights();
   }else if(preview==='first'){
@@ -63,6 +63,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const save=store.read<CoastSave>();
     if(!save&&!poleAware)legacy=[1,2].some(v=>localStorage.getItem('bor-onsen-coast-v'+v+(seed===undefined?'':'-'+seed))!==null);
     app=save?CoastSession.restore(coastConfig,save):new CoastSession(coastConfig,seed??randomSeed());
+    planOnLoad=save?.channelPlan;
   }catch{
     failed=true;
     app=new CoastSession(coastConfig,seed??randomSeed());
@@ -82,6 +83,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   let mode=app.setView(terrain||overview&&!app.inside?'map':preview?'first':startMode(opts));
   let guide:Waypoint|undefined;
   const works=new WaterTools(),sketch=new ChannelSketch();
+  sketch.restore(app.view,planOnLoad);
   const ground=()=>{
     const t=grid.at(app.position);
     return app.bathHeight??(t&&app.view.bridges&&bridgeDeck(app.view.bridges,t.i))??
@@ -191,7 +193,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       return false;
     }
     try{
-      store.write(app.save());
+      store.write({...app.save(),...sketch.save()});
       if(manual)hud.message('已保存 · 地图编号 '+app.view.seed);
       return true;
     }catch{
@@ -274,7 +276,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const transfer=a.tool==='bucket'&&!a.discard?bucketIntent(app.view,a.tile):undefined;
     const result=app.perform(a);
     if(result.ok){
-      if(a.tool==='dig'||a.tool==='build')sketch.trim(app.view);
+      if(sketch.next!==undefined)sketch.trim(app.view);
       let message=result.value;
       if(a.tool==='lamp'||a.tool==='move'||a.tool==='build')setGarden();
       if(a.tool!=='service'){
@@ -506,7 +508,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       // Native dialog cancellation must not consume the key that opens the menu.
       ev.preventDefault();
       if(pending||confirmTile||stroke.length||works.dragging||sketch.drawing)cancel();
-      else if(sketch.active){sketch.clear();sync();}
+      else if(sketch.active){sketch.clear();sync();save();}
       else if(garden?garden!=='idle':mode==='map'||tool!==fieldTool)setGarden();
       else menu();
       return;
@@ -631,7 +633,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     if(e.pointerId!==pointer)return;
     if(mode==='map'&&sketch.drawing&&e.button===0&&!hud.dialog.open){
       const dest=renderer.pick(e.clientX,e.clientY);
-      if(dest){sketch.drag(app.view,dest.tile);hud.message(sketch.commit(app.view));}
+      if(dest){sketch.drag(app.view,dest.tile);hud.message(sketch.commit(app.view));save();}
     }
     if(mode==='map'&&tool==='bridge'&&works.dragging&&e.button===0&&!hud.dialog.open){
       const dest=renderer.pick(e.clientX,e.clientY);

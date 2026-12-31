@@ -103,10 +103,14 @@ export async function startSpring(root:HTMLElement){
     if(game.stage==='choose'&&game.goal===undefined&&game.caps.some(r=>r.id===hover))return hover
     return game.goal
   }
+  function ground(){
+    const bed=game.minerals
+    renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey,bed),bed)
+  }
   let pending:Generator<void>|undefined
   function refresh(){
     sketch.trim(game.view)
-    renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey),game.minerals)
+    ground()
     pending=soil.prepare(game.survey)
     scenery.update(game.survey)
     hud.refresh(game,tool,speed)
@@ -130,7 +134,7 @@ export async function startSpring(root:HTMLElement){
     const order=works.order(game.view,target,tool,remove)
     works.cancel()
     const result=game.construct(order)
-    if(result.ok)renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey),game.minerals)
+    if(result.ok)ground()
     hud.refresh(game,tool,speed)
     hud.message(result.message,!result.ok)
   }
@@ -222,7 +226,8 @@ export async function startSpring(root:HTMLElement){
       return
     }
     if(cmd!=='work'&&cmd!=='exclude'&&cmd!=='fill')return
-    const type=cmd==='fill'||cmd==='exclude'?cmd:game.stage==='dig'||game.stage==='flowing'?'reveal':game.stage==='choose'?'mark':'open'
+    const outside=id!==undefined&&!game.active.rocks.some(r=>r.id===id)
+    const type=cmd==='fill'||cmd==='exclude'?cmd:outside||game.stage==='dig'||game.stage==='flowing'?'reveal':game.stage==='choose'?'mark':'open'
     const result=game.act(type,id)
     if(result.ok&&id!==undefined&&type!=='exclude'&&type!=='mark')renderer.action(game.tile(id),game.height(id),false)
     apply(result)
