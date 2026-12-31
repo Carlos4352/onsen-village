@@ -31,6 +31,8 @@ export interface WaterView {
   readonly connected:readonly number[]
   readonly alert:'none'|'rising'|'flood'
   readonly flooded:readonly number[]
+  /** The last simulated minute reduced the volume above ground level. */
+  readonly receding:boolean
   /** Connected pit volume, including empty capacity beyond the advancing front. */
   readonly buffer:{readonly liters:number;readonly capacity:number}
   readonly stored:number
@@ -94,6 +96,7 @@ export class Watercourse {
   private seeped=0
   private sea=0
   private outflow=0
+  private beforeSpill=0
 
   constructor(grid:IslandGrid,elevations:readonly number[]){
     if(!grid.primal)throw Error('水道需要潮见岛的对偶地块')
@@ -153,6 +156,7 @@ export class Watercourse {
   }
 
   private reconnect(){
+    this.beforeSpill=0
     const open=(id:number)=>cut(this.beds[id])&&!this.beds[id].blocked
     const valid=this.links.filter(({a,b})=>open(a)&&(b===undefined||open(b)))
     const keys=new Set(valid.map(e=>e.key))
@@ -259,6 +263,10 @@ export class Watercourse {
   step(surplusL?:number){
     this.flux.clear()
     this.outflow=0
+    // The extent can increase while a shallow sheet is already subsiding.
+    // Compare the actual excess, excluding all water safely inside pits.
+    this.beforeSpill=0
+    for(const b of this.wet)this.beforeSpill+=Math.max(0,b.volume-capacity(b))
     for(const s of this.sources){
       const amount=surplusL??s.flowLPerTick
       if(!amount)continue
@@ -292,10 +300,11 @@ export class Watercourse {
 
   snapshot():WaterView{
     const cells:WaterCell[]=[],currents:Current[]=[],flooded:number[]=[]
-    let stored=0,buffered=0,rising=false
+    let stored=0,buffered=0,excess=0,rising=false
     for(const b of this.wet){
       stored+=b.volume
       const cap=capacity(b)
+      excess+=Math.max(0,b.volume-cap)
       if(this.basins.has(b))buffered+=Math.min(b.volume,cap)
       if(onGrass(b)||b.volume>cap+.1)flooded.push(b.id)
       else if(this.basins.has(b)&&b.volume>=.82*cap)rising=true
@@ -308,7 +317,8 @@ export class Watercourse {
     const insufficient=this.connected.length<this.sources.length||
       this.outflow+.1<this.sources.reduce((n,s)=>n+s.flowLPerTick,0)
     const alert=flooded.length?'flood':rising&&insufficient?'rising':'none'
-    return {sources:this.sources,edges:this.edges,connected:this.connected,cells,currents,flooded,alert,stored,
+    const receding=flooded.length>0&&excess+.1<this.beforeSpill
+    return {sources:this.sources,edges:this.edges,connected:this.connected,cells,currents,flooded,receding,alert,stored,
       buffer:{liters:buffered,capacity:this.available},supplied:this.supplied,taken:this.taken,
       seeped:this.seeped,sea:this.sea,outflow:this.outflow}
   }

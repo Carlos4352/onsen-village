@@ -71,34 +71,39 @@ function coastEdge(v:CoastView,id:number){
   return mid(rim,mid(rim,standingPoint(q)))
 }
 
+async function openField(page:Page,backend:string,checkOutside=false){
+  const {key,readout,shot,enter,errors}=tools(page,backend,'field')
+  const hud=page.locator('.spring-field')
+  const check=(k:string,x:string|number)=>expect(hud).toHaveAttribute('data-'+k,String(x),{timeout:16000})
+  const walk=async()=>{
+    await key('r');await key('e');await paint(page);await check('moving','false')
+    await key('r');await paint(page);await check('reach','true')
+  }
+  await enter()
+  const view=new CoastSession(terraceConfig,1).view,xy=projection(page,view)
+  await check('mode','first')
+  for(let n=1;n<=9;n++){
+    await walk();await key('f');await check('count',n)
+    if(checkOutside&&n===1){
+      // Tip the standing view from uncovered P183 to ordinary P54 in front of it.
+      await page.mouse.move(680,382);await page.mouse.wheel(0,158);await paint(page)
+      await key('f');await check('count',1)
+      await expect(hud.locator('.sf-flash')).toContainText('探泉区外')
+      await shot('edge')
+      await key('b');await check('count',1)
+      await expect(hud.locator('.sf-flash')).toContainText('已填平')
+    }
+  }
+  await hud.locator('[data-evidence="暖土内 · 水痕连通"]').click()
+  await walk();await key('f');await key('Enter');await check('stage','opening')
+  for(let n=0;n<3;n++){await key('r');await key('f')}
+  await check('stage','flowing')
+  return {key,readout,shot,errors,hud,check,walk,view,xy}
+}
+
 for(const backend of ['webgpu','webgl2']){
   test(backend+' 探泉 · 整条沟线、原坑漫水、舀水回填、搭桥和贴边调闸',async({page})=>{
-    const {key,readout,shot,enter,errors}=tools(page,backend,'field')
-    const hud=page.locator('.spring-field')
-    const check=(k:string,x:string|number)=>expect(hud).toHaveAttribute('data-'+k,String(x),{timeout:16000})
-    const walk=async()=>{
-      await key('r');await key('e');await paint(page);await check('moving','false')
-      await key('r');await paint(page);await check('reach','true')
-    }
-    await enter()
-    const view=new CoastSession(terraceConfig,1).view,xy=projection(page,view)
-    await check('mode','first')
-    for(let n=1;n<=9;n++){
-      await walk();await key('f');await check('count',n)
-      if(n===1){
-        // Tip the standing view from uncovered P183 to ordinary P54 in front of it.
-        await page.mouse.move(680,382);await page.mouse.wheel(0,158);await paint(page)
-        await key('f');await check('count',1)
-        await expect(hud.locator('.sf-flash')).toContainText('探泉区外')
-        await shot('edge')
-        await key('b');await check('count',1)
-        await expect(hud.locator('.sf-flash')).toContainText('已填平')
-      }
-    }
-    await hud.locator('[data-evidence="暖土内 · 水痕连通"]').click()
-    await walk();await key('f');await key('Enter');await check('stage','opening')
-    for(let n=0;n<3;n++){await key('r');await key('f')}
-    await check('stage','flowing')
+    const {key,readout,shot,errors,hud,check,walk,view,xy}=await openField(page,backend,true)
     await expect(readout).toHaveAttribute('data-connected','0')
     await expect(readout).toHaveAttribute('data-sea','0')
     await expect.poll(async()=>Number(await readout.getAttribute('data-stored'))).toBeGreaterThanOrEqual(32)
@@ -187,6 +192,36 @@ for(const backend of ['webgpu','webgl2']){
     await key('m');await key('n');await key('Escape');await check('planned',0)
     await key('m');await key('h');await shot('bridge-ground');await key('h')
     await key('q');await check('tool','rod')
+    expect(errors).toEqual([])
+  })
+
+  test(backend+' 深泉 · 保留半挖的尺印，跟沟线开挖，再回去挖穿硬泥',async({page})=>{
+    const {key,check,walk,hud,errors,xy,shot}=await openField(page,backend)
+    await key('t');await page.getByRole('button',{name:/解锁寻龙尺/}).click()
+    await check('tool','rod')
+    await key('r');await page.keyboard.down('w')
+    try{await check('turn','locked')}finally{await page.keyboard.up('w')}
+    await key('f');await check('spring','deep')
+    await walk();await key('f')
+    await check('partial','true');await check('count',0)
+
+    await key('m');await key('n');await paint(page)
+    await drag(page,xy,[191,16])
+    await check('planned',2)
+    await key('m');await check('guide','channel')
+    await hud.getByRole('button',{name:/回探泉/}).click()
+    await check('guide','survey');await check('planned',2);await check('partial','true')
+    await key('n');await check('guide','channel')
+    for(const count of [1,0]){
+      await walk()
+      if(count===1)await shot('deep-guide')
+      await key('f')
+      await check('planned',count)
+      await check('count',0);await check('partial','true')
+    }
+    await check('guide','')
+    await walk();await key('f')
+    await check('partial','false');await check('count',1)
     expect(errors).toEqual([])
   })
 
