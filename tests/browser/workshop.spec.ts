@@ -1,11 +1,9 @@
-import {expect, test} from '@playwright/test'
-import {protectWorkshop} from '../../scripts/guard-workshop.mjs'
+import {expect, test} from './guarded'
 
 test.use({reducedMotion:'reduce'})
 type XY={x:number,y:number}
 
 for(const backend of ['auto','webgl2']) test(backend+' · 池畔手作，拖杯、蘸刷、转杵，按四张单交付',async({page,baseURL})=>{
-  await protectWorkshop(page)
   const errors:string[]=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error') errors.push(m.text())})

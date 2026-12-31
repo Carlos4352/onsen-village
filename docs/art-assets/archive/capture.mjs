@@ -1,18 +1,16 @@
-// Node 22: node docs/art-assets/archive/capture.mjs
+// Node 22: node scripts/test-browser.mjs --capture
 // Set CHROME_PATH to use a local Chromium browser instead of Playwright's.
-import {artPage,closeArtBrowser} from './guard.mjs'
+import {launchBrowser,artPage,closeArtBrowser} from './guard.mjs'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const sourceOnly = process.argv.includes('--source')
 const output = join(root, '本地交付', sourceOnly?'庭园源件':'低模图鉴源件')
-const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const entry = '/__garden_capture.html'
 const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
 <title>庭园模型采集</title><script type="module">
@@ -127,8 +125,13 @@ async function capture(id) {
   check(v > 0 && t > 0 && Number.isInteger(t), '空模型或三角面计数异常')
   const layers = [...new Set(meshes.map(o => o.userData.layer))]
   if (id === 'E01') check(['岸件','道路','入口','地面','池水','地表植被','庭园植栽','庭园陈设'].every(l => layers.includes(l)), '缺少主岛图层')
-  if (id === 'D08') check(source.root.userData.cells === 9 && layers.includes('地表植被') &&
-    meshes.find(m => m.userData.layer === '地面')?.geometry.attributes.position.count === 9 * 169, '草皮范围异常')
+  if (id === 'D08') check(source.root.userData.cells === 9 && layers.includes('地表植被'), '草皮范围异常')
+  if (/^D(?:08|09|1[0-3])$/.test(id)) {
+    const ground = meshes.find(m => m.userData.layer === '地面')
+    check(ground?.geometry.attributes.position.count === source.root.userData.cells * 169, '样本地面与截取格数不符')
+    check(layers.includes('坑沿与侧壁') === (id !== 'D08'), '样本坑壁分层异常')
+    check(new T.Box3().setFromObject(model).min.y >= -1.001, '截取边界不应产生海岸侧壁')
+  }
   if (id.startsWith('D') || id === 'E01') check(images.length >= 3, '贴图不完整')
 
   const canvas = renderer.domElement, aspect = canvas.width / canvas.height
@@ -217,10 +220,7 @@ let browser
 try {
   await mkdir(output, { recursive: true })
   await server.listen()
-  browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined),
-    headless: true, args: ['--enable-unsafe-swiftshader'],
-  })
+  browser = await launchBrowser()
   const page = await artPage(browser)
   const errors = []
   const loaded = new Map()

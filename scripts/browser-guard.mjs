@@ -1,0 +1,82 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const init = readFileSync(new URL('./pointer-guard.js', import.meta.url), 'utf8');
+const background = fileURLToPath(new URL('./test-background.py', import.meta.url));
+
+export function checkOptions(args, env) {
+  const unsafe = args.find(arg => /^(-c|--(?:config|headed|debug|ui|pause-on-error))/.test(arg));
+  const remote = ['PWDEBUG', 'PW_TEST_REUSE_CONTEXT', 'PW_TEST_CONNECT_WS_ENDPOINT',
+    'PW_TEST_CONNECT_HEADERS', 'PW_TEST_CONNECT_EXPOSE_NETWORK']
+    .find(key => env[key]);
+  if (unsafe || remote) throw Error('后台验收只支持本地无头模式，禁止 ' + (unsafe || remote));
+}
+
+export function assertBrowserIsolation() {
+  checkOptions(process.argv.slice(2), process.env);
+  if (process.platform !== 'win32') return;
+  // Check the inherited desktop in a child of the actual runner. An environment
+  // flag copied to a terminal on the input desktop is not proof of isolation.
+  if (!process.env.BOR_TEST_SESSION) throw Error('请通过 python -X utf8 scripts/test-background.py 运行后台验收');
+  execFileSync(process.env.BOR_TEST_PYTHON || 'python.exe', ['-X', 'utf8', background, '--verify'],
+    { windowsHide: true, stdio: ['ignore', 'ignore', 'inherit'] });
+}
+
+export function browserOptions() {
+  assertBrowserIsolation();
+  const channel = process.env.BROWSER_CHANNEL || (process.platform === 'win32' ? 'chrome' : undefined);
+  const shell = channel === 'headless-shell';
+  return {
+    headless: true,
+    channel: shell ? undefined : channel,
+    args: ['--enable-unsafe-swiftshader', ...(shell ? ['--use-angle=swiftshader', '--enable-unsafe-webgpu'] : [])],
+  };
+}
+
+// Called before handing a fresh context to a spec, an offline check or a capture.
+// A failed init script can be silent in Playwright, so verify its effects too.
+export async function protectContext(context) {
+  if (context.pages().length) throw Error('页面已打开，拒绝事后安装指针保护');
+  await context.addInitScript({ content: init });
+  const probe = await context.newPage();
+  try {
+    const safe = await probe.evaluate(async () => {
+      const guard = window.__ORCA_POINTER_GUARD__;
+      if (guard?.mode !== 'simulated' || !guard.intact()) return false;
+      const canvas = document.body.appendChild(document.createElement('canvas'));
+      const events = [];
+      document.addEventListener('pointerlockchange', () => events.push(document.pointerLockElement === canvas));
+      await canvas.requestPointerLock();
+      document.exitPointerLock();
+      await Promise.resolve();
+      return guard.intact() && document.pointerLockElement === null &&
+        events.length === 2 && events[0] && !events[1];
+    });
+    if (!safe) throw Error('空白页模拟指针锁自检失败，未打开测试页面');
+  } finally {
+    await probe.close();
+  }
+}
+
+// Standalone tools use the same launch policy and context setup as Playwright Test.
+export async function launchBrowser(extraArgs = []) {
+  const options = browserOptions();
+  const { chromium } = await import('@playwright/test');
+  if (process.env.CHROME_PATH) {
+    options.executablePath = process.env.CHROME_PATH;
+    delete options.channel;
+  }
+  return chromium.launch({ ...options, args: [...options.args, ...extraArgs] });
+}
+
+export async function guardedPage(browser, options = {}) {
+  const context = await browser.newContext({ screen: { width: 1366, height: 768 }, ...options });
+  try {
+    await protectContext(context);
+    return await context.newPage();
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
+}

@@ -3,6 +3,7 @@ import ctypes as c
 from ctypes import wintypes as w
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import uuid
@@ -14,17 +15,31 @@ import msvcrt
 
 user = c.WinDLL('user32', use_last_error=True)
 kernel = c.WinDLL('kernel32', use_last_error=True)
-user.CreateDesktopW.restype = user.GetThreadDesktop.restype = w.HANDLE
+user.CreateDesktopW.restype = user.GetThreadDesktop.restype = user.OpenInputDesktop.restype = w.HANDLE
 user.CloseDesktop.argtypes = [w.HANDLE]
 user.GetUserObjectInformationW.argtypes = [w.HANDLE, c.c_int, c.c_void_p, w.DWORD, c.POINTER(w.DWORD)]
 
 
-def desktop(tid):
+def desktop_name(handle):
     name, size = c.create_unicode_buffer(256), w.DWORD()
-    handle = user.GetThreadDesktop(tid)
     if handle and user.GetUserObjectInformationW(handle, 2, name, c.sizeof(name), c.byref(size)):
         return name.value
     return ''
+
+
+def verify(name):
+    here = desktop_name(user.GetThreadDesktop(kernel.GetCurrentThreadId()))
+    if not re.fullmatch(r'BORtest-[0-9a-f]{32}', name) or here != name:
+        raise SystemExit('后台桌面校验失败，已停止。')
+    # 只读输入桌面的名称，既不请求切换权限，也不操作指针。
+    active = user.OpenInputDesktop(0, False, 0x01)
+    try:
+        foreground = desktop_name(active)
+        if not foreground or foreground == here:
+            raise SystemExit('无法确认与输入桌面隔离，已停止。')
+    finally:
+        if active:
+            user.CloseDesktop(active)
 
 
 # subprocess.STARTUPINFO 缺少 lpDesktop，用 Win32 的完整结构把子进程放在独立桌面。
@@ -48,7 +63,7 @@ def isolated():
         raise c.WinError(c.get_last_error())
     proc = Process()
     try:
-        args = [sys.executable, '-u', str(script), '--inside', name, *sys.argv[1:]]
+        args = [sys.executable, '-X', 'utf8', '-u', str(script), '--inside', name, *sys.argv[1:]]
         command = c.create_unicode_buffer(subprocess.list2cmdline(args))
         read, write = os.pipe()
         with os.fdopen(read, 'rb') as output:
@@ -79,32 +94,18 @@ def isolated():
 
 def inside():
     name, args = sys.argv[2], sys.argv[3:]
-    if not name.startswith('BORtest-') or desktop(kernel.GetCurrentThreadId()) != name:
-        raise SystemExit('后台桌面校验失败，已停止。')
-    if any(arg.startswith(('--headed', '--debug', '--ui')) for arg in args):
-        raise SystemExit('后台验收只支持无头模式。')
+    verify(name)
     print('已确认独立后台桌面', name)
-    for key in ('PWDEBUG', 'PW_TEST_CONNECT_WS_ENDPOINT', 'PW_TEST_CONNECT_HEADERS'):
-        os.environ.pop(key, None)
-    os.environ.setdefault('BROWSER_CHANNEL', 'chrome')
     os.environ['BOR_TEST_SESSION'] = name
-    if args == ['--album']:
-        task = ['docs/gameplay/workshop-3d/check.mjs']
-    else:
-        task = ['node_modules/@playwright/test/cli.js', 'test', '--reporter=line', *args]
-    guard = Path.home() / '.codex' / 'pointer-guard' / 'run.cjs'
-    os.environ.pop('BOR_WORKSHOP_POINTER', None)
-    if guard.is_file():
-        task.insert(0, str(guard))
-    elif args == ['--album'] or (args[:1] == ['tests/browser/workshop.spec.ts']
-                                and all(a.startswith('--output=') for a in args[1:])):
-        # 这两个入口在打开内容前逐上下文安装、校验独立的模拟锁。未接入的测试仍停止。
-        os.environ['BOR_WORKSHOP_POINTER'] = 'simulated'
-    else:
-        raise SystemExit('未找到模拟指针保护入口，已停止浏览器验收。')
-    return subprocess.call(['node.exe', *task], stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr,
+    os.environ['BOR_TEST_PYTHON'] = sys.executable
+    os.environ['PYTHONIOENCODING'] = 'utf-8'
+    return subprocess.call(['node.exe', 'scripts/test-browser.mjs', *args],
+                           stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr,
                            creationflags=subprocess.CREATE_NO_WINDOW)
 
 
 if __name__ == '__main__':
-    sys.exit(inside() if sys.argv[1:2] == ['--inside'] else isolated())
+    if sys.argv[1:2] == ['--verify']:
+        verify(os.environ.get('BOR_TEST_SESSION', ''))
+    else:
+        sys.exit(inside() if sys.argv[1:2] == ['--inside'] else isolated())

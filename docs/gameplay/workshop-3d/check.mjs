@@ -1,19 +1,18 @@
-// 在仓库根目录运行 node docs/gameplay/workshop-3d/check.mjs，直接验收已生成的单文件。
+// 在仓库根目录运行 node scripts/test-browser.mjs --album，验收已生成的单文件。
 import assert from 'node:assert/strict'
-import { protectWorkshop } from '../../../scripts/guard-workshop.mjs'
 import { existsSync } from 'node:fs'
-import { chromium, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+import { assertBrowserIsolation, launchBrowser, guardedPage } from '../../../scripts/browser-guard.mjs'
 
+assertBrowserIsolation()
 const file = new URL('../../../本地交付/潮见岛手作图册.html', import.meta.url)
 if (!existsSync(file)) throw Error('找不到图册，请先运行 node docs/gameplay/workshop-3d/build.mjs')
-const channel = process.env.BROWSER_CHANNEL || (existsSync(chromium.executablePath()) ? 'chromium' : 'chrome')
-const browser = await chromium.launch({ channel, headless: true, args: ['--enable-unsafe-swiftshader'] })
+const browser = await launchBrowser()
 
 async function check(backend, query) {
-  console.log('检查', channel, backend)
+  console.log('检查', browser.version(), backend)
   const viewport = { width: 1366, height: 768 }
-  const p = await browser.newPage({ offline: true, screen: viewport, viewport, reducedMotion: 'reduce' })
-  await protectWorkshop(p)
+  const p = await guardedPage(browser, { offline: true, screen: viewport, viewport, reducedMotion: 'reduce' })
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -100,7 +99,7 @@ async function check(backend, query) {
   await p.reload()
   await enter()
   await stock(3, 3, 3, 0, 0, 0, 0)
-  await p.close()
+  await p.context().close()
   assert.deepEqual(errors, [])
   console.log(backend, '通过。4 张图、41 项清单、四工位点击、库存、退镜和刷新均已核对。')
 }

@@ -43,7 +43,9 @@ git status --short --branch
 
 本机 Windows 上，截图和浏览器测试一律在独立的后台桌面里运行。不要动用户鼠标、窗口、系统缩放和分辨率。只开 Chrome 的无头模式还不够，锁定指针的用例也要隔离。把这条规则带给参与测试的子代理。
 
-下面的 `scripts/test-background.py` 只用 Python 3 标准库。它创建一次性的后台桌面，检查运行位置，再在里面启动无头浏览器。没有切换到该桌面的操作。测试结束后释放桌面。Windows 优先用用户目录下的 `.codex/pointer-guard/run.cjs`。该文件缺失时，仅单测 `tests/browser/workshop.spec.ts` 或 `--album` 可使用随仓库提供的 `scripts/guard-workshop.mjs`。两种方式都会为临时浏览器上下文注入模拟指针锁，并在空白页验证。缺少保护或隔离失败时停止画面测试，不把模拟结果计为原生锁鼠验收。
+指针保护随仓库分发，无需个人目录脚本。运行 `npm run test:e2e` 会先构建再调用 [统一入口](scripts/test-browser.mjs)。Windows 自动进入 [后台桌面](scripts/test-background.py)，只需要 Python 3 标准库。启动器与测试进程都核对临时桌面名称，确认它与当前输入桌面不同。测试结束后释放桌面。禁止有窗口、交互调试、替换配置和连接已有浏览器。隔离检查或保护自检失败时停止，不能退回用户桌面。
+
+[公共保护](scripts/browser-guard.mjs) 在每个新上下文打开业务页面前注入 [模拟指针锁](scripts/pointer-guard.js)，先用空白页检查锁定、释放和事件。导航、子框架和新页继承保护。结果只覆盖游戏对模拟锁的响应，真实系统锁定留给独立测试机。纯 Node 单元测试无需打开浏览器，游戏包不加载这些脚本。
 
 
 ```powershell
@@ -58,7 +60,9 @@ python -X utf8 scripts/test-background.py
 npm.cmd run dev
 ```
 
-只测池畔手作可以用 `python -X utf8 scripts/test-background.py tests/browser/workshop.spec.ts`。图册生成后用 `python -X utf8 scripts/test-background.py --album` 断网复验。不同页面大小在浏览器内部模拟，虚拟屏幕固定为 1366×768。
+已经构建时可直接使用上面的 Python 命令。只测保护用 `python -X utf8 scripts/test-background.py tests/browser/pointer-guard.spec.ts`，只测池畔手作用 `python -X utf8 scripts/test-background.py tests/browser/workshop.spec.ts`。图册生成后用 `python -X utf8 scripts/test-background.py --album` 断网复验。美术工具统一用 [采集与复验入口](docs/art-assets/style-study.md#采集与烘焙)。默认虚拟屏幕为 1366×768。响应式测试只改变指定页面的虚拟尺寸。已安装 Playwright 的 Chromium 无头内核时，可设置 `$env:BROWSER_CHANNEL = 'headless-shell'` 使用软件渲染，不能据此评估硬件帧率。
+
+新增浏览器用例时从 `./guarded` 导入 `test`、`expect` 和页面类型，使用其 `page` 或 `context`。独立截图工具从 `scripts/browser-guard.mjs` 导入 `launchBrowser` 和 `guardedPage`，并在 `scripts/test-browser.mjs` 登记命令。不要在用例内启动浏览器或创建未受保护的上下文。
 
 手动工作流 `lockfile.yml` 生成名为 `npm-lock` 的制品并运行安装、测试和构建。用 `gh run download <运行编号> --name npm-lock --dir <空目录>` 取回，核对 package.json 后运行 npm ci。手动发布工作流 `pages.yml` 仅用于通过验收的版本。提交时按路径列出变动、测试结果及未覆盖的场景。
 
