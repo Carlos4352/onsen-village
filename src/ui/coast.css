@@ -291,3 +291,32 @@
   .co-game .co-tools button{width:min(8.7vw,54px)}
   .co-game .co-hint{max-width:94vw;white-space:normal;text-align:center}
 }
+
+/* The discovery notes share the business journal, away from the crosshair. */
+.co-game .co-guide:has(.co-survey [data-cap]){width:244px;max-width:42vw}
+.co-survey{display:grid;gap:4px;margin-top:10px;font-size:13px}
+.co-survey>span{font-size:12px;color:#764328;font-weight:600}
+.co-survey button{padding:6px 7px;background:#22534f;color:#fff6de;border-radius:8px;font-weight:600}
+.co-survey button kbd{color:#ffdc93;opacity:1;font-weight:700}
+.co-game .co-survey button:hover{background:#316d62;color:white}
+.co-game .co-survey button:focus-visible{outline-color:#964424}
+.co-survey button[data-cap]{display:grid;grid-template-columns:auto 1fr auto;gap:6px;
+  color:#203f3b;background:#ad8f5626;text-align:left;line-height:1.45;border:1px solid #8555322b}
+.co-survey [data-cap] span{font-size:12px;font-weight:500}
+.co-survey [data-cap] small{font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap}
+.co-survey [data-marked=true] small{color:#893a1e}
+.co-survey [data-excluded=true] b{text-decoration:line-through 2px}
+.co-game .co-survey [data-cap][aria-pressed=true]{background:#235650;color:#fff9da;border-color:#173c38}
+.co-survey [data-cap]:is(:hover,[aria-pressed=true]) small{color:#ffdf91}
+.co-level-line{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.co-pool-temp,.co-bucket small{color:#ade2d5;font-size:12px}
+.co-bucket:has(small:not([hidden])){display:grid;grid-template-columns:auto 1fr;row-gap:0}
+.co-bucket:has(small:not([hidden])) svg{grid-row:span 2}
+@media(max-width:1080px),(max-height:680px){
+  .co-game .co-guide:has(.co-survey [data-cap]){width:218px}
+  .co-survey{margin-top:6px;font-size:12px;gap:3px}
+  .co-survey button[data-cap]{gap:4px;padding:4px 5px}
+}
+@media(max-height:550px){
+  .co-game .co-guide:has(.co-survey:not([hidden])){max-height:calc(100dvh - 187px);overflow-y:auto;pointer-events:auto}
+}
