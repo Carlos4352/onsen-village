@@ -1,17 +1,18 @@
 import {expect,it} from 'vitest';
 import {CoastSession} from '../application/coastSession';
 import {terraceConfig} from '../content/load';
+import type {CoastView} from '../domain/coast';
 import {coastGrid} from '../domain/dualIsland';
 import {SpringField,type FieldAction} from '../domain/springDiscovery/field';
 import {Watercourse} from '../domain/watercourse';
-import {rodReading,springInspection,surveyNote,type SurveyState,type SurveyView} from './coastSurvey';
+import {poolSprings,rodReading,springInspection,surveyNote,type SurveyState} from './coastSurvey';
 
 const grid=coastGrid(1,terraceConfig.coast.grid);
 const shovel:SurveyState={active:true,channel:false,rod:false};
 const business={...shovel,active:false};
 
 function journey(){
-  const field=new SpringField(grid,{manualDrainage:true});
+  const field=new SpringField(grid,{manualDrainage:true,settlement:true});
   const view=()=>field.snapshot();
   const site=()=>view().deep??view().shallow;
   const act=(action:FieldAction)=>{
@@ -93,6 +94,7 @@ it('研究、持尺、探定、挖穿硬泥和辨赤晶有独立阶段，经营�
   const {act,view,open,probe,dig,uncover}=journey();
   open();
   expect(surveyNote(view(),business,true).controls).toContain('survey-research');
+  expect(surveyNote(view(),{...business,channel:true},true,undefined,2).resumeFromChannel).toBeFalsy();
   expect(surveyNote(view(),shovel,false)).toEqual({});
   act({type:'research'});
   expect(surveyNote(view(),business,true).controls).toContain('survey-rod');
@@ -109,11 +111,16 @@ it('研究、持尺、探定、挖穿硬泥和辨赤晶有独立阶段，经营�
   expect(active.controls).toContain('灰岩 · 高涌');
   expect(active.controls).not.toContain('暖土');
   expect(active.hint).toContain('N 跟沟线');
+  const id=view().deep!.rocks.find(r=>r.crystal&&!r.highJet)!.id;
+  act({type:'mark',id});
+  act({type:'confirm',id});
+  expect(surveyNote(view(),shovel,true).task?.help).toContain('涌水太低');
   for(const state of [business,{...business,channel:true}]){
     const note=surveyNote(view(),state,true);
     expect(note.task).toBeUndefined();
     expect(note.controls).toContain('survey-resume');
     expect(note.controls).not.toContain('survey-cap');
+    expect(note.resumeFromChannel).toBe(state.channel);
   }
   open();
   expect(surveyNote(view(),shovel,true)).toEqual({});
@@ -124,6 +131,7 @@ it('尺尖以玩家朝向为准，只有合拢才提示探定',()=>{
   expect(read(-.2).hint).toContain('左');
   expect(read(.2).hint).toContain('右');
   expect(read(0)).toMatchObject({action:'',count:'25%'});
+  expect(rodReading({bearing:0,strength:0,locked:false})).toMatchObject({action:'',count:'无感应'});
   expect(rodReading({bearing:0,strength:1,locked:true})).toMatchObject({action:'F 探定泉脉',count:'已合拢'});
 });
 
@@ -135,7 +143,7 @@ it('查看泉眼按实际落点分开显示源温、流量、坑中水温与可�
   const b=open();
   const legacy=new CoastSession(terraceConfig,1).view;
   expect(springInspection({...legacy,field:undefined,reserve:21,bucket:1}).text).toBe('可取 21 升 · 桶中 1 升');
-  const v:SurveyView={...legacy,field:view(),source:{i:a,j:0},bucket:0,reserve:0,
+  const v:CoastView={...legacy,field:view(),source:{i:a,j:0},bucket:0,reserve:0,
     waterway:{...new Watercourse(grid,[]).snapshot(),
       sources:[{id:a,temperatureC:41,flowLPerTick:32},{id:b,temperatureC:47,flowLPerTick:18}],
       cells:[{id:b,temperatureC:42.64,liters:4.2,capacity:100,floorY:-.5,levelY:-.47}]}};
@@ -145,4 +153,9 @@ it('查看泉眼按实际落点分开显示源温、流量、坑中水温与可�
   expect(deep.text).toContain('47 ℃ · 流量 18 升 / 分钟');
   expect(deep.text).toContain('坑中 4.2 升 · 42.6 ℃');
   expect(deep.text).toContain('可取 4.2 升');
+  expect(poolSprings(v,[{i:b,j:0}])).not.toContain('暖雾泉');
+  const joined=poolSprings(v,[{i:a,j:0},{i:b,j:0}]);
+  expect(joined).toContain('暖雾泉 · 源温 41 ℃');
+  expect(joined).toContain('赤晶泉 · 源温 47 ℃');
+  expect(poolSprings(legacy,[{i:a,j:0}])).toBe('');
 });
