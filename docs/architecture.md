@@ -2,7 +2,10 @@
 
 ## 当前入口与独立存档
 
-[潮见岛水务和经营](gameplay/water-supply.md)由 CoastSession 记录 project 指令。CoastTech 从成交和手动操作解锁，CoastSupply 接手已发现的泉眼，每步只结算一次井储和外溢。CoastVillage 管理商街、调汤、种植与来信。coastLand 在既有编号之后追加地块，重建双网格和桥闸，保留旧水量。界面以 CoastView 为准。存档按开局版本与 surveyMode 重放，容量在重放后校验，启用水务前另存备份。
+[潮见岛水务和经营](gameplay/water-supply.md)由 CoastSession 记录 project 指令。CoastTech 从成交和手动操作解锁，CoastSupply 接手已发现的泉眼，每步只结算一次井储和外溢。CoastVillage 管理商街、调汤、种植与来信。界面以 CoastView 为准。存档按开局版本与 surveyMode 重放，容量在重放后校验，启用水务前另存备份。
+
+- 水道可用 `Inlet.kind` 标明泉种。取水时 `Watercourse.take` 的 `parts` 给出各泉的实际升数，砌池时连同温度交给水务。供水快照中的 `migrationTemperatureC` 用于计算暂存水和新取井水的混温。取水预览和执行共用 `tapAt`、`wellDraw`。这些量由操作记录重建，无需增加存档字段。
+- `coastLand` 在既有编号后追加地块，重建双网格和桥闸，保留水量。坡道顶点按新格的轮廓重新关联，旧格编号与道路保持不变。购地和读档时，俯视镜头按新增地块更新平移范围，海岸定位与道路使用同一格内落脚点。
 
 [池畔手作](gameplay/workshop-3d/systems.md)用 `?preview=workshop` 进入。`app/main.ts` 只在这个入口加载 `workshopRuntime.ts`。玩家在潮见岛上走动，进工位换相机，场景和物件不换。试玩自己开一局，既不读写经营存档，也不改镜头偏好。独立美术图册复用相同的模型和规则，概念图只随图册交付。
 
@@ -225,7 +228,9 @@ docs/{experience,flows,architecture,art-direction}.md
 
 桌面 1080p 基线：常态 60 fps、低档 ≥30 fps；CPU 主线程 P95 <12 ms，GPU P95 <16 ms；首屏可交互 <8 s；JS 初始 gzip <2 MB（含 Three.js）；首场景显存目标 <512 MB。测试场景 8k tiles、100 灵客、2k 装饰实例、一池；两后端各跑 60 秒，记录设备/浏览器/分辨率。低档 DPR ≤1、关闭反射和软阴影、降低远景装饰，模拟 tick 不变。用 chunk mesh、实例化、LOD、视锥裁剪和显式 dispose 控预算。
 
-单测覆盖挖掘、池形、守恒与溢流、清洁、经济、距离、布局、存档回放和场景结算时点。Playwright 在生产构建执行真实键鼠操作。海岛验证半格木桶、双视角、双客接待、逐笔收费、清洁与读档。旧版独立验证 16 桶往返、远距拒绝、首单、清扫灵、引泉和读档。WebGPU 以画布实际配置为准，强制 WebGL 2 单独回归。性能指标属于后续压力测试目标。
+单测覆盖挖掘、池形、守恒与溢流、清洁、经济、距离、布局、存档回放和场景结算时点。Playwright 在隔离上下文中向生产构建发送页面输入，指针锁使用模拟器。海岛验证半格木桶、双视角、双客接待、逐笔收费、清洁与读档。旧版独立验证 16 桶往返、远距拒绝、首单、清扫灵、引泉和读档。WebGPU 以画布实际配置为准，强制 WebGL 2 单独回归。
+
+潮见岛用 [MossBatch](../src/adapters/renderer/coastMoss.ts) 按 B01 的网格部件合批，B12 独立按灵客编号着色。每帧从接待快照和前一刻的队位更新实例变换、光环与心愿挂点。站台随扩建和队列人数延长，返程与候客分列。队位和插值只用于显示，不写入存档。[负载用例](../tests/browser/coast-load.spec.ts)需单独开启，场景、测量口径和复验命令见[性能复验](gameplay/waterworks-handoff.md#性能复验)。
 
 GitHub Pages 采用 Vite 相对资源基址 `./`，使同一份 dist 能在本地预览和仓库子路径加载。通过手动工作流 pages.yml 执行安装、测试、构建和发布，再用公开 URL 验证两种后端和刷新恢复。
 

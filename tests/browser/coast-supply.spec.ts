@@ -1,7 +1,7 @@
 import {expect,test,type Page} from './guarded';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
-import {dualCoastKey,maintenanceKey} from '../../src/application/coastSession';
+import {dualCoastKey,maintenanceKey,type CoastSave} from '../../src/application/coastSession';
 
 const local=process.env.BOR_LOCAL_HTML==='1';
 const file=(name:string)=>pathToFileURL(resolve(name)).href;
@@ -102,6 +102,60 @@ for(const backend of ['auto','webgl2'])test('水务 '+backend+' · 首页选池�
   expect(errors).toEqual([]);
 });
 
+for(const backend of ['webgpu','webgl2'])test('管线改接 '+backend+' · 共用旧管、按差额结账、回收重铺与读档',async({page,context},info)=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await context.setOffline(true);
+  const game=page.locator('.co-game'),book=page.locator('.wu-book'),bar=page.locator('.wu-bar');
+  const key=(k:string)=>page.keyboard.press(k);
+  const tap=(id:string)=>book.locator('[data-book="'+id+'"]').click();
+  const cash=page.locator('.co-money');
+  const layouts=async()=>{
+    const save=await page.evaluate<CoastSave,string>(k=>JSON.parse(localStorage.getItem(k)!).payload,slot);
+    return save.actions.flatMap(({action:a})=>a.tool==='project'&&a.order.kind==='lay'?[a.order.plan.path]:[]);
+  };
+  await page.goto(file(local?'本地交付/海雾汤庭.html':'dist/onsen.html')+'?preview=supply&backend='+backend);
+  await expect(game).toHaveAttribute('data-bath','supply',{timeout:45000});
+  expect(await actual(page)).toBe(backend);
+  await key('p');await tap('plan');await key('Enter');
+  await expect(cash).toHaveText('226');
+  const [original]=await layouts();
+  expect(original).toHaveLength(10);
+  await tap('plan');
+  await expect(bar).toContainText('这条管道已经接通');
+  await expect(bar.locator('[data-book=confirm]')).toBeDisabled();
+  await page.mouse.move(653,366);await page.mouse.down();
+  await page.mouse.move(736,324,{steps:8});await page.mouse.up();
+  await expect(bar.locator('[data-book=confirm]')).toBeEnabled();
+  const quote=(await bar.innerText()).match(/(\d+) 格 · 新购泵 0 台、管 (\d+) 格\s+(\d+) 文/);
+  expect(quote).not.toBeNull();
+  const [length,extra,cost]=quote!.slice(1).map(Number);
+  expect(length).toBeGreaterThan(original.length);
+  expect(extra).toBe(length-original.length);
+  expect(cost).toBe(extra*8);
+  await page.screenshot({path:info.outputPath('replacement.png')});
+  await key('Enter');
+  await expect(game).toHaveAttribute('data-view','first');
+  await expect(cash).toHaveText(String(226-cost));
+  const routes=await layouts();
+  expect(routes).toHaveLength(2);
+  expect(routes[1]).toHaveLength(length);
+  await page.reload();
+  await expect(game).toHaveAttribute('data-pipes','1',{timeout:45000});
+  await key('p');
+  await expect(book).toContainText(length+' 格 · 阀门已关');
+  expect(await layouts()).toEqual(routes);
+  await tap('remove');
+  await expect(game).toHaveAttribute('data-pipes','0');
+  await tap('plan');
+  await expect(bar).toContainText(/10 格 · 新购泵 0 台、管 0 格\s+0 文/);
+  await key('Enter');
+  await expect(game).toHaveAttribute('data-pipes','1');
+  await expect(cash).toHaveText(String(226-cost));
+  expect((await layouts()).at(-1)).toEqual(original);
+  expect(errors).toEqual([]);
+});
+
 for(const backend of ['auto','webgl2'])test('经营分支 '+backend+' · 实际路段、柜面交易、采收和读档',async({page,context},info)=>{
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -127,6 +181,13 @@ for(const backend of ['auto','webgl2'])test('经营分支 '+backend+' · 实际�
   await go('tab-garden');await go('mk-buy:garden');
   await expect(cmd('mk-buy:bed3')).toBeDisabled();
   await shot('12-garden');
+  // Tile 18 has a wild bamboo and grass before the first bed moves there.
+  for(let i=0;i<18&&!await cmd('locate-18').count();i++)await go('mk-shift::0');
+  await cmd('locate-18').click();
+  await expect(game).toHaveAttribute('data-view','map');
+  await expect(page.locator('.co-toast')).toContainText('已定位到 18 格');
+  await shot('12-moved');
+  await key('b');
   await go('tab-herbs');await go('mk-buy:herbs');await go('mk-buy:sample');
   await shot('13-table');
   await go('tab-craft');await expect(book).toContainText('分香碟');
@@ -143,6 +204,7 @@ for(const backend of ['auto','webgl2'])test('经营分支 '+backend+' · 实际�
   await go('invite-mail');await shot('15-post');
   await go('tab-garden');await go('mk-harvest');await go('mk-buy:bed3');
   await expect(book).toContainText('第 3 畦');
+  await expect(cmd('locate-18')).toHaveText('查看田畦');
   await shot('16-harvest');
   await go('tab-tree');await expect(book).toContainText('✓ 首茬采收');
   await go('tab-garden');await book.getByRole('button',{name:'查看田畦'}).first().click();
