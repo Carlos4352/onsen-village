@@ -1,6 +1,6 @@
 import type {BrushContact} from '../application/coastBrush';
 import type {CoastTool,CoastView} from '../domain/coast';
-import type {CareOp,MaintenanceView} from '../domain/coastMaintenance';
+import type {CareOp,MaintenanceRules,MaintenanceView} from '../domain/coastMaintenance';
 
 type Pool=CoastView['pools'][number];
 export const careVerbs:Record<CareOp,string>={
@@ -38,7 +38,7 @@ export function careHelp(v:CoastView,p:Pool,paused:boolean):[string,string,strin
       if(!m.remaining)return ['03','池底已刷净','按 E 回梯旁，再按 F 上岸。关上排栓才能补水。'];
       const last=m.patches.find(s=>s.layers)!;
       return ['02',m.remaining===1?'最后一片 · '+last.label:'刷净 '+m.remaining+' 片污迹',
-        'R 对准，E 走近。按住左键横刷后松开，或按 F 辅助刷一笔。每片要刷两笔。'];
+        'R 对准，E 走近。按住左键横刷后松开，或按 F 辅助刷一笔。每片要刷 '+rules.strokesPerPatch+' 笔。'];
     }
     case 'filling':{
       if(!p.route)return ['03','接通车站','用 4 沿金点从站台铺到梯口。坡道可顺坡铺路。'];
@@ -53,12 +53,12 @@ export function careHelp(v:CoastView,p:Pool,paused:boolean):[string,string,strin
   }
 }
 
-export function careTip(p:Pool,tool:CoastTool,contact:BrushContact|undefined,error?:string){
+export function careTip(p:Pool,rules:MaintenanceRules,tool:CoastTool,contact:BrushContact|undefined,error?:string){
   const m=p.maintenance!;
   if(tool!=='brush')return;
   if(m.inside&&m.remaining){
     const s=m.patches.find(a=>a.id===contact?.id);
-    return {hint:s&&!error?s.label+' · 剩 '+s.layers+' 笔　/　左键拖刷 12 厘米，保持 0.35 秒':
+    return {hint:s&&!error?s.label+' · 剩 '+s.layers+' 笔　/　左键拖刷 '+Math.round(rules.minStrokeM*100)+' 厘米，保持 '+rules.minStrokeS+' 秒':
       (contact?.error??(s?error:undefined)??'按 R 看下一片污迹，E 走到刷洗位置')+'　·　Shift + E 回梯旁',
       action:s&&!error?'F 辅助一笔':'Shift + F 提前上岸'};
   }

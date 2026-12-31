@@ -153,8 +153,8 @@
 | 视角 `icon.eye` | 海岛 | 已接入 | V 切换按钮 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L138](../../src/ui/coastHud.ts#L138) | 项目源码 |
 | 菜单 `icon.menu` | 海岛 | 已接入 | 打开手记 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L113](../../src/ui/coastHud.ts#L113) | 项目源码 |
 | 关闭 `icon.close` | 海岛 | 已接入 | 手记右上角 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L135](../../src/ui/coastHud.ts#L135) | 项目源码 |
-| 暂停 `icon.pause` | 海岛 | 已接入 | 运行中显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L335](../../src/ui/coastHud.ts#L335) | 项目源码 |
-| 继续 `icon.play` | 海岛 | 已接入 | 暂停后显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L335](../../src/ui/coastHud.ts#L335) | 项目源码 |
+| 暂停 `icon.pause` | 海岛 | 已接入 | 运行中显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L336](../../src/ui/coastHud.ts#L336) | 项目源码 |
+| 继续 `icon.play` | 海岛 | 已接入 | 暂停后显示 | [coastIcons.ts](../../src/ui/coastIcons.ts) · [coastHud.ts L336](../../src/ui/coastHud.ts#L336) | 项目源码 |
 
 ## 制作源与导出
 

@@ -203,6 +203,7 @@ export class CoastHud {
   stroke(progress?:number,active=false){
     const el=this.get('.co-brush-meter');
     if(progress===undefined){if(!el.hidden)el.hidden=true;return;}
+    if(el.hidden)this.get('.co-toast').hidden=true;
     el.hidden=false;el.dataset.state=!active?'miss':progress>=1?'ready':'press';
     this.get('.co-brush-meter i').style.width=Math.round(progress*100)+'%';
     this.set('.co-brush-meter span',!active?'离开污迹，松开重试':progress>=1?'松开刷子':'沿石面拖刷');
@@ -447,7 +448,7 @@ export class CoastHud {
         height?(height>terraceStepM?'高地':'中地')+' +'+height.toFixed(2)+' 米':'低地 0 米';
       detail=overview?level+' · '+v.grid.cell(hover).area.toFixed(2)+' ㎡'+(hole?' · '+hole.hint:''):level+' · '+detail;
     }
-    const tip=field&&p&&m&&!walking?careTip(p,tool,state.contact,state.reachError):undefined;
+    const tip=field&&p&&m&&v.maintenance&&!walking?careTip(p,v.maintenance,tool,state.contact,state.reachError):undefined;
     if(tip)detail=tip.hint;
     if(walking)detail='正在绕行走近 · E、WASD 或转头取消';
     const verbs={dig:'挖掘',brush:'清理',build:'砌池',bucket:quote?.liters?quote.intent==='fill'?'打水':'倒水':'',

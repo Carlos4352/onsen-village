@@ -85,6 +85,7 @@ for(const backend of ['auto','webgl2'])test(backend+' · 高差试玩从红牌�
     for(const dx of [16,-16,16,-16,16,-16,0])await page.mouse.move(683+dx,384,{steps:3});
     await page.waitForTimeout(390);
     await expect(page.locator('.co-brush-meter')).toHaveAttribute('data-state','ready');
+    await expect(page.locator('.co-toast')).toBeHidden();
     if(show)await snap('04-pressure');
     await page.mouse.up();
   };

@@ -33,7 +33,7 @@ export class BathCare {
     if(this.inside)return '店主还在池中，先沿梯上岸';
     if(this.unwashed)return '污迹还没刷净，不能补水';
     if(this.drainOpen)return '排栓还开着，不能补水';
-    if(!this.inletOpen)return '进水已关，先用 8 号工具开进水';
+    if(!this.inletOpen)return '进水已关，按 8 到梯前继续检修';
   }
   red(actual:number){return actual>=this.rules.stopDirt;}
   private openError(bath:BathState,c:BathConditions){
