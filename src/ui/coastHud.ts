@@ -3,8 +3,7 @@ import {poolName,previewTitles,type CoastMode,type GardenMode,type Waypoint,type
 import {mapRestriction,type CoastSession} from '../application/coastSession';
 import {CoastActivity} from './coastActivity';
 import type {RodSignal} from '../domain/springDiscovery/field';
-import {rodReading,springInspection,surveyHelp,surveyNote,temperature,
-  type SurveyPool as Pool,type SurveyState,type SurveyView} from './coastSurvey';
+import {poolSprings,rodReading,springInspection,springName,surveyHelp,surveyNote,temperature,type SurveyState} from './coastSurvey';
 import {gap,sub} from '../domain/quadGrid';
 import {baseY,rampAt,terraceStepM} from '../domain/coastElevation';
 import {waterReadout} from './waterReadout';
@@ -33,10 +32,11 @@ const labels:Record<CoastTool,[string,string]>={
   gate:['水闸','对准沟边装闸，再点调开度 · Shift + F 拆闸'],
   brush:['刷洗','灵客出浴后点池子清理'],
 };
+type Pool=CoastView['pools'][number];
 interface State {
   survey?:SurveyState;
   sketch:boolean;planned:number;workHint?:string;contact?:BrushContact;tool:CoastTool;mode:CoastMode;reachError?:string;speed:number;paused:boolean;
-  decoration:DecorationId;turn:number;garden?:GardenMode;stroke:Tile[];facility?:ReturnType<CoastSession['inspect']> & {tile?:Tile};
+  decoration:DecorationId;turn:number;garden?:GardenMode;stroke:Tile[];facility?:ReturnType<CoastSession['inspect']>;
   focus?:Tile;hover?:Tile;walking:boolean;overlay:GridOverlay;road?:ReturnType<typeof roadWork>;guide?:Waypoint;
 }
 type Projection=(p:Vec2,y?:number)=>{x:number;y:number}|undefined;
@@ -60,6 +60,7 @@ function instruction(v:CoastView,p:Pool|undefined,editing:boolean,paused:boolean
     return hot?['01','挖到泉脉了',hot.hint.split(' · ').at(-1)!]:
       ['01','寻找泉眼','用铲子挖金色区域。土层烫手，说明泉眼就在邻格。'];
   }
+  if(!p&&v.field)return ['02','砌第一座汤池','按 2 选砌池，对准泉眼按 F。泉池会自行蓄水。远处砌池可用 3 提水。'];
   if(!p)return ['02','砌第一座汤池','用砌池工具点泉眼，或在别处挖两铲、砌池，再提桶运水。'];
   if(!p.candidates.length)return ['02','拓宽入口','梯前要留一格同高的平地。沿这一层挖开邻格，再砌池扩岸。'];
   if(!p.door)return ['03','清理梯口','入口前有坑或装饰。用拆填恢复平地，或选择另一侧。'];
@@ -259,16 +260,24 @@ export class CoastHud {
     const label=this.get('.co-action');
     if(label.hidden!==!reading.action)label.hidden=!reading.action;
   }
-  showFacility(v:SurveyView,target:NonNullable<State['facility']>){
+  showFacility(v:CoastView,target:NonNullable<State['facility']>){
     this.get('.co-book').hidden=true;
     this.get('.co-facility').hidden=false;
-    const item=target.kind==='item',p:Pool|undefined=target.kind==='pool'?target.pool:undefined;
-    const spring=target.kind==='spring'?springInspection(v,target.tile):undefined;
-    this.set('.co-facility h3',item?decorations[target.item.decoration][0]:p?poolName(v,p):spring!.name);
-    this.set('.co-facility p',item?'先选择工具，回到现场后对准装饰确认。':p?
-      displayLiters(p.volume)+' / '+p.capacity+' 升 · '+(p.maintenance?signText(p.maintenance)+' · 积垢 '+dirtText(p.maintenance.actual):
-        '水质 '+Math.floor(p.quality))+(v.field&&p.volume&&p.temperatureC!==undefined?' · '+temperature(p.temperatureC):'')+
-        ' · '+(p.waitReason??status[p.status]):spring!.text);
+    const item=target.kind==='item',p=target.kind==='pool'?target.pool:undefined;
+    if(target.kind==='spring'){
+      const {name,text}=springInspection(v,target.tile);
+      this.set('.co-facility h3',name);
+      this.set('.co-facility p',text);
+    }else if(item){
+      this.set('.co-facility h3',decorations[target.item.decoration][0]);
+      this.set('.co-facility p','先选择工具，回到现场后对准装饰确认。');
+    }else if(p){
+      this.set('.co-facility h3',poolName(v,p));
+      this.set('.co-facility p',displayLiters(p.volume)+' / '+p.capacity+' 升 · '+
+        (p.maintenance?signText(p.maintenance)+' · 积垢 '+dirtText(p.maintenance.actual):'水质 '+Math.floor(p.quality))+
+        (v.field&&p.volume&&p.temperatureC!==undefined?' · '+temperature(p.temperatureC):'')+
+        ' · '+(p.waitReason??status[p.status])+poolSprings(v,p.shape.cells));
+    }
     this.get('[data-equip=bucket]').hidden=item;
     this.get('[data-equip=brush]').hidden=!p||!p.maintenance&&(!!p.bathing||!(p.dirty||p.waste));
     this.get('[data-equip=move]').hidden=this.get('[data-equip=erase]').hidden=!item;
@@ -304,7 +313,7 @@ export class CoastHud {
       if(xy){node.style.left=xy.x+'px';node.style.top=xy.y+'px';}
     }
   }
-  update(v:SurveyView,state:State){
+  update(v:CoastView,state:State){
     this.report(v);
     const {tool,mode,speed,paused,hover,focus,walking,garden,stroke,facility}=state;
     const field=mode!=='map';
@@ -333,7 +342,7 @@ export class CoastHud {
     const selected=tool==='road'?road?.pool??pool(focus):
       delivery&&(walking||!hoverPool)?delivery:hoverPool??plan?.pool??pool(focus);
     if(selected)this.currentPool=selected.id;
-    const p:Pool|undefined=v.pools.find(q=>q.maintenance?.inside)??v.pools.find(q=>q.id===this.currentPool)??v.pools.at(-1);
+    const p=v.pools.find(q=>q.maintenance?.inside)??v.pools.find(q=>q.id===this.currentPool)??v.pools.at(-1);
     const m=p?.maintenance;
     if(v.maintenance)this.root.dataset.basin=m?.inside?p?.volume?'water':'floor':'shore';
     const [number,title,text]=instruction(v,p,editing,paused);
@@ -533,7 +542,7 @@ export class CoastHud {
     this.root.dataset.planned=String(state.planned);
     if((state.sketch||tool==='dig'&&state.planned)&&state.workHint&&!walking)detail=state.workHint;
     if(!walking&&survey?.hint)detail=survey.hint;
-    else if(state.survey?.channel&&state.planned&&!walking&&field&&tool==='dig')detail+=' · N 切回探泉';
+    else if(survey?.resumeFromChannel&&state.planned&&!walking&&field&&tool==='dig')detail+=' · N 切回探泉';
     this.set('.co-hint',detail);
     this.signal(state.survey?.signal);
     for(const btn of this.toolbar){
@@ -553,7 +562,7 @@ export class CoastHud {
       if(v.field){
         if(!field)for(const source of v.waterway?.sources??[]){
           const cell=v.grid.cells[source.id];
-          this.mark('co-source',source.id===v.field.deep?.source?'赤晶泉':'暖雾泉',cell.center,baseY(v,cell.id)+.78);
+          this.mark('co-source',springName(v,source.id),cell.center,baseY(v,cell.id)+.78);
         }
       }else if(!v.source&&!field){
         const anchor=v.survey.map(t=>v.grid.cell(t)).sort((a,b)=>a.center.z-b.center.z)[0];

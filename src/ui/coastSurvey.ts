@@ -2,6 +2,7 @@ import type {CoastView} from '../domain/coast';
 import {bucketPreview,displayLiters} from '../domain/coastWater';
 import type {FieldView,RockView,RodSignal,SpringView} from '../domain/springDiscovery/field';
 import type {Tile} from '../domain/types';
+import type {Inlet} from '../domain/watercourse';
 
 export interface SurveyState {
   active:boolean;
@@ -11,9 +12,6 @@ export interface SurveyState {
   nearStone?:boolean;
   signal?:RodSignal;
 }
-
-export type SurveyView=CoastView & {readonly field?:FieldView;readonly bucketTemperatureC?:number};
-export type SurveyPool=CoastView['pools'][number] & {readonly temperatureC?:number};
 
 export const surveyHelp='在草间找成簇的小热石，靠近后用 1 拿铲、F 揭土。沿白碎石找齐三盖。按 Tab 选盖，R 对准，E 走近，F 插签，X 划掉或恢复，Enter 确认。定眼后再挖三铲开泉。泉上砌池会自行注水，远池可用桶送水。按 Y 花 1 点研究寻龙尺，Q 换尺或铲，双尺合拢时 F 探定深泉。地面有沟线时用 N 切换跟线和探泉。';
 
@@ -25,9 +23,12 @@ interface Note {
   action?:string;
   hideGuide?:boolean;
   reading?:boolean;
+  resumeFromChannel?:boolean;
 }
 
 export function rodReading(signal?:RodSignal){
+  if(signal&&!signal.locked&&signal.strength===0)
+    return {count:'无感应',hint:'未探到泉脉 · 先清出一片平地',action:''};
   const locked=signal?.locked;
   const turn=!signal?'顺着尺尖走':Math.abs(signal.bearing)<.15?'尺尖向前 · 继续走':signal.bearing>0?'向右转，再往前走':'向左转，再往前走';
   return {
@@ -70,18 +71,18 @@ export function surveyNote(field:FieldView,state:SurveyState|undefined,first:boo
   if(!first){
     if(field.shallow.stage==='flowing')return {};
     return {task:{chapter:'俯视',count:'45°',title:'先回现场探泉',
-      help:'按 M 回到第一人称，用 1 拿铲。'+(hiddenStone?'在草间找成簇的小热石。':'沿灰白碎石继续揭土。')},hideGuide:true};
+      help:'按 M 回到第一人称，用 1 拿铲。'+(hiddenStone?'在草间找成簇的赭色小热石。':'沿灰白碎石继续揭土。')},hideGuide:true};
   }
   if(site.stage==='flowing'){
     if(deep)return {};
-    if(!field.unlocked)return field.points?{controls:'<button type="button" data-act="survey-research"><kbd>Y</kbd>研究寻龙尺 · 花 1 点</button>'}:{};
+    if(!field.unlocked)return field.points?{controls:'<button type="button" data-act="survey-research" title="花 1 点研究点解锁并拿起寻龙尺"><kbd>Y</kbd>研究寻龙尺 · 1 点</button>'}:{};
     if(!state?.rod)return {controls:rodButton(false)};
-    return {task:{chapter:'深泉手记',count:'探测中',title:'跟着寻龙尺走',help:'深泉藏在更深的土层里。转身看尺尖，双尺合拢时按 F 探定。'},
+    return {task:{chapter:'深泉手记',count:'探测中',title:'跟着寻龙尺走',help:'顺着尺尖走。双尺合拢时按 F，留下深泉的尺印。'},
       controls:rodButton(true),reading:true,hideGuide:true};
   }
   if(!state?.active||state.channel){
     const controls='<button type="button" data-act="survey-resume"><kbd>'+(state?.channel?'N':'1')+'</kbd>继续探泉</button>';
-    if(deep)return {controls};
+    if(deep)return {controls,resumeFromChannel:state?.channel};
     return {task:{chapter,count:'01 / 04',title:'寻找泉眼',help:hiddenStone?
       '按 1 拿铲，在草间找成簇的小热石。':'按 1 拿铲，回到已经揭开的岩面。'},controls,hideGuide:hiddenStone};
   }
@@ -90,7 +91,7 @@ export function surveyNote(field:FieldView,state:SurveyState|undefined,first:boo
   if(site.stage==='dig'){
     const count=site.rocks.length+' / '+site.total;
     if(hiddenStone)return {
-      task:{chapter,count,title:'寻找泉眼',help:'留意草间成簇的小热石。靠近后对准按 F 揭土，开出浅泉再接待第一位灵客。'},
+      task:{chapter,count,title:'寻找泉眼',help:'在草间找成簇的赭色小热石。靠近后对准按 F 揭土。'},
       hint:state.nearStone?'热石 · 按 F 揭开草皮':'WASD 走动 · 在草间找小热石',
       action:state.nearStone?'F 揭土':undefined,hideGuide:true,
     };
@@ -106,9 +107,11 @@ export function surveyNote(field:FieldView,state:SurveyState|undefined,first:boo
   if(site.stage==='choose'){
     const selected=state.selected??(here?.cap?here.id:site.marked);
     const title=marked?'确认'+marked+'盖':'辨认三块岩盖';
-    const rule=deep?'找有赤晶、涌水又高的岩盖。':'找暖土内的岩盖，水痕要一路连到气孔。';
-    const help=marked?'按 Enter 定眼。确认前可以换签。':site.contradiction!==undefined?
-      (site.rocks.find(r=>r.id===site.contradiction)?.broken?'刚才的水痕中断了。':'再对照两条线索。')+rule:rule;
+    const rule=deep?'找长着赤晶、涌水又高的岩盖。':'选暖土内、水痕通往气孔的岩盖。';
+    const conflict=site.rocks.find(r=>r.id===site.contradiction);
+    const reason=!conflict?'':deep?(conflict.crystal?'刚才那块涌水太低。':'刚才那块没有赤晶。'):
+      conflict.broken?'刚才的水痕中断了。':'刚才那块在暖土外。';
+    const help=marked?'按 Enter 定眼。确认前可以换签。':reason+rule;
     const verb=here?.id===site.marked&&marked?'收签':marked?'换签':'插签';
     const keys=marked?'Enter 定眼 · Tab 换盖':'Tab 选盖 · R 对准 · E 走近';
     const exclude=selected!==undefined&&site.excluded.includes(selected)?'恢复':'排除';
@@ -122,20 +125,30 @@ export function surveyNote(field:FieldView,state:SurveyState|undefined,first:boo
 }
 
 export const temperature=(value?:number)=>value===undefined?'':Number(value.toFixed(1))+' ℃';
+export const springName=(v:CoastView,id:number)=>id===v.field?.deep?.source?'赤晶泉':'暖雾泉';
+const sourceReading=(s:Inlet)=>'源温 '+temperature(s.temperatureC)+' · 流量 '+displayLiters(s.flowLPerTick)+' 升 / 分钟';
 
-export function springInspection(v:SurveyView,tile?:Tile){
+/** A lined bath takes inspection priority over the source beneath it.
+ * Retain each source reading even after joining two baths. */
+export function poolSprings(v:CoastView,cells:readonly Tile[]){
+  if(!v.field||!v.waterway)return '';
+  return v.waterway.sources.filter(s=>cells.some(t=>t.i===s.id))
+    .map(s=>'。'+springName(v,s.id)+' · '+sourceReading(s)).join('');
+}
+
+export function springInspection(v:CoastView,tile?:Tile){
   const bucket='桶中 '+displayLiters(v.bucket)+' 升';
   if(!v.field)return {name:'泉眼',text:'可取 '+displayLiters(v.reserve)+' 升 · '+bucket};
   const target=tile??v.source;
   const source=v.waterway?.sources.find(s=>s.id===target?.i);
   if(!source||!target)return {name:'泉眼',text:bucket};
-  const name=source.id===v.field.deep?.source?'赤晶泉':'暖雾泉';
-  const pool:SurveyPool|undefined=v.pools.find(p=>p.shape.cells.some(c=>c.i===source.id));
+  const name=springName(v,source.id);
+  const pool=v.pools.find(p=>p.shape.cells.some(c=>c.i===source.id));
   const cell=v.waterway?.cells.find(c=>c.id===source.id);
   const amount=pool?.volume??cell?.liters??0;
   const temp=temperature(pool?pool.temperatureC:cell?.temperatureC);
   const stored=(pool?'池中 ':'坑中 ')+displayLiters(amount)+' 升'+(amount&&temp?' · '+temp:'');
   const quote=bucketPreview(v,target);
   const take=quote?.intent==='fill'&&quote.liters?' · 可取 '+displayLiters(quote.liters)+' 升':'';
-  return {name,text:'源温 '+temperature(source.temperatureC)+' · 流量 '+displayLiters(source.flowLPerTick)+' 升 / 分钟。'+stored+' · '+bucket+take};
+  return {name,text:sourceReading(source)+'。'+stored+' · '+bucket+take};
 }
