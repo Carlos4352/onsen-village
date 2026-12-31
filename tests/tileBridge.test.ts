@@ -1,13 +1,14 @@
 import {expect,it} from 'vitest';
 import {terraceConfig} from '../src/content/load';
 import {coastGrid} from '../src/domain/dualIsland';
-import {bridgeDeck,bridgePlace,bridgePlan,bridgeRemove,type BridgeSiteAt} from '../src/domain/tileBridge';
+import {gap,sideStarts} from '../src/domain/quadGrid';
+import {bridgeDeck,bridgeGate,bridgePlace,bridgePlan,bridgeRemove,type BridgeSiteAt} from '../src/domain/tileBridge';
 
 const grid=coastGrid(7,terraceConfig.coast.grid);
 const middle=grid.cells.find(q=>!q.fan!.boundary&&grid.adjacent(q.id).length>=4)!;
 const [a,b,c,d]=grid.adjacent(middle.id).map(t=>t.i),m=middle.id.i;
-const gap=new Set([m]);
-const site:BridgeSiteAt=id=>({kind:gap.has(id)?'gap':'land',y:.8});
+const holes=new Set([m]);
+const site:BridgeSiteAt=id=>({kind:holes.has(id)?'gap':'land',y:.8});
 
 it('从任意格逐段铺桥，两侧着岸后开通。拐角和多支共边各只留一个出口',()=>{
   const first=bridgePlace(grid,[],[m],site);
@@ -21,7 +22,9 @@ it('从任意格逐段铺桥，两侧着岸后开通。拐角和多支共边各�
   expect(turn.complete).toBe(true);
   expect(bridgeDeck(turn,m)).toBeCloseTo(.89);
   const crossing=bridgePlace(grid,turn.ids,[m,c,d,c],site);
-  expect(crossing.tiles.find(t=>t.id===m)).toMatchObject({kind:'span',links:[a,b,c,d]});
+  const center=crossing.tiles.find(t=>t.id===m)!;
+  expect(center.kind).toBe('span');
+  expect(center.links.slice().sort()).toEqual([a,b,c,d].sort());
   expect(crossing.ids).toHaveLength(5);
   expect(first.ids).toEqual([m]);
 });
@@ -74,4 +77,18 @@ it('失败的整笔和预览不改变旧桥，可单独提示越界、受阻和�
   const different=bridgePlan(grid,[m,a],stepped);
   expect(different.tiles.every(t=>!t.links.length)).toBe(true);
   expect(bridgePlan(grid,[m],()=>({kind:'land',y:NaN})).ok).toBe(false);
+  expect(plan.rejected?.[0].y).toBeCloseTo(.89);
+});
+
+it('只拦截海岸过窄的那条共边，同一格仍能从宽边接桥',()=>{
+  const coast=grid.cells.filter(q=>q.fan?.boundary).map(q=>{
+    const edges=sideStarts(q).filter(i=>q.sides[i]).map(i=>({id:q.sides[i]!.i,width:gap(...bridgeGate(q,i))}));
+    return {id:q.id.i,narrow:edges.find(t=>t.width<.5),wide:edges.find(t=>t.width>.5)};
+  }).find(t=>t.narrow&&t.wide)!;
+  const site:BridgeSiteAt=id=>({kind:id===coast.id?'gap':'land',y:0});
+  const blocked=bridgePlace(grid,[],[coast.id,coast.narrow!.id],site);
+  expect(blocked.ok).toBe(false);
+  expect(blocked.message).toContain('太窄');
+  expect(bridgePlace(grid,[],[coast.id,coast.wide!.id],site).ok).toBe(true);
+  expect(bridgePlan(grid,[coast.id,coast.narrow!.id],site).tiles.every(t=>!t.links.length)).toBe(true);
 });

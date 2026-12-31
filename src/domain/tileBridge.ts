@@ -1,4 +1,4 @@
-import type {IslandGrid} from './quadGrid';
+import {crossing,gap,offset,sideStarts,sub,type GridCell,type IslandGrid} from './quadGrid';
 
 /** y is the elevation of the intact terrain, in metres, even after digging. */
 export interface BridgeSite {
@@ -29,11 +29,25 @@ export interface BridgePlan {
   readonly complete:boolean;
   /** Failed preview locations. A failed edit retains the previous plan. */
   readonly invalid:readonly number[];
+  readonly rejected?:readonly {id:number;y:number}[];
 }
 
 const sortIds=(ids:readonly number[])=>[...new Set(ids)].sort((a,b)=>a-b);
 const sameLevel=(a:BridgeSite,b:BridgeSite)=>Math.abs(a.y-b.y)<1e-5;
 const deckLift=.09;
+
+/** Shared, unoriented socket width. The two C–M segments are trimmed
+ * independently, so the ends agree even when M is off centre. */
+export function bridgeGate(q:GridCell,side:number,road=false){
+  const n=q.sides.length,next=(side+1)%n;
+  const end=q.sides[side]===q.sides[next]?(next+1)%n:next;
+  const at=crossing(q,side);
+  const tip=(i:number)=>{
+    const p=q.points[i],length=gap(at,p);
+    return offset(at,sub(p,at),Math.min(road?.30:.46,length*.8)/length);
+  };
+  return [tip(side),tip(end)] as const;
+}
 
 /** A water crossing needs distinct landings touching the same run of spans.
  * Stop at each landing so an adjacent finished bridge cannot complete a stub. */
@@ -73,11 +87,15 @@ export function bridgePlan(grid:IslandGrid,ids:readonly number[],site:BridgeSite
   const parts=new Map<number,BridgeTile>();
   for(const [id,s] of sites){
     const links:number[]=[],roads:number[]=[];
-    // A dual edge is usually two segments. adjacent() deduplicates them.
-    for(const {i} of grid.adjacent(grid.cells[id].id)){
+    const q=grid.cells[id];
+    for(const side of sideStarts(q)){
+      const i=q.sides[side]?.i;
+      if(i===undefined)continue;
       const other=sites.get(i);
       if(other){
-        if(sameLevel(s,other))links.push(i);
+        // A few clipped coastline cells share a sliver. Test the actual
+        // crossing, never exclude an entire coastal parcel or gate site.
+        if(sameLevel(s,other)&&gap(...bridgeGate(q,side))>=.50)links.push(i);
       }else if(s.kind==='land'){
         const exit=site(i);
         if(exit.road&&exit.kind==='land'&&sameLevel(s,exit))roads.push(i);
@@ -95,11 +113,29 @@ export function bridgePlan(grid:IslandGrid,ids:readonly number[],site:BridgeSite
 /** A click and a whole grid.stroke() are both single, atomic edits. */
 export function bridgePlace(grid:IslandGrid,ids:readonly number[],add:readonly number[],site:BridgeSiteAt):BridgePlan {
   const next=bridgePlan(grid,[...ids,...add],site);
-  const reject=(message:string,invalid:readonly number[])=>({...bridgePlan(grid,ids,site),ok:false,message,invalid});
+  const reject=(message:string,invalid:readonly number[]):BridgePlan=>{
+    const rejected=invalid.flatMap(id=>{
+      if(!grid.cells[id])return [];
+      const y=site(id).y+deckLift;
+      return Number.isFinite(y)?[{id,y}]:[];
+    });
+    return {...bridgePlan(grid,ids,site),ok:false,message,invalid,rejected};
+  };
   if(!next.ok)return reject(next.message,next.invalid);
   if(!add.length)return reject('请先选择要架桥的地格。',[]);
-  const heights=new Set(add.map(id=>site(id).y));
-  if(Math.max(...heights)-Math.min(...heights)>=1e-5)return reject('桥面需要等高，请在同一层铺桥。',sortIds(add));
+  const tiles=new Map(next.tiles.map(t=>[t.id,t]));
+  const level=tiles.get(add[0])!.y;
+  if(add.some(id=>Math.abs(tiles.get(id)!.y-level)>=1e-5))return reject('桥面需要等高，请在同一层铺桥。',sortIds(add));
+  for(const [index,id] of add.entries()){
+    const tile=tiles.get(id)!;
+    for(const {i} of grid.adjacent(grid.cells[id].id)){
+      const other=tiles.get(i);
+      if(!other||tile.links.includes(i)||tile.kind==='end'&&other.kind==='end')continue;
+      if(tile.links.length&&i!==add[index-1]&&i!==add[index+1])continue;
+      if(Math.abs(tile.y-other.y)>=1e-5)return reject('桥面需要等高，请在同一层铺桥。',[id]);
+      return reject('这条共边太窄，请从相邻的宽边接桥。',[id,i]);
+    }
+  }
   return next;
 }
 
