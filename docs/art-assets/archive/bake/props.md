@@ -8,8 +8,7 @@
 
 ```powershell
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P docs/art-assets/archive/bake/props_bake.py -- B03 B04 G03 G04 G05
-$guard = Join-Path $HOME '.codex/pointer-guard/run.cjs'
-node $guard docs/art-assets/archive/bake/props_review.mjs
+node scripts/test-browser.mjs --props
 ```
 
 - 输入在 `本地交付/庭园源件/`。B03 和 B04 的原始高模分别另存于 `art-source/lamp-high.glb` 与 `art-source/desk-high.glb`。G03–G05 来自庭园源件。只读高模，B03 不预乘游戏中的 0.71。游戏目录中的 `lamp-lod1.glb` 与 `desk-lod1.glb` 已是烘焙成品。

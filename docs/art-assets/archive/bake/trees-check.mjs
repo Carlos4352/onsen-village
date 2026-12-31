@@ -4,8 +4,7 @@ import {writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {buildSync} from 'esbuild';
-import {artPage,closeArtBrowser,closeArtContext} from '../guard.mjs';
-import {chromium} from 'playwright';
+import {launchBrowser,artPage,closeArtBrowser,closeArtContext} from '../guard.mjs';
 import {Vector3 as V} from 'three';
 import {ids,source,output,evidence,read} from './trees-io.mjs';
 
@@ -69,8 +68,7 @@ const entry=fileURLToPath(new URL('./trees-view.js',import.meta.url));
 const js=buildSync({bundle:true,entryPoints:[entry],write:false,format:'iife',minify:true,logLevel:'error'}).outputFiles[0].text;
 const html=join(evidence,'trees-proof.html');
 writeFileSync(html,'<!doctype html><meta charset="utf-8"><script>'+js.replace(/<\/script/gi,'<\\/script')+'</script>');
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,channel:process.env.CHROME_PATH?undefined:'chrome',
-  headless:true,args:['--enable-unsafe-swiftshader']});
+const browser=await launchBrowser();
 try {
   for(const gl of (args.includes('--preview')?[false]:[false,true])){
     const page=await artPage(browser);

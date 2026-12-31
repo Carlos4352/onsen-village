@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './guarded';
 
 async function walkUntil(page: Page, keys: string[], stop: (metres: number) => boolean) {
   for (const key of keys) await page.keyboard.down(key);

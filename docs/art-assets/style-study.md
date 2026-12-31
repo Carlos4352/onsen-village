@@ -204,11 +204,10 @@ E01 导出 284 格地表、56 件布置和 22 格道路，排除外海、角色�
 
 ### 采集与烘焙
 
-本机 Windows 的自动化采集通过已安装的指针保护入口运行，保留子进程环境。浏览器使用独立临时上下文，先确认空白页的模拟保护完整，结束后释放并关闭。若环境缺少保护，先配置相应隔离环境。Node 烘焙脚本和 Blender 后台命令不打开游戏页面。
+自动化采集使用[仓库的指针保护入口](../../AI_WORKFLOW.md#验证命令)。Windows 自动创建独立后台桌面。浏览器使用独立临时上下文，先确认空白页的模拟保护完整，结束后释放并关闭。隔离或保护失败时停止。Node 烘焙脚本和 Blender 后台命令不打开游戏页面。
 
 ```powershell
-$guard = Join-Path $HOME '.codex/pointer-guard/run.cjs'
-node $guard docs/art-assets/archive/capture.mjs --source
+node scripts/test-browser.mjs --capture --source
 node docs/art-assets/archive/bake/meadow.mjs
 node docs/art-assets/archive/bake/trees.mjs
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P docs/art-assets/archive/bake/props_bake.py -- B03 B04 G03 G04 G05
@@ -222,7 +221,7 @@ node --experimental-strip-types docs/art-assets/sync.ts
 ### 打包与归档
 
 ```powershell
-node $guard docs/art-assets/archive/capture.mjs
+node scripts/test-browser.mjs --capture
 node docs/art-assets/archive/pack-bakes.mjs
 node docs/art-assets/pack-study.mjs
 npm.cmd run build:offline
@@ -242,5 +241,5 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P docs/art
 ### 复验入口
 
 - `npm.cmd run typecheck`、`npm.cmd test` 和 `npm.cmd run build`。几何边界见[坑壁测试](../../tests/coast-terrain.test.ts)、[共边与拆路](../../src/adapters/renderer/coastVerge.test.ts)和[烘焙文件测试](../../tests/coast-assets.test.ts)。
-- 需要做同机位抽检时，按上面的保护方式调用 `node $guard docs/art-assets/archive/bake/trees-check.mjs`、`node $guard docs/art-assets/archive/bake/props_review.mjs` 或 `node $guard docs/art-assets/archive/bake/furniture-preview.mjs G07 --gpu`，只检查变动组。
+- 需要做同机位抽检时，按上面的保护方式调用 `node scripts/test-browser.mjs --trees`、`node scripts/test-browser.mjs --props` 或 `node scripts/test-browser.mjs --furniture G07 --gpu`，只检查变动组。
 - 两个渲染后端分别核对草图案、土壁弧线、道路和摆件。在模拟锁下，超出视口的相对转头应通过测试环境传递等值位移。真实系统锁定另在独立测试机验证。对照版本时用游戏文件和图鉴中 SHA-256 前 12 位匹配。

@@ -1,18 +1,16 @@
-// Node 22: node docs/art-assets/archive/capture.mjs
+// Node 22: node scripts/test-browser.mjs --capture
 // Set CHROME_PATH to use a local Chromium browser instead of Playwright's.
-import {artPage,closeArtBrowser} from './guard.mjs'
+import {launchBrowser,artPage,closeArtBrowser} from './guard.mjs'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const sourceOnly = process.argv.includes('--source')
 const output = join(root, '本地交付', sourceOnly?'庭园源件':'低模图鉴源件')
-const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 const entry = '/__garden_capture.html'
 const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">
 <title>庭园模型采集</title><script type="module">
@@ -217,10 +215,7 @@ let browser
 try {
   await mkdir(output, { recursive: true })
   await server.listen()
-  browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || (existsSync(chrome) ? chrome : undefined),
-    headless: true, args: ['--enable-unsafe-swiftshader'],
-  })
+  browser = await launchBrowser()
   const page = await artPage(browser)
   const errors = []
   const loaded = new Map()

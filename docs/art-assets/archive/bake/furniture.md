@@ -5,18 +5,16 @@
 从项目根目录运行下面的命令。脚本使用 Node 22.15 或更新版本，沿用项目中的 Three.js、MikkTSpace、Playwright 与本机 Chrome。其他 Chromium 路径可通过 `CHROME_PATH` 指定。
 
 ```powershell
-$guard = Join-Path $HOME '.codex/pointer-guard/run.cjs'
-node $guard docs/art-assets/archive/capture.mjs --source
+node scripts/test-browser.mjs --capture --source
 node docs/art-assets/archive/bake/furniture.mjs
-node $guard docs/art-assets/archive/bake/furniture-preview.mjs
+node scripts/test-browser.mjs --furniture
 ```
 
 指定编号可以只做一个物件。同机位检查默认用 WebGL 2，可加 `--gpu` 切换到 WebGPU。
 
 ```powershell
-$guard = Join-Path $HOME '.codex/pointer-guard/run.cjs'
 node docs/art-assets/archive/bake/furniture.mjs G07
-node $guard docs/art-assets/archive/bake/furniture-preview.mjs G07 --gpu
+node scripts/test-browser.mjs --furniture G07 --gpu
 ```
 
 高模取自 `本地交付/庭园源件/G06.glb` 至 `G10.glb`。工具读取已经展开到本地坐标的 GLB。源件重新排列、拆分或合并后，应重新核对每个投射组对应的实体。默认输出为 `本地交付/低模烘焙/G06.glb` 至 `G10.glb`，只覆盖所选成品及其 `furniture/` 辅助文件。安装到游戏由上层工具处理。
