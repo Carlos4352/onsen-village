@@ -1,7 +1,6 @@
 import {IslandWorks,bridgeCrossing,type WorkOrder} from './islandWorks';
 import { Terrain } from './terrain';
-import {CoastSurvey} from './coastSurvey';
-import type {FieldAction,RodSignal} from './springDiscovery/field';
+import {CoastSurvey,type FieldAction,type RodSignal} from './coastSurvey';
 import {BathCare,type CareOp,type BathConditions} from './coastMaintenance';
 import {planBathAccess,type BathAccess} from './coastWashFloor';
 import {CoastWater,bucketCapacity,discardReason,type CoastBath} from './coastWater';
@@ -19,7 +18,6 @@ import {coastGrid} from './dualIsland';
 import {baseY,canCross,islandRelief,rampAt,type Ramp} from './coastElevation';
 import {DualGrid,type DualState,type DualTile} from './dualGrid';
 import {entrances,fitBanks,type Landing} from './quadFit';
-
 export const tools = ['dig','build','bucket','road','erase','entry','lamp','brush','bridge','gate'] as const;
 export {bucketIntent,bucketPreview} from './coastWater';
 export type CoastTool = typeof tools[number];
@@ -158,7 +156,7 @@ export class Coast {
   }
   inDeposit(id:number){return this.survey?.inDeposit(id)??false;}
   signal(position:Vec2,yaw:number):RodSignal|undefined {
-    return this.survey?.field.signal(position,yaw);
+    return this.survey?.signal(position,yaw);
   }
   private isSource(t:Tile){
     return this.survey?this.survey.sources.some(s=>s.id===t.i):!!this.source&&same(t,this.source);
@@ -231,7 +229,7 @@ export class Coast {
   private changed(tile?:Tile) {
     if(tile)this.updateBeds();
     for(const p of this.pools)if(!this.guests.uses(p.bath.id))this.connects(p);
-    this.survey?.field.refreshSite();
+    this.survey?.refreshSite();
     this.revision++;
     if(tile)this.edits.set(key(tile),tile);
   }

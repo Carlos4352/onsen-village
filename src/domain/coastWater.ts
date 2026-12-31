@@ -36,8 +36,8 @@ function deposit(bath:CoastBath,liters:number,quality:number,temperatureC?:numbe
   return moved;
 }
 
-/** Two independently metered spring outlets. A draw from the well never diverts
- * the pool's steady flow. Only actual recharge counts as newly drawn water. */
+/** Existing journals have a separate rechargeable well. Survey journals
+ * meter each vent and draw only from an actual pit or lined source bath. */
 export class CoastWater {
   private bucket=0;
   private temperature?:number;
@@ -99,7 +99,7 @@ export class CoastWater {
       case 'fill': {
         const needed=drawable(this.bucket,this.capacity,this.reserve);
         if(!needed)return err('泉口正在回水，稍等片刻');
-        this.reserve-=needed;this.bucket+=needed;
+        this.reserve-=needed;this.bucket+=needed;this.bucketQuality=this.quality;
         return ok('取水 '+displayLiters(needed)+' 升 · 桶中 '+displayLiters(this.bucket)+' 升');
       }
       case 'pour': {
