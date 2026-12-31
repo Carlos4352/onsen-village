@@ -38,10 +38,10 @@ export class WorksRenderer {
     this.root.add(this.pins,this.springs,this.water.root,this.bridges.root,this.gates.root)
   }
 
-  update(v:CoastView,time:number,hint?:WorksPreview){
+  update(v:CoastView,time:number,hint?:WorksPreview,map=false){
     const {waterway:w,grid,bridges}=v
     if(!w||!bridges)return
-    this.water.tick(w,time)
+    this.water.tick(w,time,map)
     const marks=hint?.marks??[]
     const tag=marks.join(',')
     if(tag!==this.marks){

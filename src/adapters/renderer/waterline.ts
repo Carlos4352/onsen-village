@@ -7,14 +7,13 @@ import {tideY} from './duoShore'
 import {point,shift,Shapes} from './spring3d/shapes'
 
 type V=T.Vector3
-type Wake={a:V;b:V;phase:number;rate:number;width:number}
+type Wake={a:V;b:V;phase:number;rate:number;width:number;mapEnd?:V}
 
 export const waterY=(c:WaterCell)=>c.levelY-turfDrop+(c.capacity?.005:.012)
 const mix=(a:Vec2,b:Vec2,t:number)=>offset(a,sub(b,a),t)
 const ripple=(p:Vec2)=>Math.sin(p.x*12+Math.sin(p.z*7))*Math.sin(p.z*15+p.x*3)
 const mint=new T.Color(0x9ce4c8),lagoon=new T.Color(0x289fa8),shallow=new T.Color(0x59cdbd)
 const glass=new T.Color(0x8bded2),grass=new T.Color(0x3e918b)
-const sample=new T.Color()
 
 /** All cells share a translucent batch. Extend a wet edge to its real
  * neighbour. At the edge of a thin puddle, fade out in irregular lobes. */
@@ -26,36 +25,81 @@ function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[])
     positions.push(p.x,y,p.z)
     colors.push(tint.r,tint.g,tint.b,alpha)
   }
-  for(const c of w.cells){
-    const q=grid.cells[c.id],center=standingPoint(q),rim=outline(c.id),y=waterY(c)
+  // Match all owners at a corner, including the third and fourth parcel.
+  // Averaging just the next side made a bright triangular crack at a bend.
+  type Sample={p:Vec2;h:number;color:T.Color;a:number}
+  type Join={y:number;sum:number;owners:number;ink:T.Color;a:number;land:boolean;dry:boolean}
+  const seams=new Map<number,Join[]>()
+  const plots=w.cells.map(c=>{
+    const q=grid.cells[c.id],center=standingPoint(q),y=waterY(c)
     const depth=c.levelY-c.floorY,pit=c.capacity>0
     const penetration=clamp(depth/.004,0,1)
-    const tint=pit?sample.lerpColors(shallow,lagoon,clamp(depth/.34,0,1)):sample.lerpColors(grass,glass,penetration*.68)
-    const opacity=pit?.62+.24*clamp(depth/.21,0,1):.38+.36*penetration
-    const interior=new T.Color().copy(tint)
-    const boundary=rim.map((p,i)=>{
-      const next=rim[(i+1)%rim.length]
-      const side=grid.sideAt(q.id,mid(p,next))
+    const tint=pit?new T.Color().lerpColors(shallow,lagoon,clamp(depth/.34,0,1)):
+      new T.Color().lerpColors(grass,glass,penetration*.68)
+    const opacity=pit?.62+.24*clamp(depth/.21,0,1):.31+.38*penetration
+    // Below the grass follow the soil bevel. Above it use the same grid
+    // boundary on both banks so a flooded lip leaves no green hairline.
+    const over=!pit||c.liters>=c.capacity-.5
+    const rim=over?q.points:outline(c.id)
+    const edges=rim.map((v,i)=>{
+      const end=rim[(i+1)%rim.length]
+      const side=over?i:grid.sideAt(q.id,mid(v,end))
       const other=q.sides[side]
-      return other&&wet.get(other.i)
-    })
-    const ring=rim.map((v,i)=>{
-      const n=boundary[i]??boundary[(i+rim.length-1)%rim.length]
-      const waving=ripple(v)
-      const reach=pit||n?1:clamp(.48+penetration*.42+.128*waving,.36,.99)
-      const p=mix(center,v,reach)
+      const n=other&&wet.get(other.i)
       const shared=n&&Math.abs(waterY(n)-y)<.16
-      const h=shared?(waterY(n!)+y)*.5:y
-      const color=interior.clone().lerp(mint,(n?.075:.31)+.07*waving)
-      return {p,h,color,a:n||pit?opacity:opacity*.14}
+      const steps=over?Math.max(1,Math.ceil(gap(v,end)/.12)):1
+      return {v,end,shared,steps}
     })
-    for(let i=0;i<ring.length;i++){
-      const a=ring[i],b=ring[(i+1)%ring.length]
-      vertex(center,y,interior,opacity)
-      vertex(b.p,b.h,b.color,b.a)
-      vertex(a.p,a.h,a.color,a.a)
-      if(!pit||boundary[i]||gap(a.p,b.p)<.06)continue
-      // Separated foam scallops, never a glowing perimeter.
+    const ring=edges.flatMap(({v,end,shared,steps},i)=>{
+      const prev=edges[(i+edges.length-1)%edges.length]
+      return Array.from({length:steps},(_,s)=>{
+        const p=s?mix(v,end,s/steps):v
+        const id=Math.round(p.x*1e5)*1e7+Math.round(p.z*1e5)
+        let owners=seams.get(id)
+        if(!owners)seams.set(id,owners=[])
+        let join=owners.find(j=>Math.abs(j.y-y)<.16)
+        if(!join){
+          join={y,sum:0,owners:0,ink:new T.Color(0),a:0,land:false,dry:false}
+          owners.push(join)
+        }
+        join.sum+=y
+        join.ink.add(tint)
+        join.a+=opacity
+        join.owners++
+        if(!pit){
+          join.land=true
+          if(!shared||!s&&!prev.shared)join.dry=true
+        }
+        return {p,join,shared}
+      })
+    })
+    return {center,y,pit,penetration,tint,opacity,ring}
+  })
+  function put(v:Sample){vertex(v.p,v.h,v.color,v.a)}
+  for(const {center,y,pit,penetration,tint,opacity,ring} of plots){
+    const outer=ring.map(({p,join:j,shared})=>{
+      const wave=ripple(p),bank=j.owners===1
+      const pull=!pit&&bank&&!shared?clamp(.61+penetration*.31+.114*wave,.45,.99):1
+      const color=j.ink.clone().multiplyScalar(1/j.owners)
+      color.lerp(mint,clamp((bank&&pit?.27:.05)+.07*wave,0,.36))
+      return {p:pull===1?p:mix(center,p,pull),h:j.sum/j.owners,color,
+        a:j.dry&&!pit?0:j.a/j.owners,bank}
+    })
+    const edge=pit?undefined:outer.map(({p,h,bank})=>{
+      const wave=ripple(p)
+      return {p:mix(center,p,.77+.06*wave),h:y+(h-y)*.8,
+        color:tint.clone().lerp(mint,bank?.27+.14*wave:.09+.06*wave),a:opacity*(bank?.74:.96)}
+    })
+    for(let i=0;i<outer.length;i++){
+      const k=(i+1)%outer.length,a=outer[i],b=outer[k]
+      vertex(center,y,tint,opacity)
+      if(edge){
+        const u=edge[i],v=edge[k]
+        put(v);put(u)
+        put(u);put(v);put(a)
+        put(a);put(v);put(b)
+      }else{put(b);put(a)}
+      if(!pit||ring[i].shared||!a.bank||!b.bank||gap(a.p,b.p)<.065)continue
       const r=ripple(mid(a.p,b.p))
       if(r<-.22)continue
       const u=mix(center,mix(a.p,b.p,.05),.964),v=mix(center,mix(a.p,b.p,.66+r*.2),.966)
@@ -64,13 +108,15 @@ function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[])
     }
   }
 
+  const main=new Map<number,number>()
+  for(const c of w.currents)main.set(c.from,Math.max(main.get(c.from)??0,c.liters))
   for(const {from,to,liters,edge} of w.currents){
     const src=wet.get(from),dst=to!==undefined?wet.get(to):undefined
     if(!src||liters<.075||to!==undefined&&!dst)continue
     const p=standingPoint(grid.cells[from]),a=point(p,waterY(src)+.011)
     const cross=edge.points[1],towards=sub(cross,p)
     const b=dst?point(standingPoint(grid.cells[dst.id]),waterY(dst)+.011):
-      point(offset(cross,towards,.55),tideY+.014)
+      point(offset(cross,towards,.55),Math.min(a.y,tideY+.014))
     const rate=.22+.62*clamp(liters/19,0,1),width=.047+.094*clamp(liters/20,0,1)
     const m=point(cross,(a.y+b.y)*.5)
     if(!dst||Math.abs(a.y-b.y)>.16){
@@ -82,7 +128,10 @@ function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[])
       vertex(s,s.y,mint,.75);vertex(t,t.y,mint,.74);vertex(r,r.y,glass,.85)
     }
     const phase=((from*7+(to??0)*11)%17)/17
-    wakes.push({a,b:m,phase,rate,width})
+    // The overview needs one legible moving crest per parcel. A branch
+    // remains visible on foot, and the mouth always shows its real outflow.
+    const mapEnd=!dst||liters>=.4&&liters===main.get(from)?b:undefined
+    wakes.push({a,b:m,phase,rate,width,mapEnd})
     if(dst)wakes.push({a:m,b,phase:phase+.47,rate,width:width*.76})
   }
   return {positions,colors,wakes}
@@ -92,8 +141,8 @@ function crest(){
   const s=new Shapes()
   for(const sign of [-1,1]){
     const p=new T.Vector3(0,0,.36),q=shift(p,.47*sign,0,-.09)
-    s.strip(p,q,.13,0xebfff4,.09)
-    s.strip(q,shift(q,.5*sign,0,-.29),.09,0xbfeeee,.012)
+    s.strip(p,q,.205,0xf3fff6,.16)
+    s.strip(q,shift(q,.5*sign,0,-.34),.16,0xd5fff2,.038)
   }
   return s.mesh(new T.MeshBasicMaterial({transparent:true,vertexColors:true,side:T.DoubleSide,opacity:.74,depthWrite:false}))
 }
@@ -145,19 +194,28 @@ export class Waterline {
     g.attributes.position.needsUpdate=g.attributes.color.needsUpdate=true
     g.setDrawRange(0,count)
   }
-  tick(w:WaterView,time:number){
+  tick(w:WaterView,time:number,map=false){
     if(this.previous!==w)this.update(w)
     const obj=this.glyph
-    this.marks.count=this.wakes.length
-    for(let i=0;i<this.wakes.length;i++){
-      const {a,b,phase,rate,width}=this.wakes[i],t=(time*rate+phase)%1
-      obj.position.lerpVectors(a,b,t)
+    let count=0
+    for(const wake of this.wakes){
+      const {a,mapEnd,phase,rate,width}=wake
+      if(map&&!mapEnd)continue
+      const b=map&&mapEnd?mapEnd:wake.b
+      const t=(time*rate+phase)%1
+      obj.position.lerpVectors(a,b,map?.12+.76*t:t)
       obj.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)
-      obj.scale.setScalar(width*Math.sin(t*Math.PI)**.6)
+      const pulse=Math.sin(t*Math.PI)**.6
+      if(map){
+        obj.position.y+=.048
+        const k=(.16+width)*(.52+.48*pulse)
+        obj.scale.set(k,1,k*1.45)
+      }else obj.scale.setScalar(width*pulse)
       obj.updateMatrix()
-      this.marks.setMatrixAt(i,obj.matrix)
+      this.marks.setMatrixAt(count++,obj.matrix)
     }
-    if(this.wakes.length)this.marks.instanceMatrix.needsUpdate=true
+    this.marks.count=count
+    if(count)this.marks.instanceMatrix.needsUpdate=true
   }
   dispose(){
     this.root.removeFromParent()

@@ -184,7 +184,7 @@ export class CoastRenderer {
         this.works=new WorksRenderer(this.grid,id=>this.rim(this.grid.cells[id].id));
         this.scene.add(this.works.root);
       }
-      this.works.update(v,time,this.worksHint);
+      this.works.update(v,time,this.worksHint,!pose.first);
     }
     if(v.maintenance){
       if(!this.care){this.care=new CoastMaintenance();this.scene.add(this.care.root);}
