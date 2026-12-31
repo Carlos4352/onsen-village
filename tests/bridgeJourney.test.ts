@@ -89,6 +89,11 @@ it('经营局从探泉到营业，桥上接客、桥下泄水，拆桥后保留�
   s.setView('first');
   walk(s,near);
   walk(s,span);
+  const before=s.save();
+  for(const tile of [near,span,far]){
+    expect(s.perform({tool:'bridge',tile,remove:true})).toMatchObject({ok:false,error:expect.stringContaining('先走到岸上')});
+  }
+  expect(s.save()).toEqual(before);
   const q=grid.cell(span),center=standingPoint(q);
   for(const next of grid.adjacent(span).filter(t=>channel.includes(t))){
     // The shallow cut is walkable. The rail must stop the player before

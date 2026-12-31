@@ -261,6 +261,10 @@ export class CoastSession {
         '距离过远，请先走近':'前方有高差，请沿坡道走近';
     }
     if(this.playerMode){
+      if(action.tool==='bridge'&&action.remove||action.tool==='dig'){
+        const unsafe=this.sim.works?.unsafeEdit(action.tile.i,this.view.grid.at(this.location),action.tool==='dig');
+        if(unsafe)return unsafe;
+      }
       if(action.tool==='lamp'||action.tool==='move')return this.decorationError(action.tile,action.tool==='move'?action.from:undefined);
       if(action.tool==='build'){
         const at=this.view.grid.at(this.location);

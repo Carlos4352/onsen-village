@@ -93,3 +93,13 @@
   .sf-caps button span{font-size:12px}.sf-pin{font-size:12px}.sf-rod{top:62px;left:auto;right:10px;width:196px;transform:none}
   .sf-bottom{width:98vw;gap:5px}.sf-tools{flex-wrap:wrap;justify-content:center}.sf-prompt,.sf-flash{font-size:12px;padding:4px 10px}
 }
+
+.spring-field .sf-tools [aria-pressed=true]{background:#f5d58f;color:#183b32;font-weight:700}
+.spring-field .sf-tools [aria-pressed=true] kbd{color:inherit;background:#fff2b64a;border-color:#193f335e}
+.sf-task .water-readout small{font-size:12px;letter-spacing:0;color:inherit}
+.spring-field .sf-task .water-readout i{background:linear-gradient(90deg,var(--flow) var(--water),var(--track) var(--water))}
+.spring-field[data-spring=deep] .sf-look,.spring-field[data-stage=flowing] .sf-look{bottom:auto;top:calc(var(--pad) + 279px)}
+@media(max-width:880px),(max-height:590px){.sf-task .water-readout small{font-size:11px}.sf-task .water-readout>div{gap:3px}}
+
+.spring-field[data-sketch=true] .sf-tools [data-do=sketch]{background:#f5d58f;color:#173c31}
+.spring-field[data-sketch=true] .sf-tools [data-do=sketch] kbd{color:inherit;border-color:#183f35a1}

@@ -1,0 +1,35 @@
+import {displayLiters} from '../domain/coastWater'
+import type {CoastView} from '../domain/coast'
+import './waterReadout.css'
+
+export function waterReadout(parent:HTMLElement){
+  const root=document.createElement('div')
+  root.className='water-readout'
+  root.hidden=true
+  root.innerHTML='<div><b aria-live="polite"></b><span></span></div><i></i><small></small>'
+  parent.append(root)
+  const title=root.querySelector('b')!,amount=root.querySelector('span')!,hint=root.querySelector('small')!
+  let last:CoastView|undefined
+  return (v:CoastView)=>{
+    if(last===v)return
+    last=v
+    const w=v.waterway
+    root.hidden=!w?.sources.length
+    if(!w?.sources.length)return
+    const clear=w.connected.length===w.sources.length
+    const spill=w.flooded.length
+    const dam=w.edges.some(e=>e.setting==='closed'||e.setting==='half')
+    const total=w.cells.reduce((n,c)=>n+c.capacity,0)
+    const rate=w.outflow>.05?displayLiters(w.outflow):'0'
+    const rise=w.alert==='rising',flood=w.alert==='flood'
+    const description=flood?'水漫出坑 · '+spill+' 格':rise?'水位将满':clear?'已通海':dam?'水闸拦水':'尚未通海'
+    const message=flood||rise?dam?'开大水闸，或另挖一条出水沟':clear?'沟渠偏窄，沿岸再挖一个出口':'沿低地挖到海边，或先用桶取水':
+      clear?'出海 '+rate+' 升 / 分钟 · K 调闸':v.source?'1 挖沟通海 · 5 回填 · 3 取水':'沿低地挖至海岸，水会自行流出'
+    if(title.textContent!==description)title.textContent=description
+    amount.textContent='积水 '+displayLiters(w.stored)+' 升'
+    if(hint.textContent!==message)hint.textContent=message
+    root.style.setProperty('--water',Math.min(100,100*w.stored/Math.max(1,total))+'%')
+    Object.assign(root.dataset,{alert:w.alert,connected:w.connected.length,stored:Math.round(w.stored),sea:Math.floor(w.sea),
+      flooded:spill,outflow:rate,gates:w.edges.filter(e=>e.setting).length,bridges:v.bridges?.ids.length??0})
+  }
+}

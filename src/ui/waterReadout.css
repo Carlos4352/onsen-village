@@ -1,0 +1,19 @@
+.water-readout{
+  --flow:#97e3d4; --track:#e3f5e626;
+  margin-top:12px;padding-top:11px;border-top:1px solid var(--track);color:var(--flow);
+  font-size:13px;font-variant-numeric:tabular-nums;line-height:1.55;letter-spacing:0
+}
+.water-readout[hidden]{display:none}
+.water-readout>div{display:flex;gap:6px;justify-content:space-between;align-items:baseline;flex-wrap:wrap}
+.water-readout>i{display:block;height:4px;border-radius:3px;margin:7px 0;background:linear-gradient(90deg,var(--flow) var(--water),var(--track) var(--water))}
+.water-readout>small{display:block;font-size:12px;line-height:1.5;letter-spacing:0;color:inherit}
+.co-game .co-guide .water-readout{--flow:#186861;--track:#24473823}
+.water-readout[data-alert=rising]{--flow:#fcda88}
+.water-readout[data-alert=flood]{--flow:#ffb186}
+.co-game .co-guide .water-readout[data-alert=rising]{--flow:#9d5c0e}
+.co-game .co-guide .water-readout[data-alert=flood]{--flow:#a43e20}
+@media(max-height:680px),(max-width:900px){
+  .water-readout{margin-top:6px;padding-top:5px;font-size:12px}
+  .water-readout>i{margin:4px 0}
+  .water-readout>small{font-size:11px}
+}

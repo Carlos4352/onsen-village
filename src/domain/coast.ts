@@ -391,14 +391,15 @@ export class Coast {
     if(tool==='bridge'||tool==='gate'){
       if(!this.works)return '切到潮见岛高差地形后再施工';
       if(this.discovered===undefined)return '先挖出泉眼，再规划桥和水闸';
-      if(tool==='bridge'&&action.remove&&this.works.bridges.tiles.some(b=>this.guests.blocks(this.grid.cells[b.id].id)))
+      if(tool==='bridge'&&action.remove&&this.works.lostDecks(t.i).some(b=>this.guests.blocks(this.grid.cells[b.id].id)))
         return '灵客还要经过木桥，请等它回站';
       const check=this.works.act(action as WorkOrder,true);
       return check.ok?undefined:check.error;
     }
     if(this.works?.bridges.ids.includes(t.i)){
       if(tool==='build')return '请先拆除这里的木桥';
-      if(tool==='dig'&&this.guests.blocks(t))return '灵客正在过桥，稍后再挖';
+      if(tool==='dig'&&(this.guests.blocks(t)||this.works.lostDecks(t.i,true).some(b=>this.guests.blocks(this.grid.cells[b.id].id))))
+        return '灵客正在过桥，稍后再挖';
     }
     const p=this.at(t),k=key(t);
     if(same(t,this.grid.station))return '这里是车站，从旁边一格起铺';

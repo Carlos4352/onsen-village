@@ -49,6 +49,19 @@ export class IslandWorks {
     this.water.terrain(holes,sources,blocked)
   }
 
+  /** A change at one end may take the floor out from under a different
+   * parcel. Check the resulting component before committing any edits. */
+  lostDecks(id:number,excavate=false){
+    if(!this.plan.ids.includes(id))return []
+    const next=excavate?bridgePlan(this.grid,this.plan.ids,t=>t===id?{...this.site(t),kind:'gap'}:this.site(t)):
+      bridgeRemove(this.grid,this.plan.ids,id,this.site)
+    return this.plan.tiles.filter(t=>t.walkable&&!next.tiles.some(b=>b.id===t.id&&b.walkable))
+  }
+  unsafeEdit(id:number,standing?:Tile,excavate=false){
+    if(standing&&this.lostDecks(id,excavate).some(t=>t.id===standing.i&&
+      (t.kind==='span'||excavate)))return '请先走到岸上，再改动这段桥'
+  }
+
   preview(span:readonly number[]){
     return bridgePlace(this.grid,this.plan.ids,span,this.site)
   }

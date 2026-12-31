@@ -6,12 +6,13 @@ import {SpringSoil} from '../adapters/renderer/spring3d/soil'
 import {slatePrint} from '../adapters/renderer/spring3d/slateRelief'
 import {SpringSession} from '../application/springSession'
 import {terraceConfig} from '../content/load'
-import {gap} from '../domain/quadGrid'
+import {gap,standingPoint} from '../domain/quadGrid'
 import type {SpringResult} from '../domain/springDiscovery'
 import {clamp} from '../domain/types'
 import {defaultLens,lookRate} from '../ports/coastLens'
 import {springFieldHud} from '../ui/springFieldHud'
 import {aim} from './coastField'
+import {ChannelSketch,WaterTools,type FieldTool,type WaterHit} from './waterTools'
 
 /** 独立潮见岛试玩，不读写经营存档。E、R 只辅助步行和朝向。 */
 export async function startSpring(root:HTMLElement){
@@ -38,6 +39,12 @@ export async function startSpring(root:HTMLElement){
   const keys=new Set<string>(),lens=defaultLens
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const pan={x:0,z:0}
+  const works=new WaterTools(),sketch=new ChannelSketch()
+  const planned=()=>game.stage==='flowing'&&tool==='dig'?sketch.next:undefined
+  let tool:FieldTool='dig',speed=1,elapsed=0
+  let mouse:{x:number;z:number}|undefined
+  const hitTest=()=>game.mode==='first'?renderer.pick(canvas.clientWidth/2,canvas.clientHeight/2):
+    mouse&&renderer.pick(mouse.x,mouse.z)
   let eye=game.floor,zoom=1,previous=performance.now(),frame=0,time=0,lower=0
   const flakesY=.03
   let {yaw,pitch}=aim(game.position,game.at(game.active.hotStone),lens.eye+eye-game.height(game.active.hotStone)-flakesY)
@@ -53,7 +60,8 @@ export async function startSpring(root:HTMLElement){
     return game.active.rocks.some(r=>r.id===id&&r.cap)?.025:0
   }
   function face(id:number){
-    const angle=aim(game.position,game.at(id),lens.eye+eye-game.height(id)-anchor(id))
+    const p=planned()===id?standingPoint(grid.cells[id]):game.at(id)
+    const angle=aim(game.position,p,lens.eye+eye-game.height(id)-anchor(id))
     yaw=angle.yaw
     pitch=angle.pitch
   }
@@ -61,13 +69,15 @@ export async function startSpring(root:HTMLElement){
     if(game.searching){
       const signal=game.signal(yaw)
       if(!signal.locked){yaw+=signal.bearing;pitch=-.13}
-    }else if(game.goal!==undefined)face(game.goal)
+    }else if(planned()!==undefined)face(planned()!)
+    else if(game.goal!==undefined)face(game.goal)
     else hud.message('先用 1、2、3 选一块盖')
   }
 
   // 降到坑底的盖与原草皮不在一个平面。按实际高度取交点，避免准星在盖上却铲中前一格。
   function picked(){
-    if(game.mode!=='first'||game.searching||game.stage==='flowing')return
+    if(game.mode!=='first'||game.searching&&tool==='dig')return
+    if(tool!=='dig'||game.stage==='flowing')return hitTest()?.tile.i
     const camera=pose()
     renderer.pose(camera)
     const s=game.active
@@ -88,18 +98,22 @@ export async function startSpring(root:HTMLElement){
     return deck
   }
   function focus(hover?:number){
+    if(game.stage==='flowing'||tool!=='dig')return planned()??hover
     if(game.stage==='dig'&&hover!==undefined&&game.active.frontier.includes(hover))return hover
     if(game.stage==='choose'&&game.goal===undefined&&game.caps.some(r=>r.id===hover))return hover
     return game.goal
   }
   let pending:Generator<void>|undefined
   function refresh(){
+    sketch.trim(game.view)
     renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey),game.minerals)
     pending=soil.prepare(game.survey)
     scenery.update(game.survey)
-    hud.refresh(game)
+    hud.refresh(game,tool,speed)
   }
   function panel(show:boolean){
+    sketch.leave()
+    works.cancel()
     keys.clear()
     game.stop()
     hud.refresh(game)
@@ -111,13 +125,22 @@ export async function startSpring(root:HTMLElement){
     if(result.ok)refresh()
     hud.message(result.message,!result.ok||game.active.contradiction!==undefined)
   }
-  function command(cmd:string){
+  function build(target:WaterHit|undefined,remove=false){
+    if(!target||tool!=='gate'&&tool!=='bridge'){works.cancel();hud.message('请对准岛上的地格',true);return}
+    const order=works.order(game.view,target,tool,remove)
+    works.cancel()
+    const result=game.construct(order)
+    if(result.ok)renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey),game.minerals)
+    hud.refresh(game,tool,speed)
+    hud.message(result.message,!result.ok)
+  }
+  function command(cmd:string,shift=false){
     if(cmd==='tech'){panel(!hud.open);return}
     if(cmd==='clean'&&!hud.open){hud.toggleClean();return}
     if(hud.open){
       if(cmd==='unlock'){
         const result=game.research()
-        if(result.ok){panel(false);pitch=-.14}
+        if(result.ok){panel(false);pitch=-.14;tool='dig'}
         apply(result)
       }else if(cmd==='another'&&hud.confirmNew()){
         const url=new URL(location.href)
@@ -126,11 +149,38 @@ export async function startSpring(root:HTMLElement){
       }
       return
     }
+    if(cmd==='sketch'&&game.opened&&game.mode==='map'){
+      works.cancel()
+      sketch.active=!sketch.active
+      tool='dig'
+      hud.refresh(game,tool,speed)
+      hud.message(sketch.active?'按住左键拖出沟线，松开后回地面手挖':'已收起规划笔')
+      return
+    }
     if(cmd==='map'){
       keys.clear()
+      sketch.leave()
+      works.cancel()
+      mouse=undefined
+      if(tool==='bucket')tool='dig'
       game.setMode(game.mode==='map'?'first':'map')
       look.setField(game.mode==='first')
-      hud.refresh(game)
+      hud.refresh(game,tool,speed)
+      hud.message()
+      return
+    }
+    if(game.opened&&cmd==='speed'){
+      speed=speed===1?4:speed===4?12:1
+      hud.refresh(game,tool,speed)
+      return
+    }
+    if(game.opened&&(cmd==='gate'||cmd==='bridge'||cmd==='bucket'||cmd==='dig')){
+      if(cmd==='bucket'&&game.mode==='map'){hud.message('回到地面再用木桶',true);return}
+      game.stop()
+      sketch.leave()
+      works.cancel()
+      tool=cmd===tool?'dig':cmd
+      hud.refresh(game,tool,speed)
       hud.message()
       return
     }
@@ -138,6 +188,8 @@ export async function startSpring(root:HTMLElement){
     if(cmd.startsWith('cap')){
       const rock=game.caps[Number(cmd.slice(3))]
       if(rock&&game.select(rock.id)){
+        tool='dig'
+        hud.refresh(game,tool,speed)
         face(rock.id)
         hud.message(rock.cap+'盖　·　'+(game.reachable(rock.id)?'按 F 插签':'按 E 走近'))
       }
@@ -153,7 +205,16 @@ export async function startSpring(root:HTMLElement){
       else if(target!==undefined){hud.message();face(target)}
       return
     }
-    if(game.searching){if(cmd==='work')apply(game.probe());return}
+    if(cmd==='work'&&(tool==='bridge'||tool==='gate')){build(hitTest(),shift);return}
+    if(cmd==='work'&&tool==='bucket'){
+      if(id===undefined){hud.message('瞄准积水，F 取水',true);return}
+      const result=game.bucket(id,shift)
+      hud.refresh(game,tool,speed)
+      hud.message(result.message,!result.ok)
+      if(result.ok)renderer.action(game.tile(id),game.height(id),false)
+      return
+    }
+    if(game.searching&&cmd!=='fill'){if(cmd==='work')apply(game.probe());return}
     if(cmd==='confirm'){
       const marked=game.active.marked
       if(marked!==undefined&&marked!==id){hud.message('请先对准已插签的盖，再按回车确认',true);return}
@@ -161,8 +222,7 @@ export async function startSpring(root:HTMLElement){
       return
     }
     if(cmd!=='work'&&cmd!=='exclude'&&cmd!=='fill')return
-    if(game.stage==='flowing'){hud.message(game.survey.points?'按 T 打开科技树，解锁寻龙尺':'两眼泉都开了，按 M 看入海溪道');return}
-    const type=cmd==='fill'||cmd==='exclude'?cmd:game.stage==='dig'?'reveal':game.stage==='choose'?'mark':'open'
+    const type=cmd==='fill'||cmd==='exclude'?cmd:game.stage==='dig'||game.stage==='flowing'?'reveal':game.stage==='choose'?'mark':'open'
     const result=game.act(type,id)
     if(result.ok&&id!==undefined&&type!=='exclude'&&type!=='mark')renderer.action(game.tile(id),game.height(id),false)
     apply(result)
@@ -175,11 +235,48 @@ export async function startSpring(root:HTMLElement){
       if(!hud.open)canvas.focus({preventScroll:true})
     }else if(hud.open&&event.target instanceof Element&&event.target.classList.contains('sf-book'))panel(false)
   },on)
-  canvas.addEventListener('pointerdown',event=>{
-    if(event.button!==0||hud.open||game.mode==='map'||event.altKey||event.metaKey)return
-    if(!look.looking)look.enter()
-    else command('work')
+  canvas.addEventListener('pointermove',e=>{
+    if(game.mode==='map'){
+      mouse={x:e.clientX,z:e.clientY}
+      if(sketch.drawing){
+        const h=hitTest()
+        if(h)sketch.drag(game.view,h.tile)
+      }
+    }
   },on)
+  canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||hud.open||event.altKey||event.metaKey)return
+    if(game.mode==='map'){
+      mouse={x:event.clientX,z:event.clientY}
+      const h=hitTest()
+      if(h&&sketch.active){
+        sketch.start(h.tile)
+        canvas.setPointerCapture(event.pointerId)
+      }else if(h&&tool==='bridge'){
+        works.start(h.tile)
+        canvas.setPointerCapture(event.pointerId)
+      }else if(h&&tool==='gate')build(h)
+      else hud.message('俯视可选 J 铺桥、K 装闸 · M 回到地面')
+      return
+    }
+    if(!look.looking)look.enter()
+    else command('work',event.shiftKey)
+  },on)
+  canvas.addEventListener('pointerup',e=>{
+    if(e.button!==0)return
+    mouse={x:e.clientX,z:e.clientY}
+    if(sketch.drawing){
+      const h=hitTest()
+      if(h){sketch.drag(game.view,h.tile);hud.message(sketch.commit(game.view))}
+      else sketch.cancel()
+      return
+    }
+    if(!works.dragging)return
+    if(game.mode==='map'&&!hud.open)build(hitTest())
+    else works.cancel()
+  },on)
+  canvas.addEventListener('pointercancel',()=>{works.cancel();sketch.cancel()},on)
+  canvas.addEventListener('pointerleave',()=>{if(!works.dragging)mouse=undefined},on)
   canvas.addEventListener('wheel',event=>{
     if(hud.open)return
     event.preventDefault()
@@ -187,6 +284,7 @@ export async function startSpring(root:HTMLElement){
     else pitch=clamp(pitch-event.deltaY*.002,-1.47,.81)
   },{...on,passive:false})
   const controls:Record<string,string>={KeyH:'clean',KeyM:'map',KeyT:'tech',KeyE:'go',KeyR:'aim',KeyF:'work',KeyB:'fill',
+    KeyN:'sketch',KeyQ:'dig',KeyV:'bucket',KeyK:'gate',KeyJ:'bridge',KeyL:'speed',
     KeyX:'exclude',Enter:'confirm',NumpadEnter:'confirm',Digit1:'cap0',Digit2:'cap1',Digit3:'cap2'}
   window.addEventListener('keydown',event=>{
     if(event.metaKey||event.ctrlKey||event.altKey||event.isComposing)return
@@ -196,10 +294,17 @@ export async function startSpring(root:HTMLElement){
       return
     }
     if((code==='Enter'||code==='Space')&&event.target instanceof HTMLButtonElement)return
-    if(code==='Escape'){game.stop();return}
+    if(code==='Escape'){
+      game.stop()
+      if(sketch.drawing)sketch.cancel()
+      else if(game.mode==='map'&&sketch.active)sketch.clear()
+      else if(works.dragging)works.cancel()
+      else if(tool!=='dig')command('dig')
+      return
+    }
     if(controls[code]){
       event.preventDefault()
-      if(!event.repeat)command(controls[code])
+      if(!event.repeat)command(controls[code],event.shiftKey)
       return
     }
     if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(code)){
@@ -209,7 +314,7 @@ export async function startSpring(root:HTMLElement){
     }
   },on)
   window.addEventListener('keyup',event=>keys.delete(event.code),on)
-  window.addEventListener('blur',()=>{keys.clear();game.stop()},on)
+  window.addEventListener('blur',()=>{keys.clear();game.stop();works.cancel();sketch.cancel()},on)
   function move(dt:number){
     if(game.moving){
       const arrived=game.advance(dt*3.6)
@@ -244,18 +349,27 @@ export async function startSpring(root:HTMLElement){
     frame=requestAnimationFrame(draw)
     if(document.hidden||hud.open)return
     time+=dt
+    if(game.opened){
+      elapsed+=dt*speed
+      while(elapsed>=1){game.step();elapsed--}
+    }
     move(dt)
     eye=stepEyeLevel(eye,game.floor,dt)
     const camera=pose()
     renderer.pose(camera)
-    const hover=picked(),goal=focus(hover),signal=game.searching?game.signal(yaw):undefined
+    const target=hitTest()
+    const preview=works.hover(game.view,target,tool,ids=>game.bridgePreview(ids))
+    renderer.previewWorks({...preview,marks:game.mode==='map'?sketch.ids:planned()!==undefined?[planned()!]:[]})
+    hud.sketch(sketch.active,sketch.ids.length)
+    const hover=picked(),goal=focus(hover),signal=game.searching&&tool==='dig'?game.signal(yaw):undefined
     // 土面、湿痕与碎石要在站姿下读得清。对准时只更新底部提示。
-    const rest=game.stage==='choose'||game.stage==='flowing'?.82:game.stage==='dig'?.13:0
+    const rest=tool==='bucket'?0:tool!=='dig'||game.stage==='choose'?.82:game.stage==='dig'?.13:0
     lower=reduced.matches?rest:stepEyeLevel(lower,rest,dt)
     renderer.lowerHand(lower)
     scenery.tick(time,camera.first?signal:undefined,reduced.matches)
-    renderer.render(game.view,signal?null:'dig',undefined,camera,time,0)
-    hud.frame(game,hover,goal,signal,look.looking,(id,lift)=>renderer.project(game.at(id),game.height(id)+lift))
+    const highlight=tool!=='gate'&&(tool==='bucket'||game.stage==='flowing'&&tool==='dig')&&camera.first?target?.tile:undefined
+    renderer.render(game.view,signal?null:tool,highlight,camera,time,0)
+    hud.frame(game,hover,goal,signal,look.looking,(id,lift)=>renderer.project(game.at(id),game.height(id)+lift),preview?.text??(tool==='dig'&&(game.mode==='map'||planned()!==undefined)?sketch.text:''))
     // 按帧分摊底土采样。没有余量或玩家先下铲时，正常绘制会补齐缺的块。
     if(pending&&performance.now()-now<10&&pending.next().done)pending=undefined
   }

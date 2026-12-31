@@ -160,6 +160,10 @@ export class SpringSession {
   private shovel(id:number,fill:boolean):SpringResult{
     if(id===this.scene.station.i||this.scene.ramps[id])return reject('站台和坡道要留给行人，请选平地')
     if(this.scene.waterway?.sources.some(s=>s.id===id))return reject('泉眼要留着，选周围的土回填或开沟')
+    if(!fill){
+      const unsafe=this.works.unsafeEdit(id,this.scene.grid.at(this.position),true)
+      if(unsafe)return reject(unsafe)
+    }
     if(fill)this.cuts.delete(id)
     else{
       const height=this.cuts.get(id)??0
@@ -203,6 +207,10 @@ export class SpringSession {
     if(this.mode==='map'&&order.remove)return reject('回到第一人称，走近后才能拆除')
     if(this.mode==='first'&&(!this.reachable(order.tile.i)||order.span?.some(id=>id!==order.tile.i)))
       return reject('请走近施工格，或用 M 俯视拖动铺桥')
+    if(order.remove&&order.tool==='bridge'){
+      const unsafe=this.works.unsafeEdit(order.tile.i,this.scene.grid.at(this.position))
+      if(unsafe)return reject(unsafe)
+    }
     const result=this.works.act(order)
     if(!result.ok)return reject(result.error)
     this.scene={...this.scene,revision:this.scene.revision+1,bridges:this.works.bridges,waterway:this.works.water.snapshot()}
