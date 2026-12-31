@@ -314,6 +314,13 @@
 .co-pool-temp,.co-bucket small{color:#ade2d5;font-size:12px}
 .co-bucket:has(small:not([hidden])){display:grid;grid-template-columns:auto 1fr;row-gap:0}
 .co-bucket:has(small:not([hidden])) svg{grid-row:span 2}
+/* In a short window, the journal and camera controls leave too little
+ * space for simultaneous train and queue notifications on the left. */
+@media(max-width:1240px),(max-height:710px){
+  .co-game[data-survey-stage]:not([data-view=map]) .co-feed{
+    top:62px;bottom:auto;left:50%;transform:translateX(-50%);justify-items:center;max-width:min(32vw,290px)
+  }
+}
 @media(max-width:1080px),(max-height:680px){
   .co-game .co-guide:has(.co-survey [data-cap]){width:218px}
   .co-survey{margin-top:6px;font-size:12px;gap:3px}
