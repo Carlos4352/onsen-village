@@ -1,5 +1,6 @@
 import {bridgePlan,bridgePlace,bridgeRemove,type BridgeSite,type BridgePlan} from './tileBridge'
-import {err,ok,type Tile} from './types'
+import {err,ok,type Tile,type Vec2} from './types'
+import {bridgeFooting} from './tileBridgeShape'
 import type {IslandGrid} from './quadGrid'
 import {Watercourse,type Inlet} from './watercourse'
 
@@ -62,8 +63,13 @@ export class IslandWorks {
       (t.kind==='span'||excavate)))return '请先走到岸上，再改动这段桥'
   }
 
-  preview(span:readonly number[]){
-    return bridgePlace(this.grid,this.plan.ids,span,this.site)
+  preview(span:readonly number[],standing?:Vec2):BridgePlan{
+    const next=bridgePlace(this.grid,this.plan.ids,span,this.site)
+    if(!next.ok||!standing)return next
+    const at=this.grid.at(standing)
+    if(!at||bridgeFooting(this.grid,next,at,standing))return next
+    return {...this.plan,ok:false,message:'先走到岸上，给脚下的桥身留出空间',invalid:[at.i],
+      rejected:next.tiles.filter(t=>t.id===at.i).map(({id,y})=>({id,y}))}
   }
 
   act(order:WorkOrder,preview=false){

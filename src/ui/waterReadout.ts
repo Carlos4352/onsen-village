@@ -22,9 +22,11 @@ export function waterReadout(parent:HTMLElement){
     const {capacity,liters}=w.buffer
     const rate=w.outflow>.05?displayLiters(w.outflow):'0'
     const rise=w.alert==='rising',flood=w.alert==='flood'
-    const description=flood?'水漫出坑 · '+spill+' 格':rise?'水位将满':clear?'已通海':dam?'水闸拦水':'尚未通海'
-    const message=flood||rise?dam?'开大水闸，或另挖一条出水沟':clear?'沟渠偏窄，沿岸再挖一个出口':'沿低地挖到海边，或先用桶取水':
-      clear?'出海 '+rate+' 升 / 分钟 · K 调闸':v.source?'1 挖沟通海 · 5 回填 · 3 取水':'沿低地挖至海岸，水会自行流出'
+    const filling=v.pools.some(p=>p.source&&!p.maintenance&&p.volume<p.capacity)
+    const description=flood?'水漫出坑 · '+spill+' 格':rise?'水位将满':filling?'泉池注水中':clear?'已通海':dam?'水闸拦水':'尚未通海'
+    const message=flood||rise?dam?'开大水闸，或另挖一条出水沟':clear?'沟渠偏窄，沿岸再挖一个出口':flood?'M 看水纹去向 · N 画沟通海':'沿低地挖到海边，或先用桶取水':
+      filling?'满池后余水会沿池岸流出':clear?'出海 '+rate+' 升 / 分钟 · K 调闸':dam?'K 选中水闸，点击调节开度':
+        v.source?'M 俯视 · N 画沟 · 5 回填':'M 俯视，N 沿低地画沟到海岸'
     if(title.textContent!==description)title.textContent=description
     amount.textContent='积水 '+displayLiters(w.stored)+' 升'
     if(hint.textContent!==message)hint.textContent=message

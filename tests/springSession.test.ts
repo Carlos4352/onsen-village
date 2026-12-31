@@ -87,7 +87,9 @@ it('rejects distant and queued manual work even during an assisted walk',()=>{
   expect(game.act('reveal',id).ok).toBe(true)
 })
 
-it.each([1,7,183])('follows the visible rod from shallow to deep with the same standing height on island %i',seed=>{
+// On 233 a step 0.96 mm short of the goal left the shovel 0.05 mm out of reach.
+const flowSeeds=Number(process.env.SPRING_FLOW_SEEDS)
+it.each(flowSeeds?Array.from({length:flowSeeds},(_,id)=>id):[1,7,183,233])('follows the visible rod from shallow to deep with the same standing height on island %i',seed=>{
   const game=new SpringSession(terraceConfig,seed)
   clearBed(game)
   open(game)
@@ -124,8 +126,12 @@ it.each([1,7,183])('follows the visible rod from shallow to deep with the same s
   expect(game.view.tick).toBe(0)
   expect(game.view.holes).toHaveLength(first.rocks.length+game.active.rocks.length)
   expect(game.minerals.size).toBe(game.view.holes.length)
+  expect(game.view.waterway!.connected).toEqual([])
   expect(game.view.waterway!.sources.map(s=>s.temperatureC)).toEqual([41,47])
   expect(game.survey.points).toBe(0)
+  for(let i=0;i<7;i++)game.step()
+  expect(game.view.waterway!.stored).toBeCloseTo(350,6)
+  expect(game.view.waterway!.sea).toBe(0)
 })
 
 it('can shovel ordinary dirt, retain the survey, backfill selectively, and take water only on foot',()=>{

@@ -159,7 +159,7 @@ export const entries: Entry[] = [
   code(fx, 'jet', '涌泉水滴与回溅', spring3d+'jet.ts', 'export class Jet', '地块泉眼按实际流量抛出三维水滴，跟随液面抬升。每泉最多 5 次绘制。'),
   code(fx, 'mist', '温泉蒸汽贴图', spring3d+'water.ts', 'function vapor()', '64×64 软边热汽，围绕出水处和气孔稀疏上浮。'),
   code(fx, 'foam', '落水波圈', spring3d+'jet.ts', 'function ripple(', '水珠落点随液面更新，坑底干涸时不出波圈。'),
-  code(fx, 'terrain.runoff', '坑内蓄水与草地漫流', renderer+'waterline.ts', 'export class Waterline', '按每格实际水位生成水面，薄层边缘淡出。共边水量决定波纹的朝向和速度。'),
+  code(fx, 'terrain.runoff', '坑内蓄水与草地漫流', renderer+'waterline.ts', 'export class Waterline', '坑面共享水位，薄层在草地上淡出。按每条共边的净流量绘制方向水纹和入海落水，关闸分开液面。'),
   code(generated, 'terrain.sluice', '沟渠木闸', renderer+'sluice.ts', 'function drawGate(', '从共边两端起立柱，横板沿折边，手柄和板高随开度变化。'),
   code(generated, 'terrain.tileBridge', '可通行庭园木桥', renderer+'tileBridge.ts', 'class TileBridgeRenderer', 'J 拖放或逐格铺设，实地作桥头，空处生成带栏杆的桥身。'),
   code(generated, 'terrain.bridgeWood', '木桥杉木材质', renderer+'tileBridgeWood.ts', 'function cedarMaterial()', '原创周期杉木底色、法线和粗糙度，沿板材走向采样。'),

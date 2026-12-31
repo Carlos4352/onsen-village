@@ -5,6 +5,8 @@ import {gateHint,gateLabel,nextSetting,passages,type Passage,type GateEdge,type 
 export interface Inlet {
   readonly id:number
   readonly flowLPerTick:number
+  /** Only this lined bath can convey its surplus to a more distant rim. */
+  readonly lining?:readonly number[]
   readonly temperatureC:number
 }
 export interface WaterCell {
@@ -116,20 +118,17 @@ export class Watercourse {
     this.sources=sources
     for(const s of sources)this.vents.add(s.id)
     this.rims.clear()
-    for(const id of this.vents)if(this.beds[id].blocked){
-      // A lined source bath spills over its nearest free rim. Do not
-      // manufacture water underneath the lining or wet a building.
-      const queue=new Set([id]),banks:Bed[]=[]
-      for(const i of queue){
-        for(const e of this.beds[i].exits){
-          const j=e.a===i?e.b:e.a
-          if(j===undefined)continue
-          if(this.beds[j].blocked)queue.add(j)
-          else banks.push(this.beds[j])
-        }
-        if(banks.length)break
+    for(const {id,lining} of sources)if(this.beds[id].blocked){
+      const banks=new Set<Bed>()
+      // A lamp, ramp or unrelated bath might touch the source bath. Only
+      // flood over its own outline, never through another blocked parcel.
+      for(const i of lining??[id])for(const e of this.beds[i].exits){
+        const j=e.a===i?e.b:e.a
+        if(j===undefined)continue
+        const bank=this.beds[j]
+        if(!bank.blocked&&bank.top<=this.beds[id].top)banks.add(bank)
       }
-      this.rims.set(id,banks)
+      this.rims.set(id,[...banks])
     }
     this.reconnect()
     this.flux.clear()
@@ -154,7 +153,8 @@ export class Watercourse {
   }
 
   private reconnect(){
-    const valid=this.links.filter(({a,b})=>cut(this.beds[a])&&(b===undefined||cut(this.beds[b])))
+    const open=(id:number)=>cut(this.beds[id])&&!this.beds[id].blocked
+    const valid=this.links.filter(({a,b})=>open(a)&&(b===undefined||open(b)))
     const keys=new Set(valid.map(e=>e.key))
     for(const key of this.settings.keys())if(!keys.has(key))this.settings.delete(key)
     this.edges=valid.map(e=>({...e,setting:this.settings.get(e.key)}))
@@ -162,7 +162,7 @@ export class Watercourse {
     for(const e of this.edges)if(e.b===undefined&&e.setting!=='closed')reach.add(e.a)
     for(const id of reach)for(const e of this.beds[id].exits){
       const next=e.a===id?e.b:e.a
-      if(next!==undefined&&cut(this.beds[next])&&this.settings.get(e.key)!=='closed'&&
+      if(next!==undefined&&open(next)&&this.settings.get(e.key)!=='closed'&&
          this.beds[next].top>=this.beds[id].top)reach.add(next)
     }
     this.connected=this.sources.filter(s=>reach.has(s.id)||this.rims.get(s.id)?.some(b=>reach.has(b.id))).map(s=>s.id)

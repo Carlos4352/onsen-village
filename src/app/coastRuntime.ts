@@ -663,11 +663,12 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       let budget=dt*(app.view.bucket?coastConfig.balance.water.bucketCarrySpeedMPerSecond:3.6);
       while(budget>0&&pending.points.length){
         const target=pending.points[0],p=app.position,d=sub(target,p),length=gap(p,target);
-        if(length<.001){pending.points.shift();continue;}
-        const step=Math.min(.12,budget,length),next=offset(p,d,step/length);
+        if(!length){pending.points.shift();continue;}
+        const step=Math.min(.12,budget,length),next=step===length?target:offset(p,d,step/length);
         if(!app.move(next.x,next.z,false)){
           cancel();hud.message('路被挡住了，请换个位置走近',true);return;
         }
+        if(step===length)pending.points.shift();
         budget-=step;
       }
       const at=pending.destination;

@@ -125,10 +125,11 @@ export function springFieldHud(backend:string,read:Rubbing){
     const {stage,survey:v,active:s,mode}=game,deep=!!v.deep||game.searching,first=mode==='first'
     const {marked,strokes,rocks}=s
     Object.assign(root.dataset,{stage,mode,moving:game.moving,reach:first&&game.reachable(game.goal),
-      spring:deep?'deep':'shallow',tool:game.searching&&tool==='dig'?'rod':tool,speed,bucket:Math.round(game.view.bucket),
+      spring:deep?'deep':'shallow',tool,speed,bucket:Math.round(game.view.bucket),
       count:game.searching?0:rocks.length,strokes:game.searching?0:strokes,partial:v.partial!==undefined,
       marked:game.searching?'':rocks.find(r=>r.id===marked)?.cap??''})
-    const [title,hint]=objective(game)
+    const [title,hint]=game.searching&&tool!=='rod'?
+      ['暖雾泉的水路',tool==='dig'?'挖沟、回填都可以继续。按 Q 取出寻龙尺，再找赤晶泉。':'走近施工，按 Q 换铲，再按一次 Q 取出寻龙尺。']:objective(game)
     write(el('.sf-location'),'潮见岛　/　'+(deep?'深层 · 赤晶泉':'浅层 · 暖雾泉'))
     write(el('h1'),first?title:'探泉地形图')
     write(el('.sf-rule'),first?hint:game.opened?'按 N 拖画水沟，回地面逐格挖。按 J 拖动铺桥，K 在沟边安闸。':'按 M 回到第一人称，走近再动手。')
@@ -152,14 +153,14 @@ export function springFieldHud(backend:string,read:Rubbing){
     if(compare)for(const [i,r] of game.caps.entries()){
       el('[data-do="cap'+i+'"] b').before(prints[r.cap!])
     }
-    rod.hidden=!first||!game.searching||tool!=='dig'
+    rod.hidden=!first||tool!=='rod'
     let actions=''
-    if(game.opened&&(!first||opened||tool!=='dig')){
-      if(first)actions=button('dig','Q',game.searching?'寻龙尺':'铲子')+button('fill','B','回填')+button('bucket','V','木桶')
+    if(first&&tool==='rod')actions=button('aim','R','顺着尺尖')+button('work','F','探定泉脉')+button('dig','Q','换铲')
+    else if(game.opened&&(!first||opened||game.searching||tool!=='dig')){
+      if(first)actions=button('dig','Q',game.searching&&tool==='dig'?'换寻龙尺':'铲子')+button('fill','B','回填')+button('bucket','V','木桶')
       else actions=button('map','M','回到地面')+button('sketch','N','画沟线')
       actions+=button('bridge','J','木桥')+button('gate','K','水闸')+button('speed','L',speed+' 倍速')
     }else if(!first)actions=button('map','M','回到地面')
-    else if(game.searching)actions=button('aim','R','顺着尺尖')+button('work','F','探定泉脉')
     else{
       actions=button('go','E','走近')+button('aim','R','对准')
       if(compare){
@@ -169,7 +170,7 @@ export function springFieldHud(backend:string,read:Rubbing){
       if(!opening&&(game.view.holes.length||v.partial!==undefined))actions+=button('fill','B','回填')
     }
     tools.innerHTML=actions
-    tools.querySelector('[data-do="'+tool+'"]')?.setAttribute('aria-pressed','true')
+    if(!game.searching||tool!=='dig')tools.querySelector('[data-do="'+tool+'"]')?.setAttribute('aria-pressed','true')
     labels.length=0
     world.replaceChildren()
     // 只在俯视图标注位置。第一人称把读到的物证写进手记，石面保持干净。

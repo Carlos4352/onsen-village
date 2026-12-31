@@ -68,7 +68,7 @@ export class Water {
 
   /** Register once per terrain rebuild. at is the vent at the pit floor,
    * surfaceY is the current absolute water height, radiusM is free wall clearance. */
-  spring(id:number,at:V,surfaceY:number,flowLps:number,radiusM=.4){
+  spring(id:number,at:V,surfaceY:number,flowLPerMinute:number,radiusM=.4){
     if(!this.springs.has(id)){
       const jet=new Jet(at,this.spray,{id,radius:radiusM,foam:this.water});
       this.springs.set(id,jet);
@@ -76,11 +76,11 @@ export class Water {
       this.motion.push(t=>jet.tick(t));
       this.wisps(jet.root,new T.Vector3(-.06,.02,.03),.92,3);
     }
-    this.level(id,surfaceY,flowLps);
+    this.level(id,surfaceY,flowLPerMinute);
   }
 
-  level(id:number,surfaceY:number,flowLps:number){
-    this.springs.get(id)?.level(surfaceY,flowLps);
+  level(id:number,surfaceY:number,flowLPerMinute:number){
+    this.springs.get(id)?.level(surfaceY,flowLPerMinute);
   }
 
   tick(time:number){

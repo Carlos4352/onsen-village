@@ -186,8 +186,9 @@ export class Coast {
       const height=this.land.heightAt(id)!;
       if(height<0&&!this.at(id))holes.push({i:id.i,height});
     }
+    const lining=this.pools.find(p=>this.onSource(p))?.shape.cells.map(t=>t.i);
     this.works.terrain(holes,this.discovered===undefined?[]:[
-      {id:this.source.i,flowLPerTick:spring.initialFlowLPerMinute,temperatureC:spring.temperatureC}
+      {id:this.source.i,flowLPerTick:spring.initialFlowLPerMinute,temperatureC:spring.temperatureC,...(lining?{lining}:{})}
     ],blocked,[...this.roads.values()].map(t=>t.i));
   }
   private changed(tile?:Tile) {
@@ -494,7 +495,8 @@ export class Coast {
       if(p)return this.reshape(t,p);
       if(!this.lamps.delete(k)&&!this.roads.delete(k)&&
         !this.land.restore(t,-this.config.balance.terrain.bedrockHeightM).ok)return err('这里已经是平地');
-      this.changed(t);return ok('已恢复地面');
+      const gated=this.works?.water.snapshot().edges.some(e=>e.setting&&(e.a===t.i||e.b===t.i));
+      this.changed(t);return ok(gated?'已恢复地面，相连的闸已拆除':'已恢复地面');
     }
     if(tool==='brush'&&p){
       if(p.care){

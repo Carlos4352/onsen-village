@@ -5,7 +5,7 @@ import type {BridgePlan} from '../domain/tileBridge'
 import type {Tile,Vec2} from '../domain/types'
 
 export type WaterHit={tile:Tile;side:number;point:Vec2}
-export type FieldTool='dig'|'bucket'|'bridge'|'gate'
+export type FieldTool='dig'|'rod'|'bucket'|'bridge'|'gate'
 export type BridgePreview=(span:readonly number[])=>BridgePlan|undefined
 
 /** A map drag is a proposal until release. The same candidate edge drives
@@ -91,7 +91,10 @@ export class ChannelSketch {
     if(ids.some(id=>this.obstructed(v,id)))return '请绕开站台、坡道、道路、汤池和摆设，再画一笔'
     this.path=ids
     this.trim(v)
-    return this.path.length?'标好 '+this.path.length+' 格 · M 回地面，R 对准，E 走近，F 挖一铲':'这一段已经挖开了'
+    if(!this.path.length)return '这一段已经挖开了'
+    const climbs=ids.some((id,i)=>i>0&&v.elevations[id]>v.elevations[ids[i-1]])
+    const end=climbs?'途经高地，留意水位差':v.grid.cells[ids.at(-1)!].fan?.boundary?'已画到海岸':'末端可续画'
+    return '标好 '+this.path.length+' 格 · '+end+' · M 回地面，R 对准，E 走近，F 开挖'
   }
   private obstructed(v:CoastView,id:number){
     return !!v.ramps[id]||v.station.i===id||v.lamps.some(l=>l.i===id)||v.roads.some(r=>r.i===id)||

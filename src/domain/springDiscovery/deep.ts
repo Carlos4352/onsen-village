@@ -64,7 +64,7 @@ export function deepDeposit(grid:IslandGrid,site:SpringSite,shallow:SpringView){
   // 开泉时可能站在盖旁的任意一侧。浅溪可以涉过，不能让尺尖指向坡道侧壁。
   const near=new Set([...survey,...grid.adjacent(first.id)].map(t=>t.i));
   const stands=[...near].filter(i=>ground.has(i)).map(i=>cells[i].center);
-  const allowed=new Set([...ground].filter(id=>id!==station.i&&!blocked(id)&&!cells[id].fan?.boundary));
+  const allowed=new Set([...ground].filter(id=>id!==station.i&&!blocked(id)&&!site.excavated?.(id)&&!cells[id].fan?.boundary));
   const draw=(key:string)=>variation(seed,'ember/2/'+key)/0x100000000;
   // 优先在约六米外的同层草地。尺尖直指入口，不把玩家引往对岸崖脚。
   const locations=[...allowed].map(id=>({

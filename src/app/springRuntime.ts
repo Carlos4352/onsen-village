@@ -40,7 +40,7 @@ export async function startSpring(root:HTMLElement){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   const pan={x:0,z:0}
   const works=new WaterTools(),sketch=new ChannelSketch()
-  const planned=()=>game.stage==='flowing'&&tool==='dig'?sketch.next:undefined
+  const planned=()=>game.active.stage==='flowing'&&tool==='dig'?sketch.next:undefined
   let tool:FieldTool='dig',speed=1,elapsed=0
   let mouse:{x:number;z:number}|undefined
   const hitTest=()=>game.mode==='first'?renderer.pick(canvas.clientWidth/2,canvas.clientHeight/2):
@@ -66,18 +66,19 @@ export async function startSpring(root:HTMLElement){
     pitch=angle.pitch
   }
   function point(){
-    if(game.searching){
+    if(tool==='rod'){
       const signal=game.signal(yaw)
       if(!signal.locked){yaw+=signal.bearing;pitch=-.13}
     }else if(planned()!==undefined)face(planned()!)
+    else if(game.searching&&game.active.source!==undefined)face(game.active.source)
     else if(game.goal!==undefined)face(game.goal)
     else hud.message('先用 1、2、3 选一块盖')
   }
 
   // 降到坑底的盖与原草皮不在一个平面。按实际高度取交点，避免准星在盖上却铲中前一格。
   function picked(){
-    if(game.mode!=='first'||game.searching&&tool==='dig')return
-    if(tool!=='dig'||game.stage==='flowing')return hitTest()?.tile.i
+    if(game.mode!=='first'||tool==='rod')return
+    if(tool!=='dig'||game.active.stage==='flowing')return hitTest()?.tile.i
     const camera=pose()
     renderer.pose(camera)
     const s=game.active
@@ -98,7 +99,7 @@ export async function startSpring(root:HTMLElement){
     return deck
   }
   function focus(hover?:number){
-    if(game.stage==='flowing'||tool!=='dig')return planned()??hover
+    if(game.active.stage==='flowing'||tool!=='dig')return planned()??hover
     if(game.stage==='dig'&&hover!==undefined&&game.active.frontier.includes(hover))return hover
     if(game.stage==='choose'&&game.goal===undefined&&game.caps.some(r=>r.id===hover))return hover
     return game.goal
@@ -144,7 +145,7 @@ export async function startSpring(root:HTMLElement){
     if(hud.open){
       if(cmd==='unlock'){
         const result=game.research()
-        if(result.ok){panel(false);pitch=-.14;tool='dig'}
+        if(result.ok){panel(false);pitch=-.14;tool='rod'}
         apply(result)
       }else if(cmd==='another'&&hud.confirmNew()){
         const url=new URL(location.href)
@@ -183,7 +184,7 @@ export async function startSpring(root:HTMLElement){
       game.stop()
       sketch.leave()
       works.cancel()
-      tool=cmd===tool?'dig':cmd
+      tool=game.searching&&cmd==='dig'&&tool==='dig'&&game.mode==='first'?'rod':cmd===tool?'dig':cmd
       hud.refresh(game,tool,speed)
       hud.message()
       return
@@ -218,7 +219,14 @@ export async function startSpring(root:HTMLElement){
       if(result.ok)renderer.action(game.tile(id),game.height(id),false)
       return
     }
-    if(game.searching&&cmd!=='fill'){if(cmd==='work')apply(game.probe());return}
+    if(tool==='rod'){
+      if(cmd==='work'){
+        const result=game.probe()
+        if(result.ok)tool='dig'
+        apply(result)
+      }else if(cmd==='fill')hud.message('按 Q 换铲后再回填')
+      return
+    }
     if(cmd==='confirm'){
       const marked=game.active.marked
       if(marked!==undefined&&marked!==id){hud.message('请先对准已插签的盖，再按回车确认',true);return}
@@ -366,14 +374,14 @@ export async function startSpring(root:HTMLElement){
     const preview=works.hover(game.view,target,tool,ids=>game.bridgePreview(ids))
     renderer.previewWorks({...preview,marks:game.mode==='map'?sketch.ids:planned()!==undefined?[planned()!]:[]})
     hud.sketch(sketch.active,sketch.ids.length)
-    const hover=picked(),goal=focus(hover),signal=game.searching&&tool==='dig'?game.signal(yaw):undefined
+    const hover=picked(),goal=focus(hover),signal=tool==='rod'?game.signal(yaw):undefined
     // 土面、湿痕与碎石要在站姿下读得清。对准时只更新底部提示。
     const rest=tool==='bucket'?0:tool!=='dig'||game.stage==='choose'?.82:game.stage==='dig'?.13:0
     lower=reduced.matches?rest:stepEyeLevel(lower,rest,dt)
     renderer.lowerHand(lower)
     scenery.tick(time,camera.first?signal:undefined,reduced.matches)
-    const highlight=tool!=='gate'&&(tool==='bucket'||game.stage==='flowing'&&tool==='dig')&&camera.first?target?.tile:undefined
-    renderer.render(game.view,signal?null:tool,highlight,camera,time,0)
+    const highlight=tool!=='gate'&&(tool==='bucket'||game.active.stage==='flowing'&&tool==='dig')&&camera.first?target?.tile:undefined
+    renderer.render(game.view,tool==='rod'?null:tool,highlight,camera,time,0)
     hud.frame(game,hover,goal,signal,look.looking,(id,lift)=>renderer.project(game.at(id),game.height(id)+lift),preview?.text??(tool==='dig'&&(game.mode==='map'||planned()!==undefined)?sketch.text:''))
     // 按帧分摊底土采样。没有余量或玩家先下铲时，正常绘制会补齐缺的块。
     if(pending&&performance.now()-now<10&&pending.next().done)pending=undefined

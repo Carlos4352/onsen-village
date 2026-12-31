@@ -14,7 +14,7 @@ it('沿玩家手势拐弯、回拖、续画并跳过已挖格，草稿和坏标�
   pen.commit(v)
   pen.start(t(24));pen.drag(v,t(191));pen.drag(v,t(16))
   expect(pen.save().channelPlan).toEqual([34,89,24])
-  pen.commit(v)
+  expect(pen.commit(v)).toContain('已画到海岸')
   const saved=pen.save()
   pen.start(v.station)
   expect(pen.commit(v)).toContain('绕开')

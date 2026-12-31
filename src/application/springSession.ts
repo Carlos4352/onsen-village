@@ -34,7 +34,8 @@ export class SpringSession {
     this.coast.setView(this.camera)
     const {grid}=this.coast.view
     this.works=new IslandWorks(grid,this.coast.view.elevations,this.coast.view.ramps)
-    this.field=new SpringField(grid,{manualDrainage:true,blocked:id=>this.works.bridges.ids.includes(id)})
+    this.field=new SpringField(grid,{manualDrainage:true,blocked:id=>this.works.bridges.ids.includes(id),
+      excavated:id=>this.cuts.has(id)})
     this.state=this.field.snapshot()
     this.dual=new DualGrid(grid)
     this.junctions=new DualGrid(grid,'junctions')
@@ -116,7 +117,7 @@ export class SpringSession {
   }
   approach(id=this.goal):SpringResult {
     if(this.camera!=='first')return reject('按 M 回到地面再走近')
-    if(this.searching)return reject('看尺尖转向，按 W 自己走近泉脉')
+    if(this.searching&&id===undefined)return reject('看尺尖转向，按 W 自己走近泉脉')
     if(id===undefined||!this.scene.grid.cells[id])return reject('先选一个岩盖，按 1、2 或 3 查看')
     if(!this.opened&&id!==this.goal&&!this.active.frontier.includes(id)&&!this.caps.some(r=>r.id===id))return reject('请先找露出的白碎石')
     const path=approach(this.scene,this.position,this.tile(id),this.coast.reach)
@@ -130,9 +131,11 @@ export class SpringSession {
     const {path,id}=this.destination
     while(metres>0&&path.length){
       const p=this.position,q=path[0],d=gap(p,q)
-      if(d<.001){path.shift();continue}
-      const step=Math.min(.12,metres,d),next=offset(p,sub(q,p),step/d)
+      // A sub-millimetre remainder can still be just outside tool reach.
+      if(!d){path.shift();continue}
+      const step=Math.min(.12,metres,d),next=step===d?q:offset(p,sub(q,p),step/d)
       if(!this.move(next.x,next.z)){this.stop();return {id,arrived:false}}
+      if(step===d)path.shift()
       metres-=step
     }
     if(!path.length){this.stop();return {id,arrived:this.reachable(id)}}
@@ -170,6 +173,8 @@ export class SpringSession {
       const unsafe=this.works.unsafeEdit(id,this.scene.grid.at(this.position),true)
       if(unsafe)return reject(unsafe)
     }
+    const gated=fill&&this.scene.waterway?.edges.some(e=>!!e.setting&&(e.a===id||e.b===id))
+    const wet=fill&&this.scene.waterway?.cells.some(c=>c.id===id)
     if(fill)this.cuts.delete(id)
     else{
       const height=this.cuts.get(id)??0
@@ -178,7 +183,8 @@ export class SpringSession {
     }
     this.rebuild()
     const edge=this.scene.grid.cells[id].fan?.boundary
-    const message=fill?'已填平，挤出的水会流向低处':!this.opened||this.stage==='dig'||this.stage==='choose'?
+    const message=fill?'已填平'+(gated?'，相连的闸已拆除':'')+(wet?'，积水会流向低处':''):
+      !this.opened||this.stage==='dig'||this.stage==='choose'?
       '碎石变少，已到探泉区外 · B 可回填':edge?'挖到海岸了 · 按 K 在水边装闸':
         this.scene.waterway?.connected.length?'水沟通海 · K 装闸调节流量':'已挖沟 · 沿相邻低地继续挖到海岸'
     return {ok:true,message}
@@ -207,11 +213,8 @@ export class SpringSession {
     return {ok:true,message:'舀起 '+displayLiters(water.liters)+' 升 · '+this.temperature.toFixed(1)+' ℃'}
   }
   bridgePreview(ids:readonly number[]){
-    const next=this.works.preview(ids)
+    const next=this.works.preview(ids,this.position)
     if(!next.ok)return next
-    const at=this.scene.grid.at(this.position)
-    if(at&&!bridgeFooting(this.scene.grid,next,at,this.position))
-      return {...next,ok:false,message:'先走到岸上，给脚下的桥身留出空间'}
     if(this.stage!=='flowing'&&ids.some(id=>this.active.rocks.some(r=>r.id===id)))
       return {...next,ok:false,message:'先探完这片碎石土再搭桥'}
     return next

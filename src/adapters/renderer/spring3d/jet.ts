@@ -103,12 +103,12 @@ export class Jet {
     this.root.add(this.drops);
   }
 
-  level(surfaceY:number,flowLps:number){
-    this.root.visible=flowLps>0&&this.range>0&&Number.isFinite(surfaceY);
+  level(surfaceY:number,flowLPerMinute:number){
+    this.root.visible=flowLPerMinute>0&&this.range>0&&Number.isFinite(surfaceY);
     if(!this.root.visible)return;
     this.root.position.y=Math.max(this.floorY,surfaceY);
     if(this.rings)this.rings.visible=surfaceY>this.floorY+.001;
-    const force=Math.min(maxScale,Math.sqrt(flowLps/nominalFlow));
+    const force=Math.min(maxScale,Math.sqrt(flowLPerMinute/nominalFlow));
     this.height=nominalHeight*force;
     this.width=Math.min(.14*force,.4*this.range);
   }

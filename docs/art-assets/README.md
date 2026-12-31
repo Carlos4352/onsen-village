@@ -65,7 +65,7 @@
 | 涌泉水滴与回溅 `jet` | 海岛 | 已接入 | 地块泉眼按实际流量抛出三维水滴，跟随液面抬升。每泉最多 5 次绘制。 | [jet.ts L55](../../src/adapters/renderer/spring3d/jet.ts#L55) | 项目源码 |
 | 温泉蒸汽贴图 `mist` | 海岛 | 已接入 | 64×64 软边热汽，围绕出水处和气孔稀疏上浮。 | [water.ts L9](../../src/adapters/renderer/spring3d/water.ts#L9) | 项目源码 |
 | 落水波圈 `foam` | 海岛 | 已接入 | 水珠落点随液面更新，坑底干涸时不出波圈。 | [jet.ts L13](../../src/adapters/renderer/spring3d/jet.ts#L13) | 项目源码 |
-| 坑内蓄水与草地漫流 `terrain.runoff` | 海岛 | 已接入 | 按每格实际水位生成水面，薄层边缘淡出。共边水量决定波纹的朝向和速度。 | [waterline.ts L152](../../src/adapters/renderer/waterline.ts#L152) | 项目源码 |
+| 坑内蓄水与草地漫流 `terrain.runoff` | 海岛 | 已接入 | 坑面共享水位，薄层在草地上淡出。按每条共边的净流量绘制方向水纹和入海落水，关闸分开液面。 | [waterline.ts L189](../../src/adapters/renderer/waterline.ts#L189) | 项目源码 |
 | 动作光圈与工具摆动 `impact` | 海岛 | 已接入 | 操作后观察淡出的金环、挥铲和倾桶。 | [coastMotion.ts L144](../../src/adapters/renderer/coastMotion.ts#L144) | 项目源码 |
 | 灵客行动 `travel` | 海岛 | 已接入 | 按实际路径、候客、入池与付款回程阶段驱动。 | [coastMotion.ts L48](../../src/adapters/renderer/coastMotion.ts#L48) | 项目源码 |
 | 日光、天空光、阴影与海雾 `sun` | 海岛 | 已接入 | 高档启用方向光阴影。现场按 C 调整远景视距。 | [coastRenderer.ts L69](../../src/adapters/renderer/coastRenderer.ts#L69) | 项目源码 |

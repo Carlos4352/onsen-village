@@ -55,6 +55,8 @@ export interface SpringSite {
   readonly manualDrainage?:boolean;
   readonly heightM?:(id:number)=>number;
   readonly blocked?:(id:number)=>boolean;
+  /** 生成深层岩床时，绕开玩家已经挖出的沟。 */
+  readonly excavated?:(id:number)=>boolean;
   readonly canWalk?:(id:number)=>boolean;
   readonly ramp?:(id:number)=>boolean;
   readonly canCross?:(from:number,to:number)=>boolean;

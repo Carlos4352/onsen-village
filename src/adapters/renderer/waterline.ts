@@ -3,7 +3,8 @@ import {gap,mid,offset,standingPoint,sub,type IslandGrid} from '../../domain/qua
 import {clamp,type Vec2} from '../../domain/types'
 import type {WaterCell,WaterView} from '../../domain/watercourse'
 import {turfDrop} from './duoSurface'
-import {tideY} from './duoShore'
+import {shoreRails,tideY} from './duoShore'
+import {passageKey} from '../../domain/sluice'
 import {point,shift,Shapes} from './spring3d/shapes'
 
 type V=T.Vector3
@@ -20,6 +21,8 @@ const glass=new T.Color(0x8bded2),grass=new T.Color(0x3e918b)
 function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[]){
   const positions:number[]=[],colors:number[]=[]
   const wet=new Map(w.cells.map(c=>[c.id,c]))
+  const shut=new Set(w.edges.filter(e=>e.setting==='closed'&&e.b!==undefined).map(e=>e.key))
+  const separated=(a:number,b:number)=>shut.size>0&&shut.has(passageKey(a,b))
   const wakes:Wake[]=[]
   const vertex=(p:Vec2,y:number,tint:T.Color,alpha:number)=>{
     positions.push(p.x,y,p.z)
@@ -28,7 +31,7 @@ function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[])
   // Match all owners at a corner, including the third and fourth parcel.
   // Averaging just the next side made a bright triangular crack at a bend.
   type Sample={p:Vec2;h:number;color:T.Color;a:number}
-  type Join={y:number;sum:number;owners:number;ink:T.Color;a:number;land:boolean;dry:boolean}
+  type Join={y:number;sum:number;owners:number;ids?:number[];ink:T.Color;a:number;dry:boolean}
   const seams=new Map<number,Join[]>()
   const plots=w.cells.map(c=>{
     const q=grid.cells[c.id],center=standingPoint(q),y=waterY(c)
@@ -46,7 +49,7 @@ function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[])
       const side=over?i:grid.sideAt(q.id,mid(v,end))
       const other=q.sides[side]
       const n=other&&wet.get(other.i)
-      const shared=n&&Math.abs(waterY(n)-y)<.16
+      const shared=n&&!separated(c.id,n.id)&&Math.abs(waterY(n)-y)<.16
       const steps=over?Math.max(1,Math.ceil(gap(v,end)/.12)):1
       return {v,end,shared,steps}
     })
@@ -57,19 +60,17 @@ function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[])
         const id=Math.round(p.x*1e5)*1e7+Math.round(p.z*1e5)
         let owners=seams.get(id)
         if(!owners)seams.set(id,owners=[])
-        let join=owners.find(j=>Math.abs(j.y-y)<.16)
+        let join=owners.find(j=>Math.abs(j.y-y)<.16&&!j.ids?.some(id=>separated(id,c.id)))
         if(!join){
-          join={y,sum:0,owners:0,ink:new T.Color(0),a:0,land:false,dry:false}
+          join={y,sum:0,owners:0,ids:shut.size?[]:undefined,ink:new T.Color(0),a:0,dry:false}
           owners.push(join)
         }
         join.sum+=y
         join.ink.add(tint)
         join.a+=opacity
         join.owners++
-        if(!pit){
-          join.land=true
-          if(!shared||!s&&!prev.shared)join.dry=true
-        }
+        join.ids?.push(c.id)
+        if(!pit&&(!shared||!s&&!prev.shared))join.dry=true
         return {p,join,shared}
       })
     })
@@ -119,7 +120,43 @@ function sheet(grid:IslandGrid,w:WaterView,outline:(id:number)=>readonly Vec2[])
       point(offset(cross,towards,.55),Math.min(a.y,tideY+.014))
     const rate=.22+.62*clamp(liters/19,0,1),width=.047+.094*clamp(liters/20,0,1)
     const m=point(cross,(a.y+b.y)*.5)
-    if(!dst||Math.abs(a.y-b.y)>.16){
+    if(!dst){
+      // A clipped coastal fan has two curved half-edges. Sweep a short
+      // apron over the actual lip only while water is leaving this mouth.
+      const rim=shoreRails(grid.cells[from]).map(r=>r.at)
+      const force=clamp(liters/72,0,1),drop=Math.max(0,waterY(src)-b.y)
+      const reach=Math.min(.37,Math.sqrt(drop)*(.35+.34*force))
+      const direction=new T.Vector3(towards.x,0,towards.z).normalize()
+      const limit=Math.sqrt(force)*.45
+      const arc=(across:number,t:number)=>{
+        const u=(rim.length-1)*(.5+(across-.5)*2*limit*(1-t*.16))
+        const i=Math.floor(u)
+        const lip=mix(rim[i],rim[i+1],u-i)
+        const r=ripple(lip)*t
+        const offsetY=drop*t*t
+        const v=point(lip,waterY(src)+.002-offsetY+.005*r)
+        v.addScaledVector(direction,(reach+.05)*t-.05+.019*r)
+        return v
+      }
+      m.copy(arc(.5,0));m.y+=.009
+      b.copy(arc(.5,1));b.y+=.006
+      if(drop>.003){
+        const steps=10
+        for(let i=0;i<steps;i++){
+          const at=i/steps,after=(i+1)/steps
+          const alpha=i===0||i===steps-1?.48:.78
+          const tint=i%4===1?glass:shallow
+          for(const [t,u] of [[0,.32],[.32,.67],[.67,1]]){
+            const l=arc(at,t),r=arc(after,t),s=arc(at,u),z=arc(after,u)
+            const end=u===1?mint:tint
+            vertex(l,l.y,tint,alpha);vertex(s,s.y,end,alpha);vertex(r,r.y,tint,alpha)
+            vertex(s,s.y,end,alpha);vertex(z,z.y,end,alpha);vertex(r,r.y,tint,alpha)
+          }
+          const l=arc(at,1),r=arc(after,1),s=l.clone().lerp(r,.48).addScaledVector(direction,.072+.042*ripple(l))
+          vertex(l,l.y,mint,.84);vertex(r,r.y,mint,.84);vertex(s,s.y,glass,.12)
+        }
+      }
+    }else if(Math.abs(a.y-b.y)>.16){
       m.y=a.y
       const reach=point(offset(cross,towards,.22),b.y)
       const side=new T.Vector3(b.z-a.z,0,a.x-b.x).normalize().multiplyScalar(width*1.2)

@@ -122,6 +122,25 @@ describe('shared-edge spring water',()=>{
     expect(w.snapshot().cells).toEqual(before)
     balance(w.snapshot())
   })
+  it('spills over any free bank of the source bath, never through an unrelated building',()=>{
+    const {water:w,grid,channel,holes,source}=example()
+    const [a,b,c]=channel
+    const lining=[a,b]
+    const blocked=grid.adjacent(grid.cells[a].id).map(t=>t.i).filter(id=>id!==b&&id!==c)
+    w.terrain(holes.slice(2),[{...source,lining}],[...lining,...blocked])
+    expect(w.snapshot().connected).toEqual([a])
+    const open=step(w)
+    expect(open.cells.map(n=>n.id)).toContain(c)
+    expect(open.cells.every(n=>channel.slice(2,4).includes(n.id))).toBe(true)
+    expect(open.currents.some(flow=>flow.from===c&&flow.to===channel[3])).toBe(true)
+    expect(open.stored).toBeCloseTo(32,6)
+    const closed=new Watercourse(grid,grid.cells.map(()=>0))
+    closed.terrain(holes.slice(2),[{...source,lining:[a]}],[a,...grid.adjacent(grid.cells[a].id).map(t=>t.i)])
+    const sealed=step(closed,3)
+    expect(sealed.stored).toBe(0)
+    expect(sealed.seeped).toBe(96)
+    expect(sealed.connected).toEqual([])
+  })
   it('counts displaced water, scoops partial buckets and conserves heat when the two springs meet',()=>{
     const {water:w,holes,source,channel:[a,b]}=example()
     w.terrain(holes.slice(0,2),[source,{...source,id:b,flowLPerTick:18,temperatureC:47}])
@@ -142,6 +161,8 @@ describe('shared-edge spring water',()=>{
     const [a,b,c]=channel.slice(0,3)
     site.terrain(holes.slice(1,2),[])
     const tile=grid.cells[a].id
+    expect(site.preview([b],grid.cells[b].center).ok).toBe(false)
+    expect(site.preview([b],grid.cells[a].center).ok).toBe(true)
     expect(site.act({tool:'bridge',tile,span:[a,c]}).ok).toBe(false)
     expect(site.act({tool:'bridge',tile,span:[a,b,c]}).ok).toBe(true)
     expect(site.bridges.complete).toBe(true)

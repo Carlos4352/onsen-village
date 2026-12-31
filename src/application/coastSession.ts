@@ -113,7 +113,7 @@ export class CoastSession {
   setView(mode:CoastMode){this.playerMode=mode;return mode;}
   get view(){return this.current;}
   get position(){return this.location;}
-  bridgePreview(ids:readonly number[]){return this.sim.works?.preview(ids);}
+  bridgePreview(ids:readonly number[]){return this.sim.works?.preview(ids,this.location);}
   get inside(){return this.view.pools.find(p=>p.maintenance?.inside);}
   get bathHeight(){
     const p=this.inside,f=p?.maintenance?.floor;
@@ -263,6 +263,13 @@ export class CoastSession {
         '距离过远，请先走近':'前方有高差，请沿坡道走近';
     }
     if(this.playerMode){
+      if(action.tool==='bridge'&&!action.remove&&(!action.span||Array.isArray(action.span))){
+        const span=action.span??[action.tile.i];
+        if(span.length<=this.view.grid.cells.length){
+          const plan=this.bridgePreview(span);
+          if(plan&&!plan.ok)return plan.message;
+        }
+      }
       if(action.tool==='bridge'&&action.remove||action.tool==='dig'){
         const unsafe=this.sim.works?.unsafeEdit(action.tile.i,this.view.grid.at(this.location),action.tool==='dig');
         if(unsafe)return unsafe;
