@@ -1,6 +1,7 @@
-import {cross,crossing,dot,gap,normal,offset,sideStarts,standingPoint,sub,unit,type GridCell} from '../../domain/quadGrid';
-import {bridgeGate,type BridgeTile} from '../../domain/tileBridge';
-import type {Vec2} from '../../domain/types';
+import {pointInPolygon} from './geometry';
+import {cross,crossing,dot,gap,normal,offset,sideStarts,standingPoint,sub,unit,type GridCell,type IslandGrid} from './quadGrid';
+import {bridgeGate,type BridgePlan,type BridgeTile} from './tileBridge';
+import type {Tile,Vec2} from './types';
 
 interface Corner {
   p:Vec2;
@@ -45,4 +46,24 @@ export function bridgeOutline(q:GridCell,t:BridgeTile) {
     if(dot(line,line)>dot(run,run))run=line;
   }
   return {center,corners,run:unit(run)};
+}
+
+/** Only suspended decks restrict the floor within a cell. Check the same
+ * outline that supplies the visible rail, even on a diagonal turn. */
+export function bridgeFooting(grid:IslandGrid,plan:BridgePlan|undefined,tile:Tile,point:Vec2):boolean {
+  const part=plan?.tiles.find(t=>t.id===tile.i);
+  if(!part||part.kind==='end')return true;
+  if(!part.walkable)return false;
+  const {corners}=bridgeOutline(grid.cell(tile),part);
+  // Grid picking can resolve a shared seam to either owner. Allow 1 mm
+  // there, but reserve the physical half-width of each closed handrail.
+  let onSeam=false;
+  for(const [i,{p,open}] of corners.entries()){
+    const edge=sub(corners[(i+1)%corners.length].p,p);
+    const t=Math.max(0,Math.min(1,dot(sub(point,p),edge)/dot(edge,edge)));
+    const distance=gap(point,offset(p,edge,t));
+    if(!open&&distance<.035)return false;
+    if(open&&distance<=.001)onSeam=true;
+  }
+  return onSeam||pointInPolygon(point,corners.map(v=>v.p));
 }

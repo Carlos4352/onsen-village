@@ -3,7 +3,7 @@ import {dot,gap,normal,offset,sub,unit,type GridCell,type IslandGrid} from '../.
 import type {BridgePlan,BridgeTile} from '../../domain/tileBridge';
 import type {Vec2} from '../../domain/types';
 import {Surface} from './coastMasonry';
-import {bridgeOutline} from './tileBridgeShape';
+import {bridgeOutline} from '../../domain/tileBridgeShape';
 import {cedarMaterial} from './tileBridgeWood';
 
 const cedar=[0xe1a572,0xe6ae7e,0xdca172,0xeaba87];

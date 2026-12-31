@@ -40,12 +40,12 @@ if (confirmed && preview.ok) ids = [...preview.ids]
 
 - 存档只保留去重、排序后的格号。旧存档缺少该项时按空数组读取。重放沿用相同地图种子、铺设和拆除顺序及地形状态。
 - 逐格拆除调用 `bridgeRemove(grid, ids, id, site)`。确认前保留旧数组即可撤销预览。挖填或道路变化后用 `bridgePlan` 重算，无需保存模型型号、朝向或水位。
-- 对每个行走目标调用 `bridgeDeck(plan, id)`。可走时返回桥面世界高度，否则返回 `undefined`。穿过桥身边缘时还要检查 `links`，仅在开口处进出。整张图的 `complete` 只用于概览提示。
+- 对每个行走目标调用 `bridgeDeck(plan, id)`。可走时返回桥面世界高度，否则返回 `undefined`。穿过桥身边缘时还要检查 `links`，仅在开口处进出。`bridgeFooting(grid, plan, tile, point)` 在桥身格内按实际板面限位，避开护栏，开口处保留 1 毫米误差。整张图的 `complete` 只用于概览提示。
 - 桥与闸门分层。桥占格，闸门占边。桥梁模块不修改闸门、出流规则、挖掘状态或水量。
 
 ## 模型与验收
 
-运行时资产 `terrain.tileBridge` 由项目原创的[板面轮廓](../../../src/adapters/renderer/tileBridgeShape.ts)、[杉木材质](../../../src/adapters/renderer/tileBridgeWood.ts)和[桥梁批次](../../../src/adapters/renderer/tileBridge.ts)生成。固定车站引桥 C09 保持原样，未引入第三方模型或贴图。
+运行时资产 `terrain.tileBridge` 由项目原创的[板面轮廓](../../../src/domain/tileBridgeShape.ts)、[杉木材质](../../../src/adapters/renderer/tileBridgeWood.ts)和[桥梁批次](../../../src/adapters/renderer/tileBridge.ts)生成。固定车站引桥 C09 保持原样，未引入第三方模型或贴图。
 
 - 依照「岛形与网格」「池岸与道路」，把同一共边的两段按共享中点拼合。正常桥面最宽 0.92 米，对接路板时每侧最多延伸 0.30 米。过桥开口按实际板宽校验，低于 0.50 米时不接桥身。每个接头只生成一对柱和一条压条。
 - 依照「材质与变形」「庭园低模和烘焙」，木板每米六条，板缝和细纹使用切线空间法线及线性 ORM，底色用 sRGB。桥身、桥柱及压条保留实体厚度，整批共用一个正面材质。重建时释放旧几何，退出时释放贴图和材质。
