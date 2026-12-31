@@ -98,6 +98,8 @@
 .co-dialog h3{font-size:14px;color:var(--gold)}
 .co-options{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:19px}
 .co-options :is(a,button){background:#28504c;padding:10px}
+.co-options [data-act=switch-island]{grid-column:1 / -1;background:#30665b}
+.co-options .co-service:disabled{color:#c8d3c7;background:#304848;cursor:default}
 @media(max-width:1080px){
   .co-game .co-guide,.co-game .co-board{width:181px;top:81px;padding:12px;}
   .co-game .co-guide,.co-game .co-view,.co-game .co-brand{left:13px}
@@ -290,4 +292,46 @@
   .co-game .co-bucket{bottom:114px}
   .co-game .co-tools button{width:min(8.7vw,54px)}
   .co-game .co-hint{max-width:94vw;white-space:normal;text-align:center}
+}
+
+/* The discovery notes share the business journal, away from the crosshair. */
+.co-game .co-guide:has(.co-survey [data-cap]){width:244px;max-width:42vw}
+.co-survey{display:grid;gap:4px;margin-top:10px;font-size:13px}
+.co-survey button{padding:6px 7px;background:#22534f;color:#fff6de;border-radius:8px;font-weight:600}
+.co-survey button kbd{color:#ffdc93;opacity:1;font-weight:700}
+.co-game:has([data-tool=lamp][aria-pressed=true]) [data-act=survey-rod] kbd{display:none}
+.co-game .co-survey button:hover{background:#316d62;color:white}
+.co-game .co-survey button:focus-visible{outline-color:#964424}
+.co-survey button[data-cap]{display:grid;grid-template-columns:auto 1fr auto;gap:6px;
+  color:#203f3b;background:#ad8f5626;text-align:left;line-height:1.45;border:1px solid #8555322b}
+.co-survey [data-cap] span{font-size:12px;font-weight:500}
+.co-survey [data-cap] small{font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap}
+.co-survey [data-marked=true] small{color:#893a1e}
+.co-survey [data-excluded=true] b{text-decoration:line-through 2px}
+.co-game .co-survey [data-cap][aria-pressed=true]{background:#235650;color:#fff9da;border-color:#173c38}
+.co-survey [data-cap]:is(:hover,[aria-pressed=true]) small{color:#ffdf91}
+.co-level-line{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.co-pool-temp,.co-bucket small{color:#ade2d5;font-size:12px}
+.co-bucket:has(small:not([hidden])){display:grid;grid-template-columns:auto 1fr;row-gap:0}
+.co-bucket:has(small:not([hidden])) svg{grid-row:span 2}
+/* In a short window, the journal and camera controls leave too little
+ * space for simultaneous train and queue notifications on the left. */
+@media(max-width:1240px),(max-height:710px){
+  .co-game[data-survey-stage]:not([data-view=map]) .co-feed{
+    top:62px;bottom:auto;left:50%;transform:translateX(-50%);justify-items:center;max-width:min(32vw,290px)
+  }
+}
+@media(max-width:1080px),(max-height:680px){
+  .co-game .co-guide:has(.co-survey [data-cap]){width:218px}
+  .co-survey{margin-top:6px;font-size:12px;gap:3px}
+  .co-survey button{padding:5px;gap:4px}
+  .co-survey button[data-cap]{gap:4px;padding:4px 5px}
+}
+@media(max-width:820px),(max-height:620px){
+  .co-game[data-survey-stage] .co-guide:has(.co-progress[hidden]) .co-chapter{display:flex;margin-bottom:4px;font-size:10px;letter-spacing:.04em}
+  .co-game .co-guide:has(.co-survey:not([hidden])){width:181px;max-width:42vw}
+  .co-game .co-guide:has(.co-survey [data-cap]){width:218px}
+}
+@media(max-height:550px){
+  .co-game .co-guide:has(.co-survey:not([hidden])){max-height:calc(100dvh - 187px);overflow-y:auto;pointer-events:auto}
 }

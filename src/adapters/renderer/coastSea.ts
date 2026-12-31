@@ -61,7 +61,7 @@ export class Scenery {
   readonly extension:T.Mesh;
   readonly stationX:number;
   private readonly travel:number;
-  constructor(kit:CoastAssets,grid:IslandGrid,low:boolean){
+  constructor(kit:CoastAssets,grid:IslandGrid,low:boolean,reception=false){
     const base=new Batch(kit),w=grid.width,d=grid.depth;
     const at=grid.cell(grid.station),count=at.points.length,k=at.sides.findIndex((n,i)=>!n&&at.points[i].z===0&&at.points[(i+1)%count].z===0);
     const pier=this.stationX=mid(at.points[k],at.points[(k+1)%count]).x;
@@ -134,9 +134,21 @@ export class Scenery {
     }
     base.model('lamp',pier-.64,.08,-.34,Math.PI,.68,.68,.68);
     base.model('lamp',pier+.64,.08,-.34,0,.68,.68,.68);
-    const [,pz,r]=islets[2],px=offshore(islets[2][0],pz,r)-.36;
-    base.box(0x51392e,px,-.1,pz,2.85,.23,2.2,-.35);
-    base.model('desk',px,.01,pz,-.35,.66,.66,.66);
+    if(reception){
+      // Extend the timber landing sideways. The bay stays clear of the
+      // carriage, the guest lane and every tile the player can excavate.
+      const x=pier+2.29,z=-.727;
+      for(let j=0;j<8;j++)base.box(timber[j%3],x,.014,-.094-j*.174,3.11,.1,.159);
+      for(const side of [-1,1]){
+        base.box(0x75442c,x,-.08,z+side*.59,3.08,.13,.14);
+        for(const col of [-1,0,1])base.draw(kit.bar,0x70432e,x+col*1.38,-.25,z+side*.59,.162,.52,.162);
+      }
+      base.model('desk',x,.064,z,0,.66,.66,.66);
+    }else{
+      const [,pz,r]=islets[2],px=offshore(islets[2][0],pz,r)-.36;
+      base.box(0x51392e,px,-.1,pz,2.85,.23,2.2,-.35);
+      base.model('desk',px,.01,pz,-.35,.66,.66,.66);
+    }
     base.build(this.instances);
     const metal=kit.material(0x783a2e),lacquer=kit.material(0xc8462a),roof=kit.material(0x31424c);
     this.train=new T.Mesh(new T.BoxGeometry(4.1,1.02,.94),[metal,metal,roof,roof,lacquer,lacquer]);

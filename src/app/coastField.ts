@@ -32,6 +32,9 @@ export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
   const point=(tile:Tile,label:string)=>({point:v.grid.center(tile),label});
   const nearest=(cells:readonly Tile[])=>cells.slice().sort((a,b)=>gap(at,v.grid.center(a))-gap(at,v.grid.center(b)))[0];
   if(!v.source) {
+    // In the survey campaign the player must find the first hot stone.
+    // R/E only service already exposed edges and the player's own markers.
+    if(v.field)return;
     const found=v.holes.find(p=>p.rumbling);
     if(found)return point(found,'轰鸣处');
     const untried=v.survey.filter(t=>!v.holes.some(h=>same(h,t)));
@@ -43,6 +46,16 @@ export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
   if(tool==='bucket'){
     const aimed=hover&&v.pools.find(p=>p.shape.cells.some(t=>same(t,hover)));
     if(!v.bucket){
+      if(v.field&&v.waterway){
+        const options=v.waterway.sources.flatMap(s=>{
+          const tile=v.grid.cells[s.id].id;
+          const pool=v.pools.find(p=>p.shape.cells.some(t=>same(t,tile)));
+          const water=pool?.volume??v.waterway!.cells.find(c=>c.id===s.id)?.liters??0;
+          return water>0?[tile]:[];
+        });
+        const here=hover&&options.find(t=>same(t,hover));
+        if(here||options.length)return point(here??nearest(options),'取水');
+      }
       const local=v.pools.find(p=>p.source);
       return point(hover&&aimed?.source?hover:local?nearest(local.shape.cells):v.source,'取水');
     }

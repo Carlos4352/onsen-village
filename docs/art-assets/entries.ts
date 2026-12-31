@@ -29,7 +29,7 @@ const scene = renderer + 'coastRenderer.ts'
 const lab = 'src/app/gridLab.ts'
 const springLab = 'src/app/springLab/'
 const spring = '围岩探泉试玩'
-const field = '探泉实地试玩'
+const field = '潮见岛经营和探泉实地试玩'
 const spring3d = renderer + 'spring3d/'
 const coast = '海岛'
 const project = '项目源码'
@@ -110,10 +110,11 @@ export const entries: Entry[] = [
   ...[['g01','海松'],['g02','绣球花'],['g03','翠竹'],['g04','苔石组'],['g05','手水钵'],
       ['g06','木长凳'],['g07','朱伞'],['g08','竹篱'],['g09','汤旗'],['g10','纸灯']].map(([id,name])=>
     model(id,name,renderer+'garden/index.ts','整件软边低模，含内嵌底色和切线法线。按 7 摆放，Q 旋转。庭园补充库见 07 分册。')),
-  model('desk', '露天接待檐', sea, 'B04 远岛布景，等比 0.66，无室内或前台操作。木柱、檐口和台上物合计按整件计数。'),
+  model('desk', '露天接待檐', sea, 'B04 接待檐，等比 0.66。探泉经营局位于到站栈桥侧翼，原存档和独立样地在远岛。木柱、檐口和台上物合计按整件计数。'),
   model('moss','芽冠苔灵',motion,'当前来客使用 B01，按真实行程候车、行走、入浴与回站。'),
   code(fx,'halo','苔灵光环',motion,'const halo=new T.Mesh(kit.ring','B12 在苔灵头顶独立绘制，取色由地图与来客编号确定。'),
   code(generated,'gardenPainter','庭院局部坐标与旋转',renderer+'garden/painter.ts','class GardenPainter','把源件的局部坐标转换为烘焙前的实例批次。','离线','制作工具'),
+  code(ui,'coastSurvey','经营探泉手记','src/ui/coastSurvey.ts','function surveyNote(', '随揭土、选盖、手动研究和尺尖合拢更新现场线索，未找到热石前不指路。'),
   code(ui,'activity','营业动态','src/ui/coastActivity.ts','class CoastActivity','到站、离岛、候客原因和逐笔付款。'),
   code(ui,'terrain_review','共用角件验收','src/ui/terrainReview.ts','function terrainReview(', '在 ?preview=terrain 切换三、四、五角和海岸、连挖样地。'),
   code(ui,'terrain_style','地形验收面板样式','src/ui/terrainReview.css','.co-review','仅用于验收入口。检查窄屏下的切换和还原按钮。'),
@@ -142,7 +143,7 @@ export const entries: Entry[] = [
   code(generated, 'plant_geometry', '庭园花木与石钵造型', renderer+'garden/botany.ts', 'function botanicalMesh', 'C01–C07、C14 和 G01–G05 的烘焙源件。用叶缘剪影、折叶和顶点色造型。','离线','制作工具'),
   code(generated, 'verge', '石路土边与庭园接触暗部', renderer+'coastVerge.ts', 'class LawnDetail', 'D01–D06 周围按路板外轮廓染土，沿过渡带散布短簇三叶草。拆除后还原颜色。'),
   code(generated, 'islets', '远岛、灌木与松树', sea, 'const shrub', 'C04–C07。缩远俯视，低档降低远景松树数量。'),
-  code(generated, 'station', '站台、引桥与双轨', sea, 'for(const z of [railZ', '沿海侧查看 pier 木栈桥和 rail 轨枕，站位跟随地图。'),
+  code(generated, 'station', '站台、引桥与双轨', sea, 'for(const z of [railZ', '沿海侧查看 pier 木栈桥和 rail 轨枕，接待檐的支台在引桥侧面，固定留出下客通道。'),
   code(generated, 'train_box', '海上列车', sea, 'this.train=new', '按时刻表移动的占位列车，扩站后在末尾追加一节车厢。', coast, '占位'),
   code(generated, 'avatar', '斗笠苦工', attendant, 'body.build(', 'B05。俯视显示。眼高 1.48 米，含帽约 1.8 米，第一人称切为工具挂点。'),
   code(generated, 'spade', '长柄铲', attendant, 'function makeTool', 'B06。按 1 挖掘。握点为原点，铲头朝局部 +Y，三个视角共用网格。'),

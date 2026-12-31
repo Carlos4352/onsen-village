@@ -37,13 +37,14 @@ export class IslandWorks {
     else this.terrain([],[])
   }
 
-  terrain(holes:readonly {i:number;height:number}[],sources:readonly Inlet[],obstacles:readonly number[]=[],roads:readonly number[]=[]){
+  terrain(holes:readonly {i:number;height:number}[],sources:readonly Inlet[],obstacles:readonly number[]=[],roads:readonly number[]=[],protectedGround?:(id:number)=>boolean){
     const blocked=new Set([this.grid.station.i,...obstacles])
     const gaps=new Set(holes.map(h=>h.i)),paths=new Set(roads)
     for(const {id:{i}} of this.grid.cells){
       if(this.ramps[i])blocked.add(i)
       const y=this.elevations[i]??0
-      this.sites[i]=blocked.has(i)||sources.some(s=>s.id===i)?
+      this.sites[i]=protectedGround?.(i)?{kind:'blocked',y,reason:'先探明这片岩层，再架桥'}:
+        blocked.has(i)||sources.some(s=>s.id===i)?
         {kind:'blocked',y,reason:'请绕开泉眼、坡口、站台、汤池和摆设'}:
         {kind:gaps.has(i)?'gap':'land',y,road:paths.has(i)}
     }

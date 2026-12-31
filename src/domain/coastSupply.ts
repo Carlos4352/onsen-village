@@ -1,4 +1,12 @@
 import type {BathState} from './bath';
+import type {Inlet} from './watercourse';
+import type {CoastBath} from './coastWater';
+
+// Before commissioning only the 41 and 47 degree field springs feed the channels.
+function fieldBlend(liters:number,temperature=waters.mist.temperature as number){
+  const hot=liters*Math.min(1,Math.max(0,(temperature-waters.mist.temperature)/(waters.ember.temperature-waters.mist.temperature)));
+  return combine(pure(liters-hot),pure(hot,'ember'));
+}
 import type {Charge,CoastTech,ToolId} from './coastTech';
 import {deposit,displayLiters} from './coastWater';
 import {combine,measure,portion,pure,waters,waterKinds,type Blend,type Mixture,type WaterKind} from './supplyMix';
@@ -74,13 +82,25 @@ export class CoastSupply {
   wellAt(cell:number){return this.wells.find(w=>w.id===cell);}
   hasMount(id:string){return this.hasFilter(id)||this.lines.some(l=>l.pool===id);}
   mix(pool:BathState){return measure(this.blends.get(pool.id)??pure(pool.volumeL));}
-  activate(source:number,water:{reserve:number;bucket:number},baths:readonly BathState[]){
+  activate(source:number,water:{reserve:number;bucket:number;bucketTemperatureC?:number},baths:readonly CoastBath[],inlets?:readonly Inlet[]){
     if(this.active)return;
     const carried=Math.min(this.capacity,water.bucket),reserve=Math.min(wellCapacity,water.reserve);
     this.migration=water.bucket-carried+water.reserve-reserve;
-    this.buckets[0]=pure(carried);
-    for(const bath of baths)this.blends.set(bath.id,pure(bath.volumeL));
+    this.buckets[0]=fieldBlend(carried,water.bucketTemperatureC);
+    for(const bath of baths)this.blends.set(bath.id,fieldBlend(bath.volumeL,bath.temperatureC));
+    if(inlets?.length){
+      for(const inlet of inlets)this.attach(inlet);
+      return;
+    }
     this.wells.push({id:source,type:'mist',...waters.mist,reserve});
+  }
+  attach(inlet:Inlet){
+    if(this.wellAt(inlet.id))return;
+    const type=inlet.temperatureC===waters.ember.temperature?'ember':'mist';
+    this.wells.push({id:inlet.id,type,name:waters[type].name,rate:inlet.flowLPerTick,temperature:inlet.temperatureC,reserve:0});
+  }
+  retain(bath:BathState,water:{liters:number;temperatureC:number}){
+    this.accept(bath,fieldBlend(water.liters,water.temperatureC),water.liters);
   }
   pickSite(id:number,type:WaterKind) {
     if(!waterKinds.includes(type)||this.wells.some(w=>w.type===type))return err('该泉已开或泉型无效');
@@ -254,7 +274,7 @@ export class CoastSupply {
     return spill;
   }
   account(){
-    return {bucket:this.carried,bucketCapacity:this.capacity,reserve:this.wells.reduce((n,w)=>n+w.reserve,0),
+    return {bucket:this.carried,bucketTemperatureC:measure(this.buckets[this.current]).temperature,bucketCapacity:this.capacity,reserve:this.wells.reduce((n,w)=>n+w.reserve,0),
       rechargePerTick:this.wells[0].rate-2,extra:this.produced,discarded:this.discarded};
   }
   snapshot(){

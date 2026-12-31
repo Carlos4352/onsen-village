@@ -46,6 +46,7 @@ export class CoastRenderer {
   setBrush(patch?:number,pressing=false){this.brushTarget=patch;this.pressing=pressing;}
   private readonly ray=new T.Raycaster();
   private picking:CoastPicking;
+  private readonly reception:boolean;
   private readonly hover=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({
     color:0xffe387,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide}));
   private readonly edge=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0xffefac}));
@@ -57,7 +58,8 @@ export class CoastRenderer {
   private aspect=1;
   private clock=0;
   private obstacles:Vec2[]=[];
-  constructor(private canvas:HTMLCanvasElement,private grid:IslandGrid,private rules:CoastRules,view?:Pick<CoastView,'elevations'|'ramps'>){
+  constructor(private canvas:HTMLCanvasElement,private grid:IslandGrid,private rules:CoastRules,view?:Pick<CoastView,'elevations'|'ramps'>&Partial<Pick<CoastView,'field'>>){
+    this.reception=!!view?.field;
     this.picking=new CoastPicking(grid,view?.elevations,view?.ramps);
   }
   async init(webgl:boolean,low:boolean){
@@ -84,7 +86,7 @@ export class CoastRenderer {
     this.scene.add(sun,sky,this.fp);
     await this.kit.load();
     this.motion=new CoastMotion(this.kit);this.fp.add(this.motion.firstHand);
-    this.environment=new Scenery(this.kit,this.grid,low);
+    this.environment=new Scenery(this.kit,this.grid,low,this.reception);
     this.terrain=new CoastTerrain(this.kit);
     this.scene.add(this.environment.root,this.terrain.root,this.motion.root,this.props);
     this.gridLines=new T.LineSegments(new T.BufferGeometry(),

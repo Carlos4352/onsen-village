@@ -50,7 +50,8 @@ export function springSite(site:PipeSite&{seed:number;roads:readonly Tile[]},typ
 
 /** Upgrades keep the existing lining and choose a reachable, unoccupied vent.
  * The preview in the book and the confirmed command must name the same tile. */
-export function commissionSite(v:PipeSite&{seed:number;roads:readonly Tile[];source?:Tile}){
+export function commissionSite(v:PipeSite&{seed:number;roads:readonly Tile[];source?:Tile;field?:unknown}){
+  if(v.field)return v.source?.i;
   if(!v.source||!v.pools.some(p=>p.shape.cells.some(t=>t.i===v.source!.i)))return v.source?.i;
   return springSite(v,'mist',v.pools.flatMap(p=>p.door?[p.door.dry]:[]),v.source);
 }
