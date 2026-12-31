@@ -36,8 +36,9 @@ const lockRange=1.8;
 export class SpringField {
   readonly #shallow:SpringDiscovery;
   readonly #site:SpringSite;
-  #buried?:{game:SpringDiscovery;entry:number;canProbe:(position:Vec2)=>boolean};
+  #buried?:{game:SpringDiscovery;entry:number;ids:readonly number[];canProbe:(position:Vec2)=>boolean};
   #probed=false;
+  #researched=false;
 
   constructor(private readonly grid:IslandGrid,site:SpringSite={}){
     const relief=islandRelief(grid);
@@ -57,9 +58,24 @@ export class SpringField {
     return (this.#probed?this.#buried!.game:this.#shallow).contains(id);
   }
 
+  /** Blueprint changes may cover an undetected deposit. Never reject
+   * ordinary work for a hidden reason, and never move a located deposit. */
+  refreshSite(){
+    if(!this.#researched||this.#probed)return;
+    if(this.#buried&&!this.#buried.ids.some(i=>this.#site.blocked?.(i)||this.#site.excavated?.(i)))return;
+    this.locate(this.#shallow.snapshot());
+  }
+
+  private locate(shallow:SpringView){
+    const found=deepDeposit(this.grid,this.#site,shallow);
+    if(!found){this.#buried=undefined;return;}
+    const {puzzle,site,canProbe}=found;
+    this.#buried={game:new SpringDiscovery(this.grid,site,puzzle,soilClues),entry:puzzle.hotStone,ids:puzzle.ids,canProbe};
+  }
+
   snapshot():FieldView {
     const shallow=this.#shallow.snapshot();
-    const unlocked=!!this.#buried;
+    const unlocked=this.#researched;
     const next=this.#probed?this.#buried:undefined;
     return {
       shallow,unlocked,points:!unlocked&&shallow.stage==='flowing'?1:0,
@@ -90,17 +106,16 @@ export class SpringField {
 
   act(action:FieldAction):SpringResult {
     if(action.type==='research'){
-      if(this.#buried)return reject('寻龙尺已解锁');
+      if(this.#researched)return reject('寻龙尺已解锁');
       const shallow=this.#shallow.snapshot();
       if(shallow.stage!=='flowing')return reject('先打开暖雾泉，获得 1 点研究点');
-      const found=deepDeposit(this.grid,this.#site,shallow);
-      if(!found)return reject(this.#site.manualDrainage?'没有足够的平地探测深泉':'没有能同时留出取水岸和溪道的深层岩床');
-      const {puzzle,site,canProbe}=found;
-      this.#buried={game:new SpringDiscovery(this.grid,site,puzzle,soilClues),entry:puzzle.hotStone,canProbe};
+      this.locate(shallow);
+      if(!this.#buried)return reject(this.#site.manualDrainage?'没有足够的平地探测深泉，请先清出一片空地':'没有能同时留出取水岸和溪道的深层岩床');
+      this.#researched=true;
       return {ok:true,message:'寻龙尺已解锁，顺着尺尖寻找深层泉脉'};
     }
     if(action.type==='probe'){
-      if(!this.#buried)return reject('请先解锁寻龙尺');
+      if(!this.#buried)return reject(this.#researched?'没有足够的平地探测深泉，请先清出一片空地':'请先解锁寻龙尺');
       if(this.#probed)return reject('已定下尺印，换铲揭土');
       const {id,locked}=this.signal(action.position,0);
       if(!locked||action.id!==id)return reject('还没探到，顺着尺尖再走近些');

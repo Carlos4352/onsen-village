@@ -53,6 +53,8 @@ export interface SpringView {
 export interface SpringSite {
   /** 现场版保留原坑，水道由玩家挖掘。图解版仍可预演溪路。 */
   readonly manualDrainage?:boolean;
+  /** 经营局有已砌的泉池和远池。可沿通路绕到深层入口。 */
+  readonly settlement?:boolean;
   readonly heightM?:(id:number)=>number;
   readonly blocked?:(id:number)=>boolean;
   /** 生成深层岩床时，绕开玩家已经挖出的沟。 */

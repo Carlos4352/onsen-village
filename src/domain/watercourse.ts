@@ -260,7 +260,7 @@ export class Watercourse {
 
   /** One deterministic game minute. In a lined business bath only its
    * measured surplus, if any, reaches the natural watercourse. */
-  step(surplusL?:number){
+  step(surplusL?:number|ReadonlyMap<number,number>){
     this.flux.clear()
     this.outflow=0
     // The extent can increase while a shallow sheet is already subsiding.
@@ -268,7 +268,7 @@ export class Watercourse {
     this.beforeSpill=0
     for(const b of this.wet)this.beforeSpill+=Math.max(0,b.volume-capacity(b))
     for(const s of this.sources){
-      const amount=surplusL??s.flowLPerTick
+      const amount=typeof surplusL==='number'?surplusL:surplusL?.get(s.id)??s.flowLPerTick
       if(!amount)continue
       this.supplied+=amount
       const rim=this.rims.get(s.id)
