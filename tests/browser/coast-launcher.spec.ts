@@ -14,8 +14,8 @@ test('离线开始页进入高差图初次开张，第一人称接待首客后�
   await page.setViewportSize({width:1280,height:720});
   await page.goto(file(local?'开始游戏.html':'dist/开始游戏.html')+'?quality=low&backend=webgl2');
   const menu=page.getByRole('navigation',{name:'选择试玩场景'});
-  await expect(menu.getByRole('link')).toHaveCount(6);
-  for(const name of ['围岩探泉','台地漫游'])await expect(menu.getByRole('link',{name})).toBeInViewport();
+  await expect(menu.getByRole('link')).toHaveCount(7);
+  for(const name of ['探泉实地试玩','围岩探泉','台地漫游'])await expect(menu.getByRole('link',{name})).toBeInViewport();
   const shot=(label:string)=>page.screenshot({path:info.outputPath(label+'.png'),fullPage:true});
   await shot('launcher');
   await menu.getByRole('link',{name:'初次开张'}).click();
