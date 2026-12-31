@@ -134,12 +134,20 @@ function gardenView() {
 // computes grass colours, UV1 and scatter using the original island coordinates.
 function samplePatch(view, cells, origin) {
   const keep=new Set(cells.map(q=>key(q.id)))
-  const dualTiles=view.dualTiles.map(tile => {
+  // D08–D13 crop both gameplay and render sectors. A full-island ground
+  // batch would refer to paint outside the sample's grid.cells.
+  const crop=tiles=>tiles.map(tile => {
     const sectors=tile.sectors.filter(sector => keep.has(key(sector.tile)))
     return {...tile,sectors,states:sectors.map(s=>tile.states[tile.sectors.indexOf(s)])}
   })
-  const grid=Object.create(view.grid,{cells:{value:cells}})
-  return {...view,grid,survey:[],roads:[],dualTiles,origin}
+  const dualTiles=crop(view.dualTiles)
+  const groundTiles=view.groundTiles===view.dualTiles ? dualTiles : crop(view.groundTiles)
+  // A sample ends on continuous grass. Mirror its height at cropped edges:
+  // null denotes the sea, and a neighbour without paint denotes a pool.
+  const patch=cells.map(q=>({...q, sides:q.sides.map(side=>
+    side && !keep.has(key(side)) ? q.id : side)}))
+  const grid=Object.create(view.grid,{cells:{value:patch}})
+  return {...view,grid,survey:[],roads:[],dualTiles,groundTiles,origin}
 }
 function cutView(id){
   const game=new Coast(coastConfig,1),view=game.snapshot(),{grid}=view
