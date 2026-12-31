@@ -98,6 +98,8 @@
 .co-dialog h3{font-size:14px;color:var(--gold)}
 .co-options{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:19px}
 .co-options :is(a,button){background:#28504c;padding:10px}
+.co-options [data-act=switch-island]{grid-column:1 / -1;background:#30665b}
+.co-options .co-service:disabled{color:#c8d3c7;background:#304848;cursor:default}
 @media(max-width:1080px){
   .co-game .co-guide,.co-game .co-board{width:181px;top:81px;padding:12px;}
   .co-game .co-guide,.co-game .co-view,.co-game .co-brand{left:13px}
