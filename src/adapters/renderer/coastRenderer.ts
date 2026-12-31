@@ -165,7 +165,7 @@ export class CoastRenderer {
     if(v.maintenance){
       if(!this.care){this.care=new CoastMaintenance();this.scene.add(this.care.root);}
       this.care.update(v,time,this.brushTarget,this.pressing,pose.position);
-      if(pose.first&&v.pools.some(p=>p.maintenance?.inside))hover=undefined;
+      if(pose.first&&(tool==='brush'||v.pools.some(p=>p.maintenance?.inside)))hover=undefined;
     }
     if(this.outlineRevision!==v.revision){
       this.obstacles=v.lamps.filter(t=>blocksCamera(t.decoration))

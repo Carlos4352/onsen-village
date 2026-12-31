@@ -334,6 +334,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     renderer.pose(pose());hover=pick();sync();
   };
   const pointAtGuide=()=>{
+    brush=undefined;
     if(mode==='map'){zoom=1;pan=home();return;}
     readSight();
     if(guide)({yaw,pitch}=aimHere(guide.point,guide.y));
@@ -342,6 +343,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     hover=pick();sync();
   };
   const approachGuide=(exit=false)=>{
+    brush=undefined;
     if(mode==='map')return;
     if(pending){cancel();return;}
     readSight();
@@ -688,7 +690,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   }
   root.replaceChildren(canvas,ui);
   renderer.resize();
-  document.title=preview?previewTitles[preview]+' · 海雾汤庭':'海雾汤庭 · 温泉乡';
+  document.title=rehearsal?'清池换水 · 海雾汤庭':preview?previewTitles[preview]+' · 海雾汤庭':'海雾汤庭 · 温泉乡';
   if(preview==='camera')showPanel(true);
   if(legacy)hud.message('新岛的格子已变化，已另开进度并保留旧海岛存档。');
   if(failed)hud.message('读档异常，已保留原档。此局暂不覆盖。',true);

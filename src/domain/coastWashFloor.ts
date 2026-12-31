@@ -4,13 +4,14 @@ import {fitBanks,type Landing,type Piece} from './quadFit';
 import {cross,dot,gap,normal,offset,sub,unit} from './quadGrid';
 import {tangent,type Footprint} from './tilemap';
 import {clamp,type Vec2} from './types';
-import type {DirtPatch,MaintenanceRules} from './coastMaintenance';
+import {patchCount,type DirtPatch,type MaintenanceRules} from './coastStains';
 
 type Mark=Omit<DirtPatch,'layers'|'id'>;
 type Segment=readonly [Vec2,Vec2];
 export interface WashFloor {
   readonly shape:Footprint;
   readonly wall:readonly Segment[];
+  readonly bins:ReadonlyMap<string,readonly Segment[]>;
   readonly radius:number;
   readonly reach:number;
   readonly landing:Vec2;
@@ -30,33 +31,58 @@ function distance2(p:Vec2,a:Vec2,b:Vec2){
   return (dx-t*x)**2+(dz-t*z)**2;
 }
 
+// A flood step is short. A chord beyond the disk + one step cannot be hit.
+const stride=.15;
+function wallBins(wall:readonly Segment[],radius:number){
+  const bins=new Map<string,Segment[]>(),pad=radius+stride+1e-8;
+  for(const edge of wall){
+    const [a,b]=edge;
+    for(let x=Math.floor(Math.min(a.x,b.x)-pad);x<=Math.floor(Math.max(a.x,b.x)+pad);x++)
+      for(let z=Math.floor(Math.min(a.z,b.z)-pad);z<=Math.floor(Math.max(a.z,b.z)+pad);z++){
+        const id=x+','+z;
+        if(!bins.has(id))bins.set(id,[]);
+        bins.get(id)!.push(edge);
+      }
+  }
+  return bins;
+}
+const nearby=(f:WashFloor,p:Vec2)=>f.bins.get(Math.floor(p.x)+','+Math.floor(p.z))??[];
+function onStairs(f:WashFloor,p:Vec2){
+  const to=sub(p,f.landing),depth=dot(to,f.axis);
+  return depth>=-.02&&depth<.43&&Math.abs(cross(f.axis,to))<.405;
+}
+
 /** The walkable disk and the brush both use the actual swept stone chords.
  * Keep the original island holes too, including concave or split shorelines. */
 export function washStanding(f:WashFloor,p:Vec2){
-  const {shape,radius,wall}=f;
+  const {shape,radius}=f;
   if(!pointInPolygon(p,shape.outer.vertices)||shape.islands.some(i=>pointInPolygon(p,i.vertices)))return false;
-  const to=sub(p,f.landing);
-  if(dot(to,f.axis)<.43&&Math.abs(cross(f.axis,to))<.405)return false;
-  return !wall.some(([a,b])=>distance2(p,a,b)<radius*radius-1e-9);
+  return !onStairs(f,p)&&!nearby(f,p).some(([a,b])=>distance2(p,a,b)<radius*radius-1e-9);
 }
-function clear(f:WashFloor,a:Vec2,b:Vec2){
-  return !f.wall.some(([u,v])=>intersects(a,b,u,v));
+function clear(wall:readonly Segment[],a:Vec2,b:Vec2){
+  return !wall.some(([u,v])=>intersects(a,b,u,v));
 }
 export function washWalk(f:WashFloor,a:Vec2,b:Vec2){
-  if(!washStanding(f,b)||!clear(f,a,b))return false;
+  return washStanding(f,b)&&walkBetween(f,a,b);
+}
+function walkBetween(f:WashFloor,a:Vec2,b:Vec2){
+  const length=gap(a,b),wall=length<=stride+1e-8?nearby(f,b):f.wall;
   // Neither a long E step nor a frame skip may cut a corner.
-  if(f.wall.some(([u])=>distance2(u,a,b)<f.radius*f.radius-1e-9))return false;
-  const steps=Math.ceil(gap(a,b)/.055),d=sub(b,a);
-  for(let i=1;i<steps;i++){
-    const rel=sub(offset(a,d,i/steps),f.landing);
-    if(dot(rel,f.axis)<.43&&Math.abs(cross(f.axis,rel))<.405)return false;
-  }
+  if((length>=f.radius&&!clear(wall,a,b))||wall.some(([u])=>distance2(u,a,b)<f.radius*f.radius-1e-9))return false;
+  const steps=Math.ceil(length/.055),d=sub(b,a);
+  for(let i=1;i<steps;i++)if(onStairs(f,offset(a,d,i/steps)))return false;
   return true;
 }
 export function brushReach(f:WashFloor,from:Vec2,at:Vec2,y:number,baseY:number){
   // The working hand is 0.90 m above the empty floor, below the camera.
   if(Math.hypot(gap(from,at),baseY+.40-y)>f.reach+1e-6)return '离污迹太远，按 E 走近';
-  if(!clear(f,from,at))return '池壁挡住了刷子，按 E 绕到污迹前';
+  if(!clear(f.wall,from,at))return '池壁挡住了刷子，按 E 绕到污迹前';
+  // The two uprights on A05 stand at ±0.352, 0.438 m past the landing.
+  const front=offset(f.landing,f.axis,.438);
+  for(const x of [-.352,.352]){
+    const rail=offset(front,normal(f.axis),x);
+    if(distance2(rail,from,at)<.045**2)return '扶手挡住了刷子，按 E 绕到污迹前';
+  }
 }
 function sample(piece:Piece){
   const n=piece.corner?turnSegments:1;
@@ -67,7 +93,6 @@ function sample(piece:Piece){
  * this ladder. The graph is private to this pool and need not be serialised. */
 function reachable(f:WashFloor,foot:Vec2){
   const nodes=[foot],parent=[-1],coords=[[0,0]],visited=new Set(['0,0']);
-  const stride=.15;
   for(let i=0;i<nodes.length;i++){
     const [x,z]=coords[i];
     for(const [a,b] of [[x+1,z],[x,z+1],[x-1,z],[x,z-1]]){
@@ -75,7 +100,7 @@ function reachable(f:WashFloor,foot:Vec2){
       if(visited.has(k))continue;
       const p={x:foot.x+stride*a,z:foot.z+stride*b};
       if(!washStanding(f,p)){visited.add(k);continue;}
-      if(!washWalk(f,nodes[i],p))continue;
+      if(!walkBetween(f,nodes[i],p))continue;
       visited.add(k);coords.push([a,b]);nodes.push(p);parent.push(i);
     }
   }
@@ -137,7 +162,8 @@ export function planBathAccess(shape:Footprint,door:Landing,r:MaintenanceRules):
   const runs=pieces.map(piece=>({piece,points:sample(piece)}));
   const wall=runs.flatMap(({points})=>points.slice(1).map((p,i)=>[points[i],p] as const));
   const axis=normal(tangent(door));
-  const floor:WashFloor={shape,wall,radius:r.avatarRadiusM,reach:r.brushReachM,landing:door.slot,axis};
+  const floor:WashFloor={shape,wall,bins:wallBins(wall,r.avatarRadiusM),radius:r.avatarRadiusM,
+    reach:r.brushReachM,landing:door.slot,axis};
   const foot=[.78,.69,.6,.51,.45].map(d=>offset(door.slot,axis,d)).find(p=>washStanding(floor,p));
   if(!foot)return;
   const {nodes,parent}=reachable(floor,foot);
@@ -171,7 +197,7 @@ export function planBathAccess(shape:Footprint,door:Landing,r:MaintenanceRules):
     if(!spots.length)return;
   }
   const sides=runs.filter(({piece})=>piece.part!=='ladder'&&piece.part!=='steps');
-  const walls:Mark[]=[];
+  const walls:Omit<Mark,'stand'>[]=[];
   for(const {piece,points} of sides){
     const len=points.slice(1).reduce((sum,p,i)=>sum+gap(p,points[i]),0);
     const halfWidth=Math.min(.235,len*.475);
@@ -180,27 +206,29 @@ export function planBathAccess(shape:Footprint,door:Landing,r:MaintenanceRules):
     if(!strip)continue;
     const point=strip[8],y=piece.corner?-.316:-.226;
     if(gap(point,door.slot)<.48)continue;
-    const stand=findStand(floor,nodes,point,y,[strip[4],strip[12]]);
-    if(!stand)continue;
-    walls.push({label:piece.corner?'转角石缝':'内壁水线',point,y,wall:strip,halfWidth,halfHeight:.102,stand});
+    walls.push({label:piece.corner?'转角石缝':'内壁水线',point,y,wall:strip,halfWidth,halfHeight:.102});
   }
-  function addWall(label:string,choice:Mark[]){
-    const mark=choice.find(p=>!spots.some(s=>s.wall&&gap(s.point,p.point)<.39));
-    if(!mark)return false;
-    spots.push({...mark,label,y:label==='内壁水线'?-.226:mark.y});
-    return true;
+  function addWall(choice:typeof walls,title?:string){
+    for(const m of choice){
+      if(spots.some(s=>s.wall&&gap(s.point,m.point)<.39))continue;
+      const label=title??(gap(m.point,door.slot)<1.15?'梯旁内壁':m.label);
+      const y=label==='内壁水线'?-.226:m.y;
+      const stand=findStand(floor,nodes,m.point,y,[m.wall![4],m.wall![12]]);
+      if(!stand)continue;
+      spots.push({...m,label,y,stand});
+      return true;
+    }
+    return false;
   }
   const away=walls.sort((a,b)=>gap(b.point,door.slot)-gap(a.point,door.slot));
-  if(!addWall('内壁水线',away.filter(m=>m.label==='内壁水线'))&&!addWall('内壁水线',away))return;
+  if(!addWall(away.filter(m=>m.label==='内壁水线'),'内壁水线')&&!addWall(away,'内壁水线'))return;
+  // Keep the first return in front of the handrails when possible.
+  const depth=(p:Vec2)=>dot(sub(p,door.slot),axis);
+  const turns=away.filter(m=>m.label==='转角石缝').sort((a,b)=>depth(b.point)-depth(a.point));
+  if(!addWall(turns,'转角石缝')&&!addWall(away,'转角石缝'))return;
   const near=[...walls].reverse();
-  if(!addWall('转角石缝',near.filter(m=>m.label==='转角石缝'))&&!addWall('转角石缝',near))return;
-  while(spots.length<r.maxPatches){
-    const next=near.find(m=>!spots.some(s=>s.wall&&gap(s.point,m.point)<.39));
-    if(next)addWall(gap(next.point,door.slot)<1.15?'梯旁内壁':next.label,[next]);
-    else if(!addFloor('池底水渍'))break;
-  }
   // Enough sites even if several customers finish the same tick.
-  const required=Math.min(r.maxPatches,Math.max(r.minPatches,Math.ceil(shape.areaM2/r.patchAreaM2)+r.patchOffset)+1);
-  if(spots.length<required)return;
+  const required=patchCount(shape.areaM2,r.extraPatchAtDirt,r);
+  while(spots.length<required)if(!addWall(near)&&!addFloor('池底水渍'))return;
   return {floor,foot,nodes,parent,spots};
 }

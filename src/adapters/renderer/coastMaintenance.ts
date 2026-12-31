@@ -59,7 +59,7 @@ function flipSign(plate:Plate){
   return finish();
 }
 
-const postX=.428,postZ=-.272,signY=.424,valveX=-.433;
+const postX=.46,postZ=-.135,signY=.424,valveX=-.433;
 function fixtures(open:boolean,steps:boolean){
   const {add,box,peg,finish}=woodwork();
   // The sign stays outside the cedar handrail even at full swing.
@@ -98,25 +98,35 @@ function fixtures(open:boolean,steps:boolean){
 // Columns hold the normal, aimed and pressed outlines, so changing aim
 // only touches UVs. No sprites floating above a wall or transparent stacks.
 const pixels=160;
+function mottling(x:number,y:number){
+  const u=Math.floor(x),v=Math.floor(y);
+  function value(a:number,b:number){
+    const h=Math.imul(a+73,374761393)^Math.imul(b-27,668265263);
+    return ((Math.imul(h^(h>>>13),1274126177)>>>8)&65535)/65535-.5;
+  }
+  const mix=(a:number,b:number,t:number)=>a+(b-a)*t*t*(3-2*t);
+  return mix(mix(value(u,v),value(u+1,v),x-u),mix(value(u,v+1),value(u+1,v+1),x-u),y-v);
+}
 function mineralAtlas(){
   const width=3*pixels,height=2*pixels,rgba=new Uint8Array(width*height*4);
   const sin=Math.sin;
   for(let j=0;j<pixels;j++)for(let i=0;i<pixels;i++){
     const x=2*(i+.5)/pixels-1,y=2*(j+.5)/pixels-1;
-    const grain=((Math.imul(i+1,33647)^Math.imul(j+5,29531))&255)/255;
-    const wavy=.045*sin(10*x+5*y)+.049*sin(15*y-3*x)+.022*sin(22*x+15*y)+.015*sin(39*y-26*x);
-    const radius=Math.hypot(x,y),r=radius+wavy+.034*(grain-.5);
-    const sweep=y-.34*x+.1*x*x+.013*sin(x*16+y)+.02*(grain-.5);
-    const streak=sin(sweep*31+1.02)+.32*sin(sweep*91);
-    const speck=sin(23*x-15*y)+sin(27*y+12*x);
-    const edge=r>.755&&r<.808;
-    const spot=r<.735||(r<.872&&speck>1.81);
-    const tone=Math.round(14*grain+9*sin(7*x+6*y)+9*streak+12*speck);
+    // Patches grow along a mineral band, breaking up at the edges.
+    // The second row retains narrow deposits between the brush tracks.
+    const grain=mottling(i,j),base=mottling(3*x,3*y),fine=mottling(25*x,17*y),damp=mottling(9*x,5*y);
+    const radius=Math.hypot(x,y),bend=y+.18*base+.09*sin(5*x);
+    const r=Math.hypot(x,1.38*bend)+.38*damp+.18*fine+.09*grain;
+    const sweep=y-.30*x+.12*x*x+.012*sin(x*16+y)+.016*grain;
+    const streak=sin(sweep*34+1.02)+.34*sin(sweep*126)+damp;
+    const edge=r>.815&&r<.87&&grain>-.36;
+    const spot=r<.76||(r<.94&&fine>.18&&grain>.07);
+    const tone=Math.round(17*grain+32*base+21*damp+16*fine+4*streak);
     for(let row=0;row<2;row++){
       const full=row===0;
-      const dirt=spot&&(full||streak>.11||speck>1.5);
-      const salt=dirt&&(r>.65||speck>1.48||grain>.96);
-      const color=salt?(full?0xd99b54:0xf1d296):full?0x975027:0xd4a269;
+      const dirt=spot&&(full||streak>.2||fine>.36);
+      const salt=dirt&&(r>.63||base+.65*fine+.4*grain>.38||Math.abs(bend+damp*.06+.1)<.02);
+      const color=salt?(full?0xc7955f:0xe7cca6):full?0x915533:0xb79068;
       for(let col=0;col<3;col++){
         const at=4*((j+row*pixels)*width+i+col*pixels);
         const ring=col>0&&edge;

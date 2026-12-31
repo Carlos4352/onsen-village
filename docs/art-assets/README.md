@@ -57,7 +57,7 @@
 | 实例材质与颜色缓存 `batch` | 海岛 | 已接入 | Batch 按几何合批，植被、庭石保留顶点色与法线，其余基础件使用平面着色。 | [coastAssets.ts L52](../../src/adapters/renderer/coastAssets.ts#L52) | 项目源码 |
 | 草地底色与地表材质 `grass` | 海岛 | 已接入 | 继承 ground 的底色、切线法线、遮蔽和粗糙度，地块叠加顶点色。 | [coastTerrain.ts L44](../../src/adapters/renderer/coastTerrain.ts#L44) | 项目源码 |
 | 翻牌、铜排栓和折叠梯 `bath_fittings` | 海岛 | 已接入 | 高差试玩沿 A05 与 A06 的梯口放置。按本池营业、开栓和排空状态翻牌、转动排水涡纹及展开检修梯。 | [coastMaintenance.ts L63](../../src/adapters/renderer/coastMaintenance.ts#L63) | 项目源码 |
-| 池底和弯墙矿垢 `bath_stains` | 海岛 | 已接入 | 手动排空后按实际污片层数显示。沿拟合内壁铺设，刷出浅纹后露出石面，最后一片靠近时闪边。 | [coastMaintenance.ts L101](../../src/adapters/renderer/coastMaintenance.ts#L101) | 项目源码 |
+| 池底和弯墙矿垢 `bath_stains` | 海岛 | 已接入 | 手动排空后按实际污片层数显示。沿拟合内壁铺设，刷出浅纹后露出石面，最后一片靠近时闪边。 | [coastMaintenance.ts L110](../../src/adapters/renderer/coastMaintenance.ts#L110) | 项目源码 |
 | 清池刷毛 `brush_tufts` | 海岛 | 已接入 | 复用原 8 号工具握点。压刷时刷毛弯曲，离开起手片或松开复位。 | [coastAttendant.ts L58](../../src/adapters/renderer/coastAttendant.ts#L58) | 项目源码 |
 | 池水与污损 `pool_water` | 海岛 | 已接入 | 砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。 | [coastTerrain.ts L65](../../src/adapters/renderer/coastTerrain.ts#L65) | 项目源码 |
 | 海面渐变和碎光 `sea_water` | 海岛 | 已接入 | 按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。 | [coastSea.ts L31](../../src/adapters/renderer/coastSea.ts#L31) | 项目源码 |

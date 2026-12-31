@@ -34,6 +34,7 @@ interface Pool {
   bath:BathState;
   care?:BathCare;
   access?:BathAccess;
+  rejectedDoors?:Set<string>;
   type:'ladder'|'steps';
   pinned?:string;
   door?:Landing;
@@ -92,6 +93,7 @@ export class Coast {
   private readonly lamps = new Map<string,PlacedDecoration>();
   private readonly guests:CoastGuests;
   private readonly accessCache=new WeakMap<Footprint,Map<string,BathAccess|undefined>>();
+  private proposal?:{signature:string;shape:Footprint};
   private readonly economy:Economy;
   private pools:Pool[]=[];
   private nextId=1;
@@ -139,6 +141,12 @@ export class Coast {
     if(!cache.has(door.id))cache.set(door.id,planBathAccess(shape,door,r));
     return cache.get(door.id);
   }
+  private candidates(p:Pool){
+    const raw=this.landings(p.shape);
+    // If a route reached a dry tile but the ladder had no usable foot, do
+    // not suggest this same dead end again on the next paving preview.
+    return p.rejectedDoors?raw.filter(d=>!p.rejectedDoors!.has(d.id)):raw;
+  }
   private conditions(p:Pool):BathConditions {
     return {...this.guests.dirt(p.bath.id),busy:this.guests.uses(p.bath.id),route:!!p.route,
       access:p.access,minimum:Math.ceil(minimumWaterL(p.shape.areaM2,this.config.balance))};
@@ -147,16 +155,24 @@ export class Coast {
   private connects(p:Pool) {
     const {station}=this.grid;
     // The platform alone cannot serve as a road. Neither islands nor the world edge are exits.
-    const all=this.landings(p.shape);
+    const all=this.candidates(p);
     if(p.pinned&&!all.some(e=>p.pinned===e.id))p.pinned=undefined;
     const fixed=p.care?.working?p.door?.id:p.pinned;
-    const allowed=all.filter(e=>(!fixed||e.id===fixed)&&!this.lamps.has(key(e.dry))&&
-      this.land.heightAt(e.dry)===0&&(!p.care||this.plan(p.shape,e)));
-    const route=roadRoute(station,new Set(this.roads.keys()),allowed,
-      t=>this.grid.adjacent(t).filter(next=>canCross(this,t,next)));
-    p.route=route;
-    p.door=route?.door??allowed.find(e=>this.roads.has(key(e.dry)))??allowed[0];
-    if(p.care)p.access=p.door?this.plan(p.shape,p.door):undefined;
+    const allowed=all.filter(e=>(!fixed||e.id===fixed)&&!this.lamps.has(key(e.dry))&&this.land.heightAt(e.dry)===0);
+    const roads=new Set(this.roads.keys());
+    // Only the selected entrance needs a walk graph. Discard inaccessible
+    // candidates in route order without flooding the basin for every edge.
+    for(;;){
+      const route=roadRoute(station,roads,allowed,t=>this.grid.adjacent(t).filter(next=>canCross(this,t,next)));
+      const door=route?.door??allowed.find(e=>roads.has(key(e.dry)))??allowed[0];
+      const access=p.care&&door?this.plan(p.shape,door):undefined;
+      if(!p.care||!door||access){
+        p.route=route;p.door=door;p.access=access;
+        return;
+      }
+      (p.rejectedDoors??=new Set()).add(door.id);
+      allowed.splice(allowed.indexOf(door),1);
+    }
   }
   private changed(tile?:Tile) {
     for(const p of this.pools)if(!this.guests.uses(p.bath.id))this.connects(p);
@@ -218,6 +234,16 @@ export class Coast {
     return '已挖 '+(-h).toFixed(2)+' 米 · '+(this.discovered===undefined?hint:
       h<=-b.water.poolTargetDepthM?'深度已够，按 2 查看池岸':'继续挖至 '+b.water.poolTargetDepthM+' 米');
   }
+  private traceProposal(cells:Tile[]){
+    if(!this.config.maintenance)return this.grid.trace(cells);
+    // Preview and confirmation share geometry only. Live permissions, traffic,
+    // terrain and occupied dry tiles are still evaluated on every attempt.
+    const signature=cells.map(key).join('|');
+    if(this.proposal?.signature===signature)return ok(this.proposal.shape);
+    const trace=this.grid.trace(cells);
+    if(trace.ok)this.proposal={signature,shape:trace.value};
+    return trace;
+  }
   private shapePlan(t:Tile,remove?:Pool):Result<{joined:Pool[];cells:Tile[];shape?:Footprint},string> {
     const joined=remove?[remove]:adjoining(this.grid,this.pools,t);
     if(joined.some(p=>this.guests.uses(p.bath.id)))return err('有灵客使用这座池，等它回站再改岸');
@@ -228,7 +254,7 @@ export class Coast {
     }
     const cells=joined.flatMap(p=>p.shape.cells).filter(x=>!same(x,t));
     if(!remove)cells.push(t);
-    const trace=cells.length?this.grid.trace(cells):undefined;
+    const trace=cells.length?this.traceProposal(cells):undefined;
     if(trace&&!trace.ok)return err(trace.error==='PINCH'?'两岸只在一点接触，先补齐相邻一格':'会拆成两座池，请从末端逐格拆');
     const reason=!remove&&trace?.ok?terraceError(this,trace.value):undefined;
     if(reason)return err(reason);
@@ -261,7 +287,9 @@ export class Coast {
       // Keep the same dirt account on an extension. A new rim needs a fresh
       // opening check, so shallow water cannot silently admit another guest.
       const care=this.config.maintenance?new BathCare(this.config.maintenance):undefined;
-      this.pools.push({number,shape,bath,care,type:first?.type??'ladder',pinned:first?.pinned,route:undefined});
+      const previous=first?.pinned;
+      const pinned=care&&previous&&!this.landings(shape).some(e=>e.id===previous&&this.plan(shape,e))?undefined:previous;
+      this.pools.push({number,shape,bath,care,type:first?.type??'ladder',pinned,route:undefined});
     } else this.water.overflow(liters);
     // A constructed basin has a lined half-metre floor. Its spring shaft stays below the lining.
     if(remove&&!same(this.source,t))this.land.restore(t,-b.terrain.bedrockHeightM);
@@ -449,6 +477,8 @@ export class Coast {
     const status=this.status(p);
     if(p.care){
       if(status==='dirty')return {rank:1,reason:p.care.inside?'店主正在池内刷洗':p.care.stage==='draining'?'正在排水':
+        p.care.stage==='paused'?'排水已暂停，按 8 到梯口续排':
+        p.care.stage==='dry'?(p.care.unwashed?'已排空，按 8 下池刷洗':'池底已净，按 8 到梯口关栓'):
         this.guests.uses(p.bath.id)?'本池谢客，等灵客回站':'本池待检修，按 8 排水刷洗'};
       if(status==='closed')return {rank:2,reason:p.care.stage==='closed'?'本池已谢客':'按 8 到梯口翻牌接客'};
       if(status==='reserved')return {rank:5,reason:'预计积垢已到上限，等本批灵客出浴'};
@@ -538,7 +568,7 @@ export class Coast {
       maintenance:p.care?.view(p.bath,this.conditions(p)),
       dirty:p.bath.dirtyLoad,source:this.onSource(p),door:p.door,route:p.route?.path,
       entry:p.type,manual:!!p.pinned,pinned:p.pinned,status:this.status(p),busy:this.guests.uses(p.bath.id),
-      parts:fitBanks(p.shape,p.door,p.type),candidates:this.landings(p.shape),
+      parts:fitBanks(p.shape,p.door,p.type),candidates:this.candidates(p),
     }));
     return {tick:this.clock,seed:this.seed,maintenance:this.config.maintenance,grid:this.grid,station:this.grid.station,elevations:this.elevations,ramps:this.ramps,
       revision:this.revision,dualTiles:this.dualTiles,groundTiles:this.groundTiles,source,discovered:this.discovered,survey:this.grid.survey,holes,

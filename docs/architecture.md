@@ -28,6 +28,8 @@
 |`adapters/renderer/workshop/tables.ts`|`WorkshopTables` 负责实物、镜头、动画和射线。`CoastRenderer.props` 接它的 `root`，由挂载方释放。`render` 的工具可传 `null` 表示空手，末尾可传近景相机 `detail` 隐藏店主。旧调用不变。拖动、点实物和点按钮都用 `perform`。|
 |`ports/coastLens.ts`、`adapters/persistence/coastLens.ts`|现场镜头的范围、默认值、读写与校验。设置独立于地图，键为 `bor-onsen-field-camera-v1`。无设置或格式无效时逐项回退。|
 |`app/coastCameraScene.ts`、`app/coastWaterScene.ts`|按参数动态载入。`cameraScene(coastConfig)` 从双客共浴开始，暂停并展开 C 面板。`waterScene(coastConfig)` 从两池缺水、玩家已提满桶开始。两者保留固定布局与地块编号。`?preview=first` 默认用地图 1 的台地新局，`?preview=heights` 俯看台地全岛。|
+|`domain/coastMaintenance.ts`、`coastStains.ts`、`coastWashFloor.ts`|[高差试玩清池](gameplay/bath-maintenance.md)。`BathCare` 管一池排栓、污迹分层和开门条件。`planBathAccess` 按真实岸石截面、内岛和梯口生成可达污片及返程。积垢和座位归 `CoastGuests`，废水归 `CoastWater`。|
+|`application/coastBrush.ts`、`app/coastMaintenanceScene.ts`、`ui/coastCare.ts`|准星接触和单笔拖刷在应用层判定，`CoastSession` 复查第一人称、站位和距离。红牌起点通过正常指令和四次接待生成。HUD 读取动作与拦截原因，`adapters/renderer/coastMaintenance.ts` 只投影牌面、排栓和污迹。|
 |`adapters/input/coastLook.ts`、`ui/coastCameraPanel.ts`|原生锁鼠与转向、镜头读数及预设。C 面板只上报参数，运行入口同步投影和本地偏好。|
 |`adapters/renderer/coastCamera.ts`、`coastPicking.ts`|`stepEyeLevel` 平滑第一人称脚下的高差。`aimAtGround(pose, targetY)` 保持换眼高前后的瞄准点。`CoastPicking.pick(ray)` 比较各高度台面、坡面三角形与可见立面，连续挖掘以原始坑口选格。坡地图的 `mapHome` 和 `frameMap` 传 `inland=true`，从站台朝向内陆。|
 |`adapters/renderer/coastAttendant.ts`、`coastMotion.ts`|店主、八种工具、手持和越肩避让由 `CoastAttendant` 持有。`CoastMotion` 装配店主、灵客、列车及泉水表现。`sprayVisibility` 只影响越肩镜头与店主之间的喷流和蒸汽。|
@@ -78,6 +80,7 @@
 - `CoastView.pools[].number` 随 `id` 生成，扩建沿用原号，合池沿用参与合并的第一口池。`constructionPreview(view, tile)` 提供建成总席位 `seats`、涉及各池的原席位合计 `previous` 与关联 `pool`，多池优先返回仍受保护的一口。原 `proposedSeats` 在保护中仍返回 `undefined`。`bucketPreview` 的 `liters` 为本次可取或可倒的升数，倒水另有桶余 `left` 和离入浴线还差的 `short`，无操作时返回 `undefined`。均为只读查询，不改变 v3 指令语义。
 - `CoastView` 新增池位、片区、接待计数、`events` 和 `receipts`。池的 `surfaceY` 统一驱动水面、泉口与角色入水高度。已挖地格的 `hot` 只公开玩家实际挖出的热土，`roadWork(view, focus)` 为手记、金点与准星返回同一施工池和待清理障碍。[程序拆分](gameplay/outdoor-code.md)给出最小调用示例、状态时序和扩展方式。[交接入口](gameplay/handoff.md)列出职责与回归场景。
 - 潮见岛默认从 `terraceConfig` 开局，存档键为 `bor-onsen-coast-slopes`，指定种子时追加 `-<seed>`，载荷中的 `layout` 为 `slopes`。高程与坡道由种子重算，指令只记录挖建等改动。旧台地与平面图不迁移、不删除、不跨布局重放。`grid=legacy` 保留 `bor-onsen-coast-v3` 键。台地漫游与地形验收不读写经营进度。
+- 只有台地漫游和清池换水使用 `maintenanceConfig`。两者共用 `slopes` 布局和版本 4 指令日志，各用 `bor-onsen-coast-heights-maintenance-v4-free-<seed>` 与 `bor-onsen-coast-heights-maintenance-v4-red-1`。按原顺序重放 `brush` 指令和每个时步，恢复已完成的层数和位置。拖动中的半笔不入档。普通经营保留版本 3。
 
 ## 1. 旧版经营的策划基线
 

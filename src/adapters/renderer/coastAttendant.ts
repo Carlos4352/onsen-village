@@ -260,11 +260,14 @@ export class CoastAttendant {
     if(this.tufts){
       this.tufts.rotation.z=pressure*(.39+.09*Math.sin(time*14));
       this.tufts.scale.y=1-.2*pressure;
+      // Carry the grip with the wrist. At full pressure the near edge of the
+      // bristles touches the stain just below the centre of the sight.
+      this.wrist.position.x=first?pressure*(-.075+.016*Math.sin(time*14)):0;
     }
     if(first){
-      this.implement.position.set(.258,-.241,-.521);
-      this.implement.rotation.set(-.73-(this.tufts ? .53*pressure : .956*dip),0,
-        this.tufts?-.114+.24*pressure:-.114,'YXZ');
+      this.implement.position.set(.258+(this.tufts?this.wrist.position.x:0),-.241,-.521);
+      this.implement.rotation.set(-.73-(this.tufts ? .23*pressure : .956*dip),0,
+        this.tufts?-.114+.49*pressure:-.114,'YXZ');
       this.implement.scale.setScalar(.826);
     }else{
       this.implement.position.set(...grip);

@@ -1,22 +1,11 @@
 import type {BathState} from './bath';
-import type {Vec2} from './types';
+import {patchCount,type DirtPatch,type MaintenanceRules} from './coastStains';
+export {patchCount,type DirtPatch,type MaintenanceRules} from './coastStains';
 import {err,ok} from './types';
 import type {BathAccess} from './coastWashFloor';
 
-export type MaintenanceRules=Readonly<typeof import('../../data/maintenance.json')>;
 export type CareOp='open'|'close'|'drain'|'pause'|'enter'|'scrub'|'exit'|'seal';
 export type CareStage='filling'|'serving'|'closed'|'draining'|'paused'|'dry';
-export type DirtPatch=Readonly<{
-  id:number;
-  label:string;
-  point:Vec2;
-  y:number;
-  halfWidth:number;
-  halfHeight:number;
-  wall?:readonly Vec2[];
-  stand:Vec2;
-  layers:number;
-}>;
 export interface BathConditions {
   busy:boolean;
   route:boolean;
@@ -24,12 +13,6 @@ export interface BathConditions {
   access?:BathAccess;
   actual:number;
   reserved:number;
-}
-
-export function patchCount(area:number,dirt:number,r:MaintenanceRules){
-  if(!dirt)return 0;
-  return Math.min(r.maxPatches,Math.max(r.minPatches,Math.ceil(area/r.patchAreaM2)+r.patchOffset)
-    +Number(dirt>=r.extraPatchAtDirt));
 }
 
 /** The drain never changes dirt. A completed patch removes exactly its
@@ -64,7 +47,7 @@ export class BathCare {
     if(!c.route)return '请从站台铺路到本池梯口';
   }
   view(bath:BathState,c:BathConditions){
-    const red=this.red(c.actual);
+    const red=this.red(c.actual)||(this.unwashed&&this.red(this.load));
     const plate=red?'red':!this.serving?'closed':c.actual>=this.rules.warnDirt?'yellow':'open';
     const next:CareOp=this.inside?(this.unwashed?'scrub':'exit'):
       this.serving?'close':this.stage==='filling'?'open':

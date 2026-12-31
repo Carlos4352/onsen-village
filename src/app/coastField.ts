@@ -74,7 +74,7 @@ export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
         return patch&&!exit?{point:patch.point,y:patch.y,label:patch.label,stand:patch.stand,poolId:p.id}:
           {point:d.slot,y:p.baseY,label:'上岸梯口',stand:m.foot,poolId:p.id};
       }
-      return {...point(d.water,p.number+' 号池梯口'),landing:d.dry,poolId:p.id};
+      return {...point(d.water,p.number+' 号池梯口'),y:p.baseY-.15,landing:d.dry,poolId:p.id};
     }
     const blocked=new Set(v.guests.filter(g=>g.blocked).map(g=>g.poolId));
     const empty=v.pools.filter(p=>!p.bathing);

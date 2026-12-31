@@ -491,7 +491,7 @@ export class CoastHud {
           const active=current.id===(guide?.poolId??p?.id);
           this.mark('co-pool-tag'+(active?' current':''),current.number+' 号 · '+current.size,v.grid.center(cell),current.baseY+.42);
         }
-        const list=field&&m?.inside?[]:tool==='entry'?current.candidates:current.door?[current.door]:[];
+        const list=field&&m&&(m.inside||tool==='brush')?[]:tool==='entry'?current.candidates:current.door?[current.door]:[];
         for(const d of list)this.mark('co-entry'+(d.id===current.door?.id?' current':''),'',d.slot,current.baseY+.13);
       }
     }
