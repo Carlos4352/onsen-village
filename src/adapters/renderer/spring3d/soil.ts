@@ -2,9 +2,10 @@ import * as T from 'three/webgpu';
 import type {IslandGrid} from '../../../domain/quadGrid';
 import type {FieldView,RockView} from '../../../domain/springDiscovery/field';
 import {block,Clay,density,stride} from './soilClay';
-import {extent,SoilLayers,SoilMarks} from './soilClues';
+import {cellBounds,extent,SoilLayers,SoilMarks} from './soilClues';
 
 const minimum=16;
+const bedKey=(v:FieldView)=>v.deep?'deep/'+v.deep.hotStone:'shallow/'+v.shallow.hotStone;
 const signature=(r:RockView)=>[r.id,+r.warm,+r.vent,+r.broken,r.edges.join('.'),r.grooves.join('.')].join('/');
 const wrap=(i:number,n:number)=>((i%n)+n)%n;
 
@@ -102,6 +103,18 @@ class SoilAtlas {
     }
   }
 
+  private address(x:number,z:number){
+    return block*(wrap(x-this.originX,this.columns)+this.width*wrap(z-this.originZ,this.rows));
+  }
+
+  // 只缓存底土计算结果，不写贴图。环绕地址已占用时留给 bake 检查实际世界坐标。
+  prime(x:number,z:number){
+    const at=this.address(x,z);
+    if(this.clay.has(at))return false;
+    this.clay.set(at,new Clay(x,z,this.seed));
+    return true;
+  }
+
   bake(rocks:SoilMarks[]){
     const pages=new Map<number,{x:number;z:number;marks:SoilMarks[];key:string}>();
     for(const mark of rocks){
@@ -109,7 +122,7 @@ class SoilAtlas {
       for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
         const ink=mark.pageKey(x,z);
         if(ink===undefined)continue;
-        const at=block*(wrap(x-this.originX,this.columns)+this.width*wrap(z-this.originZ,this.rows));
+        const at=this.address(x,z);
         let page=pages.get(at);
         if(!page)pages.set(at,page={x,z,marks:[],key:x+','+z});
         if(ink){page.key+='|'+ink;page.marks.push(mark);}
@@ -147,16 +160,9 @@ export class SpringSoil {
   private last='';
   constructor(private readonly grid:IslandGrid,private readonly seed:number){}
 
-  update(view:FieldView):T.MeshStandardMaterial|undefined{
+  private sheet(view:FieldView,{columns,rows}={columns:minimum,rows:minimum}){
     const active=view.deep??view.shallow;
-    if(active.stage==='flowing'||!active.rocks.length)return;
-    const origin=(view.deep?'deep/':'shallow/')+active.hotStone;
-    const rocks=[...active.rocks].sort((a,b)=>a.id-b.id);
-    const key=rocks.map(signature).join('|');
-    if(this.atlas&&this.origin===origin&&this.last===key)return this.atlas.material;
-    const marks=rocks.map(r=>new SoilMarks(this.grid.cells[r.id],r,this.seed));
-    // 两个轴分别容下全部公开图块，才可循环寻址。狭长地形只扩展不足的那一轴。
-    const {columns,rows}=extent(marks);
+    const origin=bedKey(view);
     let atlas=this.atlas;
     if(!atlas||columns>atlas.columns||rows>atlas.rows){
       atlas?.dispose();
@@ -166,8 +172,35 @@ export class SpringSoil {
     if(this.origin!==origin){
       const p=this.grid.cells[active.hotStone].center;
       atlas.center(p.x,p.z);
-      this.origin=origin;
+      this.origin=origin;this.last='';
     }
+    return atlas;
+  }
+
+  /** 在帧间准备可挖方向的普通泥纹。每次最多算一块，不预知盖、暖土或水痕。 */
+  *prepare(view:FieldView){
+    const active=view.deep??view.shallow;
+    if(active.stage!=='dig')return;
+    const atlas=this.sheet(view);
+    for(const id of active.frontier){
+      const {x0,x1,z0,z1}=cellBounds(this.grid.cells[id].points);
+      for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+        if(atlas!==this.atlas)return;
+        if(atlas.prime(x,z))yield;
+      }
+    }
+  }
+
+  update(view:FieldView):T.MeshStandardMaterial|undefined{
+    const active=view.deep??view.shallow;
+    if(active.stage==='flowing'||!active.rocks.length)return;
+    const origin=bedKey(view);
+    const rocks=[...active.rocks].sort((a,b)=>a.id-b.id);
+    const key=rocks.map(signature).join('|');
+    if(this.atlas&&this.origin===origin&&this.last===key)return this.atlas.material;
+    const marks=rocks.map(r=>new SoilMarks(this.grid.cells[r.id],r,this.seed));
+    // 两个轴分别容下全部公开图块，才可循环寻址。狭长地形只扩展不足的那一轴。
+    const atlas=this.sheet(view,extent(marks));
     atlas.bake(marks);
     this.last=key;
     return atlas.material;

@@ -61,7 +61,7 @@ function printCap(name:Cap,read:Rubbing){
 }
 
 export function springFieldHud(backend:string,read:Rubbing){
-  const prints=new Map<Cap,HTMLCanvasElement>()
+  const prints={松:printCap('松',read),竹:printCap('竹',read),石:printCap('石',read)}
   const root=document.createElement('div')
   root.className='spring-field'
   root.setAttribute('aria-label','探泉现场')
@@ -142,9 +142,7 @@ export function springFieldHud(backend:string,read:Rubbing){
         ${key(String(i+1))}<b>${r.cap}盖</b><span>${a} <em>·</em> ${b}</span></button>`
     }).join(''):''
     if(compare)for(const [i,r] of game.caps.entries()){
-      const name=r.cap!
-      if(!prints.has(name))prints.set(name,printCap(name,read))
-      el('[data-do="cap'+i+'"] b').before(prints.get(name)!)
+      el('[data-do="cap'+i+'"] b').before(prints[r.cap!])
     }
     rod.hidden=!first||!game.searching
     let actions=''

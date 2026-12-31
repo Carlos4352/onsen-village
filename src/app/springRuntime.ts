@@ -24,9 +24,10 @@ export async function startSpring(root:HTMLElement){
   canvas.tabIndex=0
   canvas.setAttribute('aria-label','潮见岛探泉')
   const renderer=new CoastRenderer(canvas,grid,terraceConfig.coast,game.view)
-  const backend=await renderer.init(params.get('backend')==='webgl2',params.get('quality')==='low')
+  const initializing=renderer.init(params.get('backend')==='webgl2',params.get('quality')==='low')
   const scenery=new SpringScenery(grid,elevations,id=>renderer.rim(game.tile(id)),seed)
   const soil=new SpringSoil(grid,seed)
+  const backend=await initializing
   renderer.props.add(scenery.root)
   renderer.attachHand(scenery.hand)
   const hud=springFieldHud(backend,slatePrint)
@@ -91,8 +92,10 @@ export async function startSpring(root:HTMLElement){
     if(game.stage==='choose'&&game.goal===undefined&&game.caps.some(r=>r.id===hover))return hover
     return game.goal
   }
+  let pending:Generator<void>|undefined
   function refresh(){
     renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey))
+    pending=soil.prepare(game.survey)
     scenery.update(game.survey)
     hud.refresh(game)
   }
@@ -253,6 +256,8 @@ export async function startSpring(root:HTMLElement){
     scenery.tick(time,camera.first?signal:undefined,reduced.matches)
     renderer.render(game.view,signal?null:'dig',undefined,camera,time,0)
     hud.frame(game,hover,goal,signal,look.looking,(id,lift)=>renderer.project(game.at(id),game.height(id)+lift))
+    // 按帧分摊底土采样。没有余量或玩家先下铲时，正常绘制会补齐缺的块。
+    if(pending&&performance.now()-now<10&&pending.next().done)pending=undefined
   }
   window.addEventListener('resize',()=>renderer.resize(),on)
   document.addEventListener('visibilitychange',()=>{previous=performance.now()},on)
