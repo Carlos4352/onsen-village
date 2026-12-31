@@ -1,6 +1,7 @@
 import type {CoastView} from '../domain/coast'
 import {surfaceY} from '../domain/coastElevation'
 import {bridgeCrossing,IslandWorks,type WorkOrder} from '../domain/islandWorks'
+import {bridgeFooting} from '../domain/tileBridgeShape'
 import {bridgeDeck} from '../domain/tileBridge'
 import {displayLiters} from '../domain/coastWater'
 import type {CoastConfig} from '../domain/coastGuests'
@@ -100,6 +101,7 @@ export class SpringSession {
     const p=this.position
     const {grid,bridges}=this.scene
     const from=grid.at(p),to=grid.at({x,z})
+    if(to&&!bridgeFooting(grid,bridges,to,{x,z}))return false
     if(from&&to&&from.i!==to.i&&!bridgeCrossing(bridges,from,to))return false
     if(this.coast.move(x,z))return true
     // 低帧率下，一小步也可能跨过地块尖角。细分到共边，不允许跳过坡口或崖壁。

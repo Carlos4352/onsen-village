@@ -1,4 +1,5 @@
 import {bridgeCrossing} from '../domain/islandWorks';
+import {bridgeFooting} from '../domain/tileBridgeShape';
 import {bridgeDeck} from '../domain/tileBridge';
 import {Coast,tools,type CoastAction,type CoastView} from '../domain/coast';
 import {baseY,canCross,groundY,rampAt} from '../domain/coastElevation';
@@ -147,6 +148,9 @@ export class CoastSession {
       this.allowed=walkable(this.current);
       // Excavating under the player must not trap them or put them in a wall.
       const at=this.current.grid.at(this.location);
+      if(at&&this.allowed(at)&&!bridgeFooting(this.view.grid,this.view.bridges,at,this.location)){
+        this.location=standingPoint(this.view.grid.cell(at));
+      }
       if(!this.allowed(at)) {
         const {grid,station}=this.current;
         const options=at&&this.current.elevations.length?this.exits(at).map(t=>standingPoint(grid.cell(t))):
@@ -159,7 +163,7 @@ export class CoastSession {
   move(x:number,z:number,manual=true) {
     if(this.playerMode==='map')return false;
     const next={x,z},{grid}=this.view,tile=grid.at(next);
-    if(!tile)return false;
+    if(!tile||!bridgeFooting(grid,this.view.bridges,tile,next))return false;
     const inside=this.sim.occupiedBath;
     if(this.view.maintenance&&(inside||!this.allowed(tile))){
       const at=grid.at(this.location);
@@ -324,7 +328,9 @@ export class CoastSession {
     }
     // Restore a verified standing point, not a movement from the station.
     if(!save.position||!Number.isFinite(save.position.x)||!Number.isFinite(save.position.z)||
-      !session.allowed(session.view.grid.at(save.position)))throw Error('存档位置异常');
+      !session.allowed(session.view.grid.at(save.position))||
+      !bridgeFooting(session.view.grid,session.view.bridges,session.view.grid.at(save.position)!,save.position))
+      throw Error('存档位置异常');
     session.location={...save.position};
     return session;
   }
