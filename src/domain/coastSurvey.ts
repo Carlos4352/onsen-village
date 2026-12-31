@@ -1,14 +1,15 @@
 import type {IslandGrid} from './quadGrid';
 import {SpringField,type FieldAction,type FieldView,type SpringSite} from './springDiscovery/field';
 import type {Terrain} from './terrain';
-import {err,ok,type Tile} from './types';
+import {err,ok,type Tile,type Vec2} from './types';
+export type {FieldAction,RodSignal} from './springDiscovery/field';
 import type {Inlet} from './watercourse';
 
 /** Link the clue puzzle to the very same soil the guests and water use.
  * The puzzle owns evidence and the terrain owns the actual remaining depth.
  * Only accepted field actions can add an inlet. */
 export class CoastSurvey {
-  readonly field:SpringField;
+  private readonly field:SpringField;
   view:FieldView;
   sources:readonly Inlet[]=[];
 
@@ -16,6 +17,9 @@ export class CoastSurvey {
     this.field=new SpringField(grid,{...site,manualDrainage:true,settlement:true});
     this.view=this.field.snapshot();
   }
+
+  signal(position:Vec2,yaw:number){return this.field.signal(position,yaw);}
+  refreshSite(){this.field.refreshSite();}
 
   inDeposit(id:number){
     const active=this.view.deep??this.view.shallow;

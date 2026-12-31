@@ -10,9 +10,11 @@ function island(seed=1) {
   const sim=new Coast(config,seed),{grid}=sim;
   const view=()=>sim.snapshot(),tile=(id:number)=>grid.cells[id].id;
   const field=()=>view().field!,active=()=>field().deep??field().shallow;
+  const journal:{tick:number;action:CoastAction}[]=[];
   function act(action:CoastAction) {
     const result=sim.act(action);
     if(!result.ok)throw Error(action.tool+' '+result.error);
+    journal.push({tick:sim.tick,action:structuredClone(action)});
     return result.value;
   }
   const tick=(n=1)=>{for(let i=0;i<n;i++)sim.step();};
@@ -36,7 +38,7 @@ function island(seed=1) {
     for(const op of ['mark','confirm','open','open','open'] as const)dig(op,id);
     return id;
   }
-  return {sim,grid,view,tile,field,active,tick,act,survey,dig,research,lock,uncover,open};
+  return {sim,grid,view,tile,field,active,tick,act,survey,dig,research,lock,uncover,open,journal};
 }
 
 function balance(v:CoastView){
@@ -198,6 +200,90 @@ it.each([1,7,8,19,27,42,183,274])('岛 %i 当场砌浅泉、铺路接客，保�
   expect(view().pools).toHaveLength(2);
   expect(view().pools[1].door).toBeDefined();
   expect(view().pools[0].route?.at(-1)).toEqual(road.at(-1));
+  balance(view());
+});
+
+it('远池要逐桶提水，原水温度随体积带到台地，供够水后才开始营业',()=>{
+  const {tile,view,open,act,tick}=island();
+  const source=tile(open()),bath=tile(66);
+  act({tool:'dig',tile:bath});act({tool:'dig',tile:bath});
+  act({tool:'build',tile:bath});
+  const pool=()=>view().pools[0];
+  for(const tile of proposeRoad(view(),pool()).slice(1))act({tool:'road',tile});
+  expect(pool()).toMatchObject({volume:0,source:false,status:'water'});
+  for(let i=1;i<=3;i++){
+    tick(6);
+    expect(view().paid).toBe(0);
+    act({tool:'bucket',tile:source});
+    expect(view().bucket).toBe(192);
+    act({tool:'bucket',tile:bath});
+    expect(pool().volume).toBe(i*192);
+    expect(pool().temperatureC).toBeCloseTo(41);
+    balance(view());
+  }
+  tick(100);
+  expect(view().paid).toBeGreaterThan(0);
+  expect(pool().volume).toBe(576);
+  balance(view());
+});
+
+it('接待中取水只动用最低营业水位以上的余量，瞄准预估与实际扣水相同',()=>{
+  const {tile,view,open,act,tick}=island();
+  const source=tile(open());
+  act({tool:'build',tile:source});
+  const pool=()=>view().pools[0];
+  for(const tile of proposeRoad(view(),pool()).slice(1))act({tool:'road',tile});
+  while(!pool().busy&&view().tick<80)tick();
+  expect(pool().busy).toBe(true);
+  const spare=pool().volume-pool().minimum;
+  expect(spare).toBeGreaterThan(0);
+  expect(bucketPreview(view(),source)).toMatchObject({intent:'fill',liters:spare});
+  act({tool:'bucket',tile:source});
+  expect(view().bucket).toBe(spare);
+  expect(pool().volume).toBe(pool().minimum);
+  tick(40);
+  expect(view().paid).toBeGreaterThan(0);
+  balance(view());
+});
+
+it.each(['dig','lamp','bridge'] as const)('未探定时普通施工 %s 先行，隐藏岩床换址而不撤玩家工程',tool=>{
+  const {tile,view,open,act,lock,research,survey,field}=island();
+  open();research();
+  const initial=lock();
+  act({tool,tile:tile(initial.id)});
+  expect(field().deep).toBeUndefined();
+  const moved=lock();
+  expect(moved.id).not.toBe(initial.id);
+  survey(moved);open();
+  expect(field().deep!.rocks.some(r=>r.id===initial.id)).toBe(false);
+  if(tool==='dig')expect(view().holes.find(h=>h.i===initial.id)?.height).toBe(-.25);
+  if(tool==='lamp')expect(view().lamps.some(t=>t.i===initial.id)).toBe(true);
+  if(tool==='bridge')expect(view().bridges?.ids).toContain(initial.id);
+});
+
+it('水位、已砌泉池、被施工挤开的尺印和两眼泉都仅靠成功指令与分钟数重放',()=>{
+  const {sim,tile,view,journal,act,tick,open,lock,research,survey}=island();
+  tick(35);
+  const source=open();
+  tick(4);act({tool:'build',tile:tile(source)});
+  for(const tile of proposeRoad(view(),view().pools[0]).slice(1))act({tool:'road',tile});
+  research();
+  act({tool:'lamp',tile:tile(lock().id)});
+  tick(10);survey(lock());
+  const deep=open();
+  tick(3);act({tool:'bucket',tile:tile(deep)});
+  tick(80);
+  const copy=new Coast(config,sim.seed);
+  for(const {tick,action} of JSON.parse(JSON.stringify(journal)) as typeof journal){
+    while(copy.tick<tick)copy.step();
+    expect(copy.act(action).ok).toBe(true);
+  }
+  while(copy.tick<sim.tick)copy.step();
+  const state=(v:CoastView)=>({field:v.field,water:v.waterway,bucket:v.bucket,temperature:v.bucketTemperatureC,
+    receipts:v.receipts,pools:v.pools.map(p=>[p.id,p.volume,p.route,p.temperatureC,p.dirty]),holes:v.holes});
+  expect(state(copy.snapshot())).toEqual(state(view()));
+  copy.step();tick();
+  expect(state(copy.snapshot())).toEqual(state(view()));
   balance(view());
 });
 
