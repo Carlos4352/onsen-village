@@ -147,6 +147,10 @@ export const entries: Entry[] = [
 
   code(fx, 'batch', '实例材质与颜色缓存', library, 'readonly shade', 'Batch 按几何合批，植被、庭石保留顶点色与法线，其余基础件使用平面着色。'),
   code(fx, 'grass', '草地底色与地表材质', terrain, 'this.grass=paint.clone()', '继承 ground 的底色、切线法线、遮蔽和粗糙度，地块叠加顶点色。'),
+  code(fx, 'bath_fittings', '翻牌、铜排栓和折叠梯', renderer+'coastMaintenance.ts', 'function fixtures', '高差试玩沿 A05 与 A06 的梯口放置。按本池营业、开栓和排空状态翻牌、转动排水涡纹及展开检修梯。'),
+  code(fx, 'bath_stains', '池底和弯墙矿垢', renderer+'coastMaintenance.ts', 'function mineralAtlas', '手动排空后按实际污片层数显示。沿拟合内壁铺设，刷出浅纹后露出石面，最后一片靠近时闪边。'),
+  code(fx, 'brush_tufts', '清池刷毛', renderer+'coastAttendant.ts', 'brush_tufts', '复用原 8 号工具握点。压刷时刷毛弯曲，离开起手片或松开复位。'),
+  code(ui, 'bath_guide', '清池换水操作提示', 'src/ui/coastCare.ts', 'function careHelp', '高差试玩中按检修阶段显示梯口、剩余笔数、水量和开门条件。'),
   code(fx, 'pool_water', '池水与污损', terrain, 'water.material.color', '砌池注水后按体积升降，按水质和污物变色。透明度在 rebuild 中。'),
   code(fx, 'sea_water', '海面渐变和碎光', sea, 'function ocean', '按实际外环裁空海面，按到岸距离调渐变。海面与浴池各自独立。'),
   code(fx, 'jet', '喷柱与水滴', motion, 'readonly jetMat', '挖出泉后出现，喷流由曲线管和水滴组成。'),

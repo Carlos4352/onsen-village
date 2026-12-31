@@ -5,7 +5,11 @@ import type { Tile, Vec2, BalanceConfig } from './types';
 
 export type {Receipt,Wish} from './coastHospitality';
 export type CoastRules = Omit<typeof import('../../data/coast.json'),'grid'> & {grid:import('./quadGrid').QuadRules};
-export interface CoastConfig { coast: CoastRules; balance: BalanceConfig }
+export interface CoastConfig {
+  coast: CoastRules;
+  balance: BalanceConfig;
+  maintenance?:typeof import('../../data/maintenance.json');
+}
 export type VisitState = 'waiting'|'walking'|'bathing'|'returning'|'boarding';
 export type CoastEvent =
   | {tick:number;type:'arrival'|'departure';count:number}
@@ -34,6 +38,12 @@ export interface Stop {
   profile:PoolProfile;
 }
 
+interface Reservation {
+  profile:PoolProfile;
+  duration:number;
+  dirt:number;
+}
+
 // The train's position is in units of a full approach/departure, from -1 to +1.
 export function timetable(tick:number, train:CoastRules['train']) {
   const {period,approach,dwell,depart} = train;
@@ -58,7 +68,7 @@ function copyReceipt(r:Receipt):Receipt {
 // still reserves the road and the pool shape, but no longer occupies a seat.
 export class CoastGuests {
   private active:Visit[]=[];
-  private readonly reservations=new Map<string,PoolProfile>();
+  private readonly reservations=new Map<string,Reservation>();
   private readonly payments:Receipt[]=[];
   private readonly history:CoastEvent[]=[];
   private lastWait?:Extract<CoastEvent,{type:'waiting'}>;
@@ -76,8 +86,39 @@ export class CoastGuests {
     for(const g of this.active)if(g.poolId===poolId&&this.reservations.has(g.id))seats.add(key(g.steps.at(-1)!));
     return seats;
   }
+  /** Only settled dirt lives on the bath. A reservation includes the whole
+   * visit from dispatch, but contributes to the waterline only as it soaks. */
+  dirt(poolId:string) {
+    let actual=this.findBath(poolId).dirtyLoad,reserved=actual;
+    for(const g of this.active)if(g.poolId===poolId){
+      const seat=this.reservations.get(g.id);
+      if(!seat)continue;
+      reserved+=seat.dirt;
+      actual+=seat.dirt*g.elapsed/seat.duration;
+    }
+    return {actual,reserved};
+  }
+  private atStation(g:Visit) {
+    // Unpaid returns retain their serial, wish and original place in the queue.
+    g.stage=g.receipt?'boarding':'waiting';
+    g.poolId=undefined;g.landing=undefined;g.entryIndex=undefined;g.steps=[this.station];g.index=0;
+  }
+  /** Release seats immediately. The actual return path stays in use until
+   * the guest reaches the platform. A walk to a seat can already be in water. */
+  closePool(poolId:string) {
+    if(!this.config.maintenance)return;
+    for(const g of this.active){
+      if(g.poolId!==poolId||g.stage!=='walking'||g.index>=g.entryIndex!)continue;
+      this.reservations.delete(g.id);
+      if(!g.index)this.atStation(g);
+      else {
+        g.stage='returning';g.steps=g.steps.slice(0,g.index+1);
+        g.landing=undefined;g.entryIndex=undefined;
+      }
+    }
+  }
   private heldAtEntrance(g:Visit) {
-    return g.stage==='walking'&&g.index+1===g.entryIndex&&
+    return !this.config.maintenance&&g.stage==='walking'&&g.index+1===g.entryIndex&&
       needsCleaning(this.findBath(g.poolId!),this.config.balance.guests.minimumQuality);
   }
   snapshot():Visit[] {
@@ -116,7 +157,9 @@ export class CoastGuests {
       if(count)this.report({tick,type:'departure',count});
     }
     if(!time.arrival||!open)return;
-    const count=Math.min(coast.guests.perTrain,balance.guests.maxQueue-this.waiting);
+    // Cancelled trips have priority even while they are still walking back.
+    const returning=this.active.filter(g=>g.stage==='returning'&&!g.receipt).length;
+    const count=Math.max(0,Math.min(coast.guests.perTrain,balance.guests.maxQueue-this.waiting-returning));
     if(count)this.report({tick,type:'arrival',count});
     for(let i=0;i<count;i++) {
       const number=++this.arrived;
@@ -131,26 +174,32 @@ export class CoastGuests {
     if(!g)return;
     const stop=chooseBath(g.wish,ready());
     if(!stop)return;
-    this.reservations.set(g.id,stop.profile);
+    const {maintenance,balance}=this.config,duration=balance.guests.bathDurationMinutes;
+    const dirt=maintenance?maintenance.baseDirt*duration/maintenance.dirtReferenceBathTicks:0;
+    this.reservations.set(g.id,{profile:stop.profile,duration,dirt});
     g.poolId=stop.poolId;g.steps=stop.steps;g.entryIndex=stop.entryIndex;
     g.landing=stop.landing;g.stage='walking';
     this.nextDispatch=tick+this.config.coast.guests.dispatchGap;
   }
 
   private bathe(g:Visit,pool:BathState,tick:number,pay:(amount:number)=>void) {
-    const {coast,balance}=this.config;
-    addGuestUse(pool,g.id,1,balance.water.contaminationPerGuestMinute);
-    if(++g.elapsed<balance.guests.bathDurationMinutes)return;
-    const receipt=bill(g,pool.id,this.reservations.get(g.id)!,tick,
+    const {coast,balance,maintenance}=this.config;
+    const seat=this.reservations.get(g.id)!;
+    if(maintenance)pool.quality=Math.max(0,pool.quality-balance.water.contaminationPerGuestMinute);
+    else addGuestUse(pool,g.id,1,balance.water.contaminationPerGuestMinute);
+    if(++g.elapsed<seat.duration)return;
+    const receipt=bill(g,pool.id,seat.profile,tick,
       balance.guests.basePriceMon,coast.guests.tipPerWishMon);
-    pay(receipt.amount);
+    this.reservations.delete(g.id);
+    pool.guestIds=pool.guestIds.filter(id=>id!==g.id);
+    this.paid++;
+    if(maintenance)pool.dirtyLoad+=seat.dirt;
+    else if(this.paid%4===0)pool.solidWaste++;
+    g.receipt=receipt;g.stage='returning';
     this.payments.unshift(receipt);
     this.report({tick,type:'payment',receipt});
     if(this.payments.length>coast.guests.receiptLimit)this.payments.pop();
-    this.reservations.delete(g.id);
-    pool.guestIds=pool.guestIds.filter(id=>id!==g.id);
-    if(++this.paid%4===0)pool.solidWaste++;
-    g.receipt=receipt;g.stage='returning';
+    pay(receipt.amount);
   }
 
   step(tick:number,open:boolean,ready:()=>Stop[],pay:(amount:number)=>void) {
@@ -160,16 +209,20 @@ export class CoastGuests {
       g.age++;
       if(g.stage==='bathing')this.bathe(g,this.findBath(g.poolId!),tick,pay);
     }
+    const maintenance=this.config.maintenance;
+    if(maintenance){
+      const inbound=new Set<string>();
+      for(const g of this.active)if(g.stage==='walking'&&g.index<g.entryIndex!)inbound.add(g.poolId!);
+      for(const id of inbound)if(this.dirt(id).actual>=maintenance.stopDirt)this.closePool(id);
+    }
     for(const g of this.active) {
       if(g.stage==='walking') {
         if(this.heldAtEntrance(g))continue;
         g.index++;
         if(g.index===g.entryIndex)this.findBath(g.poolId!).guestIds.push(g.id);
         if(g.index===g.steps.length-1)g.stage='bathing';
-      }else if(g.stage==='returning'&&g.receipt!.tick!==tick) {
-        if(--g.index===0) {
-          g.stage='boarding';g.poolId=undefined;g.landing=undefined;g.entryIndex=undefined;g.steps=[this.station];
-        }
+      }else if(g.stage==='returning'&&g.receipt?.tick!==tick) {
+        if(--g.index===0)this.atStation(g);
       }
     }
     if(open)this.dispatch(tick,ready);

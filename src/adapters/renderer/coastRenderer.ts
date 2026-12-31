@@ -7,6 +7,7 @@ import {CoastTerrain} from './coastTerrain';
 import {roundedCorner} from './coastMasonry';
 import {Scenery} from './coastSea';
 import {CoastMotion} from './coastMotion';
+import {CoastMaintenance} from './coastMaintenance';
 import {frameField,frameMap} from './coastCamera';
 import {CoastPicking} from './coastPicking';
 import {baseY,groundY,rampAt} from '../../domain/coastElevation';
@@ -35,6 +36,10 @@ export class CoastRenderer {
   private terrain!:CoastTerrain;
   private environment!:Scenery;
   private motion!:CoastMotion;
+  private care?:CoastMaintenance;
+  private brushTarget?:number;
+  private pressing=false;
+  setBrush(patch?:number,pressing=false){this.brushTarget=patch;this.pressing=pressing;}
   private readonly ray=new T.Raycaster();
   private picking:CoastPicking;
   private readonly hover=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({
@@ -157,6 +162,11 @@ export class CoastRenderer {
   render(v:CoastView,tool:CoastTool|null,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number,detail?:T.Camera){
     if(this.picking.elevations!==v.elevations)this.picking=new CoastPicking(this.grid,v.elevations,v.ramps);
     this.terrain.update(v);this.clock=time;
+    if(v.maintenance){
+      if(!this.care){this.care=new CoastMaintenance();this.scene.add(this.care.root);}
+      this.care.update(v,time,this.brushTarget,this.pressing,pose.position);
+      if(pose.first&&v.pools.some(p=>p.maintenance?.inside))hover=undefined;
+    }
     if(this.outlineRevision!==v.revision){
       this.obstacles=v.lamps.filter(t=>blocksCamera(t.decoration))
         .map(t=>standingPoint(v.grid.cell(t)));
@@ -216,7 +226,7 @@ export class CoastRenderer {
     }
     this.environment.setTrain(timetable(v.tick+alpha,this.rules.train).offset);
     this.motion.update(v,detail?null:tool,pose.position,Math.PI-pose.yaw,!!detail||pose.first,time,alpha,this.environment.stationX,
-      pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined,pose.groundY);
+      pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined,pose.groundY,this.pressing);
     const accent=this.blocked||tool==='erase'?0xfb7952:tool==='bucket'?0x56eeed:0xffdd78;
     if(hover&&this.hovered!==key(hover)){
       this.hovered=key(hover);
@@ -264,7 +274,7 @@ export class CoastRenderer {
   }
   dispose(){
     clearInstances(this.preview);
-    this.motion.dispose();this.environment.dispose();this.terrain.dispose();
+    this.care?.dispose();this.motion.dispose();this.environment.dispose();this.terrain.dispose();
     for(const o of [this.hover,this.edge,this.gridLines]){o.geometry.dispose();o.material.dispose();}
     this.scene.traverse(o=>{if(o instanceof T.DirectionalLight)o.shadow.dispose();});
     this.kit.dispose();this.renderer.dispose();

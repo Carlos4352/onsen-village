@@ -7,11 +7,11 @@ import type {CoastMode} from '../application/coastSession';
 
 export type {CoastMode};
 export type GardenMode='idle'|'catalog'|'place'|'select'|'move';
-export type Waypoint={label:string;point:Vec2;poolId?:string};
+export type Waypoint={label:string;point:Vec2;poolId?:string;y?:number;landing?:Tile;stand?:Vec2};
 export const previewTitles={camera:'池畔试镜',water:'双池搬水',first:'初次开张',terrain:'地形验收',heights:'台地漫游'} as const;
 export type Preview=keyof typeof previewTitles;
 type Pool=CoastView['pools'][number];
-type Sight={hover?:Tile;delivery?:string;leavingSpring?:boolean};
+type Sight={hover?:Tile;delivery?:string;leavingSpring?:boolean;spot?:number;exit?:boolean};
 export function poolName(v:CoastView,p:Pool){
   if(p.source)return '泉眼池';
   return v.pools.some(q=>!q.source&&q.id!==p.id)?p.number+' 号提水池':'提水池';
@@ -28,7 +28,7 @@ export function aim(from:Vec2,to:Vec2,eye=defaultLens.eye){
 
 // Direction comes from visible clues. Walking and acting each require a separate input.
 export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
-  road=tool==='road'?roadWork(v,focus):undefined,{hover,delivery,leavingSpring}:Sight={}):Waypoint|undefined {
+  road=tool==='road'?roadWork(v,focus):undefined,{hover,delivery,leavingSpring,spot,exit}:Sight={}):Waypoint|undefined {
   const point=(tile:Tile,label:string)=>({point:v.grid.center(tile),label});
   const nearest=(cells:readonly Tile[])=>cells.slice().sort((a,b)=>gap(at,v.grid.center(a))-gap(at,v.grid.center(b)))[0];
   if(!v.source) {
@@ -47,11 +47,13 @@ export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
     }
     // Drawing water leaves the player looking at the source. For deliveries
     // keep the next trip visible until they look away and aim at it again.
-    const thirsty=v.pools.filter(p=>p.volume<p.capacity);
+    const thirsty=v.pools.filter(p=>p.volume<p.capacity&&!p.maintenance?.fillError);
     const remote=thirsty.filter(p=>!p.source);
     const target=thirsty.find(p=>p===aimed&&!(leavingSpring&&p.source))??remote.find(p=>p.id===delivery)??
       remote.find(p=>p.volume<p.minimum)??remote[0]??thirsty[0];
     if(!target)return;
+    if(v.maintenance&&target.door)return {...point(target.door.water,'倒水 · '+poolName(v,target)),
+      poolId:target.id,landing:target.door.dry};
     const cell=hover&&target===aimed?hover:nearest(target.shape.cells);
     return {...point(cell,'倒水 · '+poolName(v,target)),poolId:target.id};
   }
@@ -61,6 +63,19 @@ export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
     return road.remaining.length?point(road.remaining[0],'待铺路'):undefined;
   }
   if(tool==='brush'){
+    if(v.maintenance){
+      const at=(tile?:Tile)=>v.pools.find(p=>tile&&p.shape.cells.some(t=>same(t,tile)));
+      const p=v.pools.find(q=>q.maintenance?.inside)??at(hover)??at(focus)??
+        v.pools.find(q=>q.maintenance?.plate==='red')??v.pools.find(q=>q.maintenance?.plate==='closed')??v.pools[0];
+      const m=p?.maintenance,d=p?.door;
+      if(!m||!d)return;
+      if(m.inside){
+        const patch=m.patches.find(s=>s.id===spot&&s.layers)||m.patches.find(s=>s.layers);
+        return patch&&!exit?{point:patch.point,y:patch.y,label:patch.label,stand:patch.stand,poolId:p.id}:
+          {point:d.slot,y:p.baseY,label:'上岸梯口',stand:m.foot,poolId:p.id};
+      }
+      return {...point(d.water,p.number+' 号池梯口'),landing:d.dry,poolId:p.id};
+    }
     const blocked=new Set(v.guests.filter(g=>g.blocked).map(g=>g.poolId));
     const empty=v.pools.filter(p=>!p.bathing);
     const dirty=empty.find(p=>blocked.has(p.id))??empty.find(p=>p.status==='dirty'||p.waste)??empty.find(p=>p.dirty);

@@ -1,0 +1,21 @@
+{
+  "baseDirt": 25,
+  "dirtReferenceBathTicks": 8,
+  "warnDirt": 75,
+  "stopDirt": 100,
+  "extraPatchAtDirt": 120,
+  "drainLPerTick": 75,
+  "patchAreaM2": 1.5,
+  "patchOffset": 1,
+  "minPatches": 3,
+  "maxPatches": 8,
+  "strokesPerPatch": 2,
+  "minStrokeM": 0.12,
+  "minStrokeS": 0.35,
+  "brushReachM": 1.5,
+  "avatarRadiusM": 0.25,
+  "minTemperatureC": 38,
+  "maxTemperatureC": 43,
+  "springTemperatureC": 41,
+  "bucketL": 250
+}

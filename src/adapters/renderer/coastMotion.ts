@@ -137,27 +137,37 @@ export class CoastMotion {
     this.actionTime=time;
     this.impact.position.set(point.x,groundY+.06,point.z);
   }
-  update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera,groundY=surfaceY(view,view.grid.at(p),p)) {
+  update(view:CoastView,tool:CoastTool|null,p:Vec2,yaw:number,first:boolean,time:number,alpha:number,pier:number,shoulderPitch?:number,shoulderCamera?:T.PerspectiveCamera,groundY=surfaceY(view,view.grid.at(p),p),pressing=false) {
     const since=time-this.actionTime;
-    this.impact.visible=since<.6;
+    this.impact.visible=since<.6&&!(view.maintenance&&tool==='brush');
     this.impact.scale.setScalar(.26+since*1.5);
     this.flash.opacity=Math.max(0,1-since*1.7);
-    this.attendant.update(view,tool,{position:p,groundY,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera});
+    this.attendant.update(view,tool,{position:p,groundY,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera,pressing});
     this.column.visible=!!view.source;
     if(view.source){
       const cell=view.grid.cell(view.source);
       const age=view.tick+alpha-view.discovered!;
       const burst=Math.max(0,1-age/4);
       const local=view.pools.find(pool=>pool.source);
+      // A capped well feeds the bucket only. Use a small pair of concentric
+      // rings at the collection point, never a plume over an empty basin.
+      const capped=local?.maintenance;
       const outlet=local?springOutlet(cell,local.door?.slot):cell.center;
       const visible=shoulderCamera?sprayVisibility(p,shoulderCamera.position,outlet):1;
       this.jetMat.opacity=.8*visible;
       this.jetMat.depthWrite=visible===1;
       this.vapor.opacity=.47*visible;
-      this.plume.visible=visible>0;
+      this.plume.visible=!capped&&visible>0;
       this.column.position.set(outlet.x,local?.surfaceY??baseY(view,view.source),outlet.z);
       this.plume.scale.x=this.plume.scale.z=local?.38:1;
       this.ripples.forEach((ring,n)=>{
+        if(capped){
+          ring.visible=capped.inletOpen&&n<2;
+          ring.position.y=.009;
+          const size=n===0?.093:.158+.01*Math.sin(time*3);
+          ring.scale.set(size,size,.119);
+          return;
+        }
         ring.visible=!!local?.volume;
         if(!local?.volume)return;
         const t=(time*.39+n/3)%1;
@@ -168,12 +178,13 @@ export class CoastMotion {
       this.plume.scale.y=height*(1+.07*Math.sin(time*5.3));
       this.plume.rotation.y=time*.65;
       this.particles.forEach((drop,n)=>{
-        drop.visible=visible>0;
+        drop.visible=!capped&&visible>0;
         const t=(n*.721+time*.878)%1,r=(local?.14:.42)*t;
         drop.position.set(Math.cos(n*1.9)*r,height*(1.14*4*t*(1-t)-.15),Math.sin(n*1.9)*r);
         drop.scale.set(.06,.118,.06);
       });
       this.sprites.forEach((s,n)=>{
+        s.visible=!capped;
         const t=(time*.45+n/6)%1;
         s.position.set(t*.35+.22*Math.sin(time+n),.21+1.38*t,.18*Math.cos(n));
         s.scale.setScalar(Math.sin(t*Math.PI)*.86);

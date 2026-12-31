@@ -2,6 +2,7 @@ import {Coast,tools,type CoastAction,type CoastView} from '../domain/coast';
 import {baseY,canCross,groundY,rampAt} from '../domain/coastElevation';
 import type {CoastConfig} from '../domain/coastGuests';
 import {intersects} from '../domain/geometry';
+import {brushReach,washPath,washStanding,washWalk} from '../domain/coastWashFloor';
 import {crossing,standingPoint} from '../domain/quadGrid';
 import {key,same} from '../domain/tilemap';
 import {err,type Tile,type Vec2} from '../domain/types';
@@ -10,7 +11,7 @@ const islandLayout='slopes' as const;
 const reviewLayout='terrain-review' as const;
 const layoutFor=(dual:boolean,review:boolean)=>review?reviewLayout:dual?islandLayout:undefined;
 export interface CoastSave {
-  version:3;
+  version:3|4;
   layout?:typeof islandLayout|typeof reviewLayout;
   bucketCapacity:number;
   seed:number;
@@ -18,6 +19,7 @@ export interface CoastSave {
   actions:{tick:number;action:CoastAction}[];
   position:Vec2;
 }
+export const maintenanceKey='bor-onsen-coast-heights-maintenance-v4';
 export const dualCoastKey='bor-onsen-coast-'+islandLayout;
 export const coastKey='bor-onsen-coast-v3';
 export type CoastMode='first'|'map';
@@ -104,6 +106,11 @@ export class CoastSession {
   setView(mode:CoastMode){this.playerMode=mode;return mode;}
   get view(){return this.current;}
   get position(){return this.location;}
+  get inside(){return this.view.pools.find(p=>p.maintenance?.inside);}
+  washApproach(stand:Vec2){
+    const a=this.sim.occupiedBath;
+    return a?washPath(a,this.location,stand):undefined;
+  }
   get reach(){return this.sim.config.balance.player.interactionRangeM;}
   constructor(config:CoastConfig,seed:number,private readonly terrainReview=false) {
     this.sim=new Coast(config,seed,terrainReview);
@@ -118,7 +125,14 @@ export class CoastSession {
   private refresh() {
     const last=this.current;
     this.current=this.sim.snapshot();
-    if(this.current.revision!==last.revision) {
+    const inside=this.sim.occupiedBath;
+    if(inside){
+      if(!last.pools.some(p=>p.maintenance?.inside))this.location=inside.foot;
+      return;
+    }
+    const exit=last.pools.find(p=>p.maintenance?.inside)?.door;
+    if(exit)this.location=standingPoint(this.current.grid.cell(exit.dry));
+    if(this.current.revision!==last.revision||exit) {
       this.allowed=walkable(this.current);
       // Excavating under the player must not trap them or put them in a wall.
       const at=this.current.grid.at(this.location);
@@ -134,6 +148,12 @@ export class CoastSession {
   move(x:number,z:number) {
     if(this.playerMode==='map')return false;
     const next={x,z},{grid}=this.view,tile=grid.at(next);
+    const inside=this.sim.occupiedBath;
+    if(inside){
+      if(!tile||!washWalk(inside.floor,this.location,next))return false;
+      this.location=next;
+      return true;
+    }
     if(!tile||!this.allowed(tile))return false;
     if(this.view.elevations.length){
       const at=grid.at(this.location);
@@ -178,6 +198,27 @@ export class CoastSession {
     if(action.tool==='service')return;
     if(!action.tile||!this.current.grid.contains(action.tile))return '请选择岛上的地格';
     if(action.tool==='move'&&(!action.from||!this.view.grid.contains(action.from)))return '请选择要移动的装饰';
+    if(this.view.maintenance&&action.tool==='brush'){
+      if(this.playerMode!=='first')return mapRestriction('brush');
+      const p=this.view.pools.find(p=>p.shape.cells.some(t=>same(t,action.tile)));
+      const m=p?.maintenance,door=p?.door;
+      if(!p||!m||!door)return '请对准有检修梯的汤池';
+      const reason=this.sim.workError(action);
+      if(reason)return reason;
+      if(m.inside){
+        if(!m.floor||!m.foot||!washStanding(m.floor,this.location))return '请先站稳在本池池底';
+        if(action.care==='exit')return distance(this.location,m.foot)<=.66&&washWalk(m.floor,this.location,m.foot)?
+          undefined:'离梯口太远，按 E 回到梯旁';
+        const patch=m.patches.find(s=>s.id===action.patch);
+        if(!patch)return '请对准一片污迹';
+        return brushReach(m.floor,this.location,patch.point,patch.y,p.baseY);
+      }
+      const at=this.view.grid.at(this.location);
+      if(!at||!same(at,door.dry)||distance(this.location,door.slot)>this.reach)
+        return '先到本池梯前的干岸，按 E 走近';
+      return;
+    }
+    if(this.sim.occupiedBath)return '先从检修梯上岸';
     const field=this.playerMode?this.playerMode==='first':checkSetupDistance;
     if(field||action.tool==='bucket'){
       const far=this.tooFar(action.tile)?action.tile:action.tool==='move'&&this.tooFar(action.from)?action.from:undefined;
@@ -213,11 +254,11 @@ export class CoastSession {
   step(){this.sim.step();this.refresh();}
   save():CoastSave {
     const layout=layoutFor(!!this.view.grid.primal,this.terrainReview);
-    return {version:3,...(layout?{layout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
+    return {version:this.view.maintenance?4:3,...(layout?{layout}:{}),bucketCapacity:this.view.bucketCapacity,seed:this.view.seed,
       position:{...this.location},tick:this.sim.tick,actions:this.history.slice()};
   }
   static restore(config:CoastConfig,save:CoastSave,terrainReview=false) {
-    if(!save||save.version!==3||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
+    if(!save||save.version!==(config.maintenance?4:3)||!Number.isSafeInteger(save.tick)||save.tick<0||save.tick>2_000_000||
       !Array.isArray(save.actions)||save.actions.length>100_000)throw Error('海岸存档格式异常');
     const layout=layoutFor(config.coast.grid.quality==='pole-aware-v1',terrainReview);
     if(save.layout!==layout)throw Error('海岛存档地块编号不匹配');
@@ -236,6 +277,16 @@ export class CoastSession {
     }
     while(session.sim.tick<save.tick)session.sim.step();
     session.refresh();
+    // An interrupted stroke was never an action. A stale position in a
+    // dry bath falls back to its foot, keeping every completed layer.
+    const inside=session.sim.occupiedBath;
+    if(inside){
+      if(save.position&&Number.isFinite(save.position.x)&&Number.isFinite(save.position.z)&&
+        washStanding(inside.floor,save.position)&&washPath(inside,save.position,inside.foot))
+        session.location={...save.position};
+      else session.location=inside.foot;
+      return session;
+    }
     // Restore a verified standing point, not a movement from the station.
     if(!save.position||!Number.isFinite(save.position.x)||!Number.isFinite(save.position.z)||
       !session.allowed(session.view.grid.at(save.position)))throw Error('存档位置异常');

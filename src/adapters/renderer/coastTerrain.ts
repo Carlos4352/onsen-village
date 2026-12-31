@@ -19,6 +19,7 @@ import type {Tile,Vec2} from '../../domain/types';
 export {roadEnd} from './coastMasonry';
 
 const ribbons={straight:'bank_straight',concave:'bank_concave',convex:'bank_convex'} as const;
+const murk=new T.Color(0x9d8444),dimGlow=new T.Color(0x584323),algae=new T.Color(0x46863c);
 
 export class CoastTerrain {
   readonly root=new T.Group();
@@ -58,7 +59,14 @@ export class CoastTerrain {
       const water=this.waters.get(p.id)!;
       water.visible=p.volume>0;
       water.position.y=p.surfaceY;
-      water.material.color.set(p.waste?0x6b8541:0x43babc).lerp(new T.Color(0x46863c),1-p.quality/100);
+      if(p.maintenance){
+        // Only actual deposits tint the water. A reserved seat has no colour.
+        const dirt=Math.min(1,p.maintenance.actual/p.maintenance.stopDirt);
+        water.material.color.set(0x58c9c4).lerp(murk,dirt);
+        water.material.emissive.set(0x136364).lerp(dimGlow,dirt);
+        water.material.roughness=.23+.21*dirt;
+        water.material.opacity=.79+.11*dirt;
+      }else water.material.color.set(p.waste?0x6b8541:0x43babc).lerp(algae,1-p.quality/100);
     }
   }
   setCornerPreview(show:boolean){
