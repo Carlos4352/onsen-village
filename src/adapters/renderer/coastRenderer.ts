@@ -117,6 +117,15 @@ export class CoastRenderer {
     this.edge.renderOrder=field?6:0;
     (this.scene.fog as T.FogExp2).density=field?2/state.lens.distance:.002;
   }
+  /** 试玩在相机上挂手持物，场景重建后再沿实际坑沿放置物件。 */
+  attachHand(object:T.Object3D){this.fp.add(object);}
+  lowerHand(metres:number){this.motion.firstHand.position.y=-metres;}
+  prepareGround(view:CoastView,clear:ReadonlySet<number>){this.terrain.update(view,clear);}
+  rim(tile:Tile):readonly Vec2[]{
+    const {points}=this.grid.cell(tile);
+    const ring=this.terrain.outline(tile,points.length);
+    return ring.length>=3?ring:points;
+  }
   setCornerPreview(show:boolean){this.terrain.setCornerPreview(show);}
   get mapHeight(){return this.map.top-this.map.bottom;}
   project(p:Vec2,y=0){
@@ -149,7 +158,7 @@ export class CoastRenderer {
     this.ray.setFromCamera(new T.Vector2(nx,ny),this.camera);
     return this.picking.pick(this.ray.ray);
   }
-  action(t:Tile){this.motion.action(this.grid.center(t),this.clock,baseY(this.picking,t));}
+  action(t:Tile,height=baseY(this.picking,t)){this.motion.action(this.grid.center(t),this.clock,height);}
   // Grid visibility does not change the interaction topology.
   setGridOverlay(mode:GridOverlay){
     this.overlay=mode;

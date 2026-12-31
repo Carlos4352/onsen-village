@@ -8,6 +8,7 @@ const root = document.querySelector<HTMLElement>('#app')!;
 async function launch() {
   if (mode === 'grid') return (await import('./gridLab')).startGridLab(root);
   if (mode === 'classic') return (await import('./runtime')).start(root);
+  if (preview === 'spring3d') return (await import('./springRuntime')).startSpring(root);
   if (preview === 'workshop') return (await import('./workshopRuntime')).startWorkshop(root);
   // Old island links fall through to the coast with their seed and preview intact.
   return (await import('./coastRuntime')).startCoast(root,preview);

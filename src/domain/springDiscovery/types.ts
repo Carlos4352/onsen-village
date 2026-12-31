@@ -13,6 +13,9 @@ export interface RockView {
   readonly id:number;
   readonly cap?:Cap;
   readonly warm:boolean;
+  /** 仅深泉已揭开的盖有这两项。 */
+  readonly crystal?:boolean;
+  readonly highJet?:boolean;
   readonly vent:boolean;
   readonly edges:readonly number[];   // 坑底白岩伸入哪些尚有覆土的邻格
   readonly grooves:readonly number[]; // 本格中心至共边的槽，断口格在中心留白
@@ -30,7 +33,7 @@ export interface SpringView {
   readonly frontier:readonly number[];
   readonly marked?:number;
   readonly excluded:readonly number[];
-  /** 定眼选错时指向已见的断口或暖砂外的盖。换签、划记或回填时清除。 */
+  /** 定眼选错时指向已见的矛盾处。换签、划记或回填时清除。 */
   readonly contradiction?:number;
   readonly firstTry?:boolean;
   readonly attempts:number;
@@ -51,4 +54,8 @@ export interface SpringSite {
   readonly heightM?:(id:number)=>number;
   readonly blocked?:(id:number)=>boolean;
   readonly canWalk?:(id:number)=>boolean;
+  readonly ramp?:(id:number)=>boolean;
+  readonly canCross?:(from:number,to:number)=>boolean;
+  /** 新溪路不得截断已开放取水岸到站台的步行路线。 */
+  readonly protectedBank?:number;
 }

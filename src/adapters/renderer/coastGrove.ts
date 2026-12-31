@@ -62,7 +62,9 @@ export function groveSites(view:CoastView):Plant[]{
   return sites.filter(p=>!busy.has(p.tile)&&!grid.adjacent(grid.cells[p.tile].id).some(t=>busy.has(t.i)));
 }
 
-export function plantGrove(view:CoastView,batch:Batch,kit:CoastAssets){
+export function plantGrove(view:CoastView,batch:Batch,kit:CoastAssets,clear?:ReadonlySet<number>){
   if(!kit.has('g01')||!kit.has('g02')||!kit.has('g03'))return;
-  for(const {model,x,y,z,scale,yaw} of groveSites(view))batch.model(model,x,y,z,yaw,scale,scale,scale);
+  for(const {tile,model,x,y,z,scale,yaw} of groveSites(view)){
+    if(!clear?.has(tile))batch.model(model,x,y,z,yaw,scale,scale,scale);
+  }
 }

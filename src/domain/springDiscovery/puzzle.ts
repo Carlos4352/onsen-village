@@ -60,7 +60,15 @@ function layout(adjacent:Map<number,number[]>,draw:(name:string,n:number)=>numbe
   return {vent,broken,cold:others[1-i],spring:others[i]};
 }
 
-export function makePuzzle(grid:IslandGrid) {
+export interface SpringPuzzle {
+  readonly kind:'mist'|'ember';
+  readonly ids:readonly number[];
+  readonly hotStone:number;
+  readonly source:number;
+  rock(id:number,exposed:ReadonlySet<number>):RockView;
+}
+
+export function makePuzzle(grid:IslandGrid):SpringPuzzle {
   if(!grid.primal)throw Error('揭土探泉需要潮见岛对偶地块');
   const ids=grid.survey.map(t=>t.i);
   const adjacent=new Map(grid.survey.map(t=>[t.i,grid.adjacent(t).map(n=>n.i).filter(n=>ids.includes(n))]));
@@ -104,5 +112,5 @@ export function makePuzzle(grid:IslandGrid) {
       connection:!cap?undefined:!complete?'unknown':cap.path===broken?'broken':'joined',
     };
   }
-  return {ids,hotStone,source,rock};
+  return {kind:'mist',ids,hotStone,source,rock};
 }
