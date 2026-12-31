@@ -125,15 +125,13 @@ function bake(name:Cap){
     vertexColors:true,metalness:0,roughness:.95,normalMapType:T.TangentSpaceNormalMap});
 }
 
-// Instances on both sites reuse the same three engravings. A face is only
-// baked when the corresponding slab has actually been exposed.
+// While the coast loads, prepare the three generic reliefs once. Nothing is
+// attached to the site or uploaded to the GPU until its actual rock is exposed.
 export class SlateRelief {
-  private readonly faces=new Map<Cap,T.MeshStandardMaterial>();
+  private readonly faces=new Map<Cap,T.MeshStandardMaterial>(
+    (['松','竹','石'] as const).map(name=>[name,bake(name)]));
 
-  get(name:Cap){
-    if(!this.faces.has(name))this.faces.set(name,bake(name));
-    return this.faces.get(name)!;
-  }
+  get(name:Cap){return this.faces.get(name)!;}
 
   dispose(){
     for(const m of this.faces.values()){

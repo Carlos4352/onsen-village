@@ -3,7 +3,8 @@ import type {RockView} from '../../../domain/springDiscovery/field';
 import type {Vec2} from '../../../domain/types';
 import {block,chip,density,mineral,pixels,saturate,sequence,stride,type Chip,type Clay} from './soilClay';
 
-type Spot={x:number;z:number;radius:number;amount:number};
+type Footprint={x:number;z:number;radius:number};
+type Spot=Footprint&{amount:number};
 const spot=(p:Vec2,r:number,amount=1):Spot=>({x:p.x*density,z:p.z*density,radius:r*density,amount});
 const along=(p:Vec2,v:Vec2,t:number)=>offset(p,sub(v,p),t);
 
@@ -108,9 +109,7 @@ export class SoilMarks {
     const pad=1+Math.SQRT2*.17*density/block;
     this.diagonals={x0:Math.min(...diag)-pad,x1:Math.max(...diag)+pad,
       z0:Math.min(...across)-pad,z1:Math.max(...across)+pad};
-    const xs=points.map(v=>v.x),zs=points.map(v=>v.z);
-    this.bounds=boundsOf([...this.warm,...this.wet,...this.chips],(Math.min(...xs)-.17)*density,
-      (Math.min(...zs)-.17)*density,(Math.max(...xs)+.17)*density,(Math.max(...zs)+.17)*density);
+    this.bounds=cellBounds(points,[...this.warm,...this.wet,...this.chips]);
   }
 
   // 揭开邻格只会移走对应墙脚的碎石，不应触发原来整片的重绘。
@@ -127,7 +126,13 @@ export class SoilMarks {
   }
 }
 
-function boundsOf(spots:{x:number;z:number;radius:number}[],x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity){
+export function cellBounds(points:readonly Vec2[],marks:Footprint[]=[]){
+  const xs=points.map(p=>p.x),zs=points.map(p=>p.z);
+  return boundsOf(marks,(Math.min(...xs)-.17)*density,(Math.min(...zs)-.17)*density,
+    (Math.max(...xs)+.17)*density,(Math.max(...zs)+.17)*density);
+}
+
+function boundsOf(spots:Footprint[],x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity){
   for(const {x,z,radius} of spots){
     x0=Math.min(x0,x-radius-2);z0=Math.min(z0,z-radius-2);
     x1=Math.max(x1,x+radius+2);z1=Math.max(z1,z+radius+2);

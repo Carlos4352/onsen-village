@@ -43,7 +43,7 @@
 
 - `src/domain/springDiscovery/field.ts` 管理两眼、研究点和探测。寻龙尺在距入口 1.8 米内、同层、无障碍时合拢。深层候选避开浅泉岩床、溪道和取水岸。岩盖、方向和开凿结果由岛种子与已执行动作确定。
 - `src/application/springSession.ts` 复用潮见岛步行和近身检查。经营局的探泉黄框、挖池、收支和客流不参与。仅在揭土、回填和出水改变地形时更新坑沿。
-- `src/adapters/renderer/spring3d/` 下的 `soil.ts`、`slate.ts`、`rock.ts`、`rod.ts` 和 `water.ts` 分别绘制坑底、岩盖、热石、手持物和泉流。`src/ui/springFieldHud.ts` 提供文字对照。遵循[美术规范](../../art-assets/standard.md)的低模、开挖拼接、手持、水与特效要求。运行时按种子生成原创贴图。底色为 sRGB，切线法线和 ORM 为线性数据。原岛 29 个模型保持不变，没有引入参考图片或在线依赖。
+- `src/adapters/renderer/spring3d/` 下的 `soil.ts`、`slate.ts`、`rock.ts`、`rod.ts` 和 `water.ts` 分别绘制坑底、岩盖、热石、手持物和泉流。`src/ui/springFieldHud.ts` 提供文字对照。遵循[美术规范](../../art-assets/standard.md)的低模、开挖拼接、手持、水与特效要求。运行时按种子生成原创贴图。底色为 sRGB，切线法线和 ORM 为线性数据。原岛 29 个模型保持不变，没有引入参考图片或在线依赖。三种通用凹痕在加载时准备。站立或走动时，每帧有余量便为下一铲预先算一小块普通土纹。湿痕、暖土和墙脚白碎石只在揭土后生成。
 - 验收时检查普通草地、第一层土、硬泥和岩面都能从站姿区分。双尺必须有明显的张开、转向和合拢。只看第一条证据应剩两盖，结合第二条才唯一确定。首判失败后能重选，正常出水仍给 1 点研究点。两眼都开出后可在俯视看到两条溪流。
 - 本次验证针对独立试玩。水温与每游戏分钟的出水量沿用探泉参数。试玩没有接入提桶、入池、经营计时和水量结算。
 
@@ -52,6 +52,7 @@
 ```powershell
 npm.cmd run typecheck
 $env:SPRING_FIELD_SEEDS = '512'
+$env:SPRING_SOIL_SEEDS = '512'
 npm.cmd test -- src/domain/springDiscovery tests/springSession.test.ts tests/springScenery.test.ts tests/springGround.test.ts tests/springSoil.test.ts
 npm.cmd run build
 npm.cmd run build:offline

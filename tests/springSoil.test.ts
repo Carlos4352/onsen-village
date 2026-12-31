@@ -254,6 +254,35 @@ it('holds the full 17-block deep bed on seed 274 without overwriting its other r
   floor.dispose();
 });
 
+it('帧间只准备普通土纹，揭土之前不交付贴图，提前或中途下铲得到相同像素',()=>{
+  const field=new SpringField(grid),warm=new SpringSoil(grid,1),direct=new SpringSoil(grid,1);
+  try{
+    const start=field.snapshot();
+    expect([...warm.prepare(start)].length).toBeGreaterThan(1);
+    expect([...warm.prepare(start)]).toHaveLength(0);
+    expect(warm.update(start)).toBeUndefined();
+    const frames=uncover(field);
+    const first=warm.update(frames[0])!,before=copy(direct.update(frames[0])!);
+    same(first,before);
+    const versions=maps(first).map(t=>t.version);
+    const partial=warm.prepare(frames[0]);
+    expect(partial.next().done).toBe(false);
+    expect(maps(first).map(t=>t.version)).toEqual(versions);
+    same(first,before);
+    for(const v of [frames[1],frames.at(-1)!]){
+      const active=warm.update(v)!;
+      for(const _ of warm.prepare(v)){ /* simulate spare frames */ }
+      same(active,copy(direct.update(v)!));
+    }
+    const marked=enterDeep(grid,field);
+    expect([...warm.prepare(marked)].length).toBeGreaterThan(1);
+    expect(warm.update(marked)).toBeUndefined();
+    const deep=uncover(field);
+    expect(warm.update(deep[0])).toBeUndefined();
+    same(warm.update(deep[1])!,copy(direct.update(deep[1])!));
+  }finally{warm.dispose();direct.dispose();}
+});
+
 if(process.env.SPRING_SOIL_TIMING){
   it('measures CPU baking separately from gameplay and rendering',()=>{
     const first:number[]=[],dig:number[]=[],idle:number[]=[];

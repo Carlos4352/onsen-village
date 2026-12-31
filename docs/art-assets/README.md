@@ -107,9 +107,9 @@
 | 开泉现场与取水岸 `field.scene` | 探泉实地试玩 | 已接入 | 起点、尺印和出水后的岸按当前地形放置。第三铲显示泉池。 | [index.ts L15](../../src/adapters/renderer/spring3d/index.ts#L15) | 项目源码 |
 | 探泉低模几何 `field.shapes` | 探泉实地试玩 | 已接入 | 合批碎矿、板岩侧缘、双手与泉流的着色面。 | [shapes.ts L13](../../src/adapters/renderer/spring3d/shapes.ts#L13) | 项目源码 |
 | 草间热石与标记木签 `field.rock` | 探泉实地试玩 | 已接入 | 在同一个地块内分簇散布半埋矿粒，浅矿脉沿石面剖切。按真实轮廓避开相邻格。 | [rock.ts L68](../../src/adapters/renderer/spring3d/rock.ts#L68) | 项目源码 |
-| 探泉坑底材质 `field.soil` | 探泉实地试玩 | 已接入 | 按已揭开的地块更新底色、切线法线和粗糙度，共用原坑底三角面与世界 UV1。 | [soil.ts L144](../../src/adapters/renderer/spring3d/soil.ts#L144) | 项目源码 |
+| 探泉坑底材质 `field.soil` | 探泉实地试玩 | 已接入 | 按已揭开的地块更新底色、切线法线和粗糙度，共用原坑底三角面与世界 UV1。 | [soil.ts L157](../../src/adapters/renderer/spring3d/soil.ts#L157) | 项目源码 |
 | 泥土细纹与灰白碎岩 `field.clay` | 探泉实地试玩 | 已接入 | 按岛种子和世界位置生成赭褐土、细粒和成簇的灰白砾石。 | [soilClay.ts L88](../../src/adapters/renderer/spring3d/soilClay.ts#L88) | 项目源码 |
-| 暖土和湿痕 `field.traces` | 探泉实地试玩 | 已接入 | 沿公开共边延续水痕，在断口保留干土。墙根的白碎石提示可继续揭土的方向。 | [soilClues.ts L76](../../src/adapters/renderer/spring3d/soilClues.ts#L76) | 项目源码 |
+| 暖土和湿痕 `field.traces` | 探泉实地试玩 | 已接入 | 沿公开共边延续水痕，在断口保留干土。墙根的白碎石提示可继续揭土的方向。 | [soilClues.ts L77](../../src/adapters/renderer/spring3d/soilClues.ts#L77) | 项目源码 |
 | 薄板岩与赤晶 `field.slate` | 探泉实地试玩 | 已接入 | 断面、倾角与落屑随地块变化。松动后翘起一侧，保留深泉的赤晶与涌水。 | [slate.ts L134](../../src/adapters/renderer/spring3d/slate.ts#L134) | 项目源码 |
 | 松针、竹叶和卵石凹痕 `field.relief` | 探泉实地试玩 | 已接入 | 按原始凹痕深度生成板岩底色和切线空间法线，三种浅凹也用作手记拓印。 | [slateRelief.ts L130](../../src/adapters/renderer/spring3d/slateRelief.ts#L130) | 项目源码 |
 | 双手寻龙尺 `field.rod` | 探泉实地试玩 | 已接入 | 研究后双手各执一根 L 形铜杆，依据方位、强度及锁定状态偏转与合拢。 | [rod.ts L36](../../src/adapters/renderer/spring3d/rod.ts#L36) | 项目源码 |
