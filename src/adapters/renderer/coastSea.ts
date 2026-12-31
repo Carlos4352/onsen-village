@@ -136,13 +136,13 @@ export class Scenery {
     if(reception){
       // Extend the timber landing sideways. The bay stays clear of the
       // carriage, the guest lane and every tile the player can excavate.
-      const x=pier+2.29,z=-.706;
+      const x=pier+2.29,z=-.727;
       for(let j=0;j<8;j++)base.box(timber[j%3],x,.014,-.094-j*.174,3.11,.1,.159);
       for(const side of [-1,1]){
         base.box(0x75442c,x,-.08,z+side*.59,3.08,.13,.14);
         for(const col of [-1,0,1])base.draw(kit.bar,0x70432e,x+col*1.38,-.25,z+side*.59,.162,.52,.162);
       }
-      base.model('desk',x,.064,z,Math.PI,.66,.66,.66);
+      base.model('desk',x,.064,z,0,.66,.66,.66);
     }else{
       const [,pz,r]=islets[2],px=offshore(islets[2][0],pz,r)-.36;
       base.box(0x51392e,px,-.1,pz,2.85,.23,2.2,-.35);

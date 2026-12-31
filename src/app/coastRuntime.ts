@@ -115,7 +115,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const arrival=survey&&!app.view.source&&nearStart();
   const inlandPoint={x:grid.width*.5,z:grid.depth*.5};
   const initial=aimHere(firstPoint?.point??pond??(survey?inlandPoint:grid.center(app.view.source??grid.survey[0])),firstPoint?.y);
-  let yaw=arrival?1.98:initial.yaw,pitch=arrival?-.19:firstPoint||pond?initial.pitch:Math.max(initial.pitch,-.46);
+  let yaw=arrival?1.78:initial.yaw,pitch=arrival?-.19:firstPoint||pond?initial.pitch:Math.max(initial.pitch,-.46);
   if(survey&&fieldLook&&Number.isFinite(fieldLook.yaw)&&Number.isFinite(fieldLook.pitch)){
     yaw=fieldLook.yaw;pitch=clamp(fieldLook.pitch,-1.47,.81);
   }
@@ -225,7 +225,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       return false;
     }
     try{
-      store.write({...app.save(),...sketch.save(),...(survey?{fieldLook:{yaw,pitch,rod:survey.rod,channel:survey.channel(sketch.next)}}:{})});
+      store.write({...app.save(),...sketch.save(),...(survey?{fieldLook:{yaw,pitch,rod:rodHeld(),channel:survey.channel(sketch.next)}}:{})});
       if(manual)hud.message('已保存 · 地图编号 '+app.view.seed);
       return true;
     }catch{
