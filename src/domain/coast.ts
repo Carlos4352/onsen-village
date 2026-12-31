@@ -235,14 +235,14 @@ export class Coast {
   }
   private develop(order:LandOrder):ActionResult {
     const v=this.snapshot();
-    if(v.field?.deep&&v.field.deep.stage!=='flowing')return err('????????????');
+    if(v.field?.deep&&v.field.deep.stage!=='flowing')return err('请先完成进行中的深泉勘探');
     let message:string;
     let bridge:readonly number[]|undefined;
     if(order.kind==='land'){
       const offer=landOffer(v,order.district);
-      if(!offer||offer.plot.bridge[0]!==order.head)return err('????????????????');
+      if(!offer||offer.plot.bridge[0]!==order.head)return err('桥头或岸线已改变，请重新查看地块');
       const {plot,grid,elevations,ramps}=offer;
-      if(!cashier(this.economy)(landPrice,'?? ? '+districts[plot.kind]))return err('?????? '+landPrice+' ?');
+      if(!cashier(this.economy)(landPrice,'购地 · '+districts[plot.kind]))return err('购地还需备足 '+landPrice+' 文');
       this.grid=grid;this.elevations=elevations;this.ramps=ramps;
       this.districts.push(plot);
       this.land.extend(grid.cells.length);
@@ -251,16 +251,16 @@ export class Coast {
       this.dualTiles=[];this.groundTiles=[];this.proposal=undefined;
       this.village!.regrid(grid);
       bridge=plot.bridge;
-      message= districts[plot.kind]+'??? ? ? '+order.head+' ??????????';
+      message= districts[plot.kind]+'已接入 · 从 '+order.head+' 格过桥，铺路接回站台';
     }else{
-      if(!this.tech.has('grade'))return err('????????');
+      if(!this.tech.has('grade'))return err('请先启用批量整坡');
       const plan=grading(v);
       if(!plan.length||!Array.isArray(order.tiles)||plan.length!==order.tiles.length||
-        plan.some((r,i)=>r.tile.i!==order.tiles[i]))return err('?????????????');
+        plan.some((r,i)=>r.tile.i!==order.tiles[i]))return err('可用坡口已变化，请重新查看');
       const ramps=this.ramps.slice();
       for(const r of plan)ramps[r.tile.i]=r;
       this.ramps=ramps;this.elevations=this.elevations.slice();
-      message='??? '+plan.length+' ????????????';
+      message='已接通 '+plan.length+' 处高低台地，可以沿坡铺路';
     }
     this.works=new IslandWorks(this.grid,this.elevations,this.ramps,this.works);
     this.updateBeds();
@@ -329,7 +329,7 @@ export class Coast {
     }
     if(!this.supply.active)return err('请先启用水务');
     if(order.kind==='source'){
-      if(this.survey&&this.survey.view.deep?.stage!=='flowing')return err('? Y ?????????????');
+      if(this.survey&&this.survey.view.deep?.stage!=='flowing')return err('按 Y 研究寻龙尺，先开出赤晶深泉');
       if(!Object.hasOwn(waters,order.type))return err('泉型无效');
       const id=springSite(this.snapshot(),order.type,this.pools.flatMap(p=>p.door?[p.door.dry]:[]));
       if(id===undefined||id!==order.id)return err('泉脉露头已变化，请重新查看');

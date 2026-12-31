@@ -239,7 +239,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const planned=plannedTile();
     const state=survey?.state(mode==='first'&&tool==='dig'&&!garden,planned!==undefined,tile,rodHeld()?app.signal(yaw):undefined);
     guide=pending?pending.destination:mode==='map'||garden?undefined:tool==='bucket'&&fetchWell!==undefined?
-      {point:grid.center(grid.cells[fetchWell].id),label:'???? ? ??'}:planned!==undefined?
+      {point:grid.center(grid.cells[fetchWell].id),label:'选定泉口 · 取水'}:planned!==undefined?
       {point:standingPoint(grid.cells[planned]),label:'沟线 · 余 '+sketch.ids.length+' 格'}:
       state?.active?survey?.guide():waypoint(app.view,tool,app.position,focus,road,{hover:tile,delivery,leavingSpring,spot:contact?.id});
     let reachError:string|undefined;

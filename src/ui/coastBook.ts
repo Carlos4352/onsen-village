@@ -170,12 +170,12 @@ export class CoastBook {
     const slopes=v.tech.tools.find(t=>t.id==='grade')?.owned?grading(v):[];
     const plots=(Object.keys(districts) as District[]).map(k=>{
       const owned=v.districts.find(d=>d.kind===k);
-      if(owned)return card(header(districts[k],'??? ? ?? '+owned.bridge[0]+' ?')+btn('locate-'+owned.outlet,'????'));
+      if(owned)return card(header(districts[k],'已购入 · 桥头 '+owned.bridge[0]+' 格')+btn('locate-'+owned.outlet,'查看海岸'));
       const offer=landOffer(v,k);
-      return card(header(districts[k]+' ? '+landPrice+' ?',offer?'?????? '+offer.plot.bridge[0]+' ? ? ?? '+offer.available+' ?':'??????????')+
-        btn('land-'+k,'??'+districts[k],!offer||v.money.cashMon<landPrice));
+      return card(header(districts[k]+' · '+landPrice+' 文',offer?'含步桥，桥头 '+offer.plot.bridge[0]+' 格 · 可用 '+offer.available+' 格':'请清出临海平地与桥头')+
+        btn('land-'+k,'购入'+districts[k],!offer||v.money.cashMon<landPrice));
     }).join('');
-    return '<div class="wu-grid">'+plots+(slopes.length?card(header('????','?? '+slopes.map(r=>r.tile.i).join('?'))+btn('grade','????')):'')+'</div>';
+    return '<div class="wu-grid">'+plots+(slopes.length?card(header('整坡预览','地格 '+slopes.map(r=>r.tile.i).join('、'))+btn('grade','接通坡路')):'')+'</div>';
   }
   private tools(v:CoastView){
     const active=v.supply!.active;
@@ -193,7 +193,7 @@ export class CoastBook {
     const options=waterKinds.map(k=>{
       const w=s.wells.find(x=>x.type===k),item=waters[k],marked=s.candidate?.type===k;
       const locked=!w&&!!v.field&&v.field.deep?.stage!=='flowing';
-      const label=locked?'? Y ??????':w?'带我去取水':marked?'沿泉脉找泉':'标记露头 · 免费';
+      const label=locked?'按 Y 探明赤晶深泉':w?'带我去取水':marked?'沿泉脉找泉':'标记露头 · 免费';
       return card(`<div class="wu-pair"><h3>${item.name}泉</h3><b>${item.temperature} ℃</b></div>
         <p>${item.rate} 升/步 · ${({mist:'安眠客加 3 文',ember:'42–43 ℃ 驱寒客加 6 文',wind:'38–40 ℃ 赶车客只泡 6 步',moss:'护石客少积 10 点垢'})[k]}</p>
         <div class="wu-pair"><small>${w?'井储 '+L(w.reserve)+' 升':marked?'还需亲手开泉':'首单后寻泉'}</small>${btn('well-'+k,label,!s.active||locked)}</div>`);
