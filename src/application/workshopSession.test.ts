@@ -60,7 +60,7 @@ it('退镜保留半壶茶。确认只入库一次，再做和离开清掉展示�
   game.leave()
   use(game, 'tea', 'cup0', 'cup1', 'cup0')
   game.leave()
-  use(game, 'herbs', 'bowl1', 'smell', 'makeHerb')
+  use(game, 'herbs', 'add1', 'grind', 'add0', 'smell', 'makeHerb')
   expect(game.product).toMatchObject({kind: 'herbs', name: '晚风汤', count: 1, cost: 0})
   game.leave()
   expect(game.product).toBeUndefined()

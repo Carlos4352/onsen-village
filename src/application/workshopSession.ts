@@ -1,6 +1,7 @@
 import type {CoastSession} from './coastSession'
 import {WorkshopFloor, type Place} from './workshopFloor'
 import {act, workAt, trialStart, productOf, type Product, type Station} from '../domain/workshop'
+import {startOrders, selectTicket, stockProduct, deliver, type OrderBook} from '../domain/workshopOrders'
 import {gap, offset, sub} from '../domain/quadGrid'
 import type {Vec2} from '../domain/types'
 
@@ -10,6 +11,8 @@ export class WorkshopSession {
   private walk?:{place:Place, points:Vec2[]}
   private station?:Station
   private draft
+  private book: OrderBook
+  get orders(){return this.book}
   private made?:Product
   get product(){return this.made}
   get state(){return this.draft}
@@ -19,6 +22,23 @@ export class WorkshopSession {
   constructor(readonly island:CoastSession, readonly places:readonly Place[], state=trialStart()) {
     this.floor = new WorkshopFloor(island,places)
     this.draft = state
+    this.book = startOrders(this.guests())
+  }
+
+  private guests(){
+    return this.island.view.guests.filter(g=>g.stage!=='boarding' && g.stage!=='returning').map(g=>g.number)
+  }
+  select(id: number){this.book=selectTicket(this.book,id)}
+  serve(ids: readonly number[]){
+    const before=this.book.income
+    this.book=deliver(this.book,ids)
+    return this.book.income-before
+  }
+  nextTable(){
+    const next=startOrders(this.guests(),this.book)
+    if(next===this.book) return false
+    this.book=next
+    return true
   }
 
   stop(){this.walk=undefined}
@@ -57,6 +77,7 @@ export class WorkshopSession {
     const next=workAt(this.draft,this.station,cmd)
     if(next===this.draft) return false
     this.made=productOf(this.draft,next)
+    if(this.made) this.book=stockProduct(this.book,this.made)
     this.draft=next
     return true
   }

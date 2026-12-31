@@ -9,7 +9,8 @@ export type State = {
   flavor: number
   heat: number[]
   face: number
-  sauce: number
+  sauce: number  // 已刷上团子的酱
+  dip: number    // 刷头上的酱，蘸一下还没有刷
   grind: number[]
   tested: boolean
   drinks: number
@@ -20,7 +21,7 @@ export type State = {
 }
 
 export const crops = ['月柚', '风铃叶', '赤穗姜']
-const teas = ['柚子茶', '清叶茶', '暖姜茶']
+export const teas = ['柚子茶', '清叶茶', '暖姜茶']
 export const sauces = ['柚蜜酱', '青叶酱', '姜糖酱']
 const notes = ['甜香', '凉香', '暖香']
 export const grades = ['不放', '整片', '轻捣', '细末']
@@ -31,7 +32,7 @@ export function initial(): State {
   return {
     stock: [3, 3, 3], train: 0,
     beds: [0, 1].map(crop => ({ crop, age: 3, keep: false, next: null })),
-    tea: [], flavor: 0, heat: [0, 0], face: 0, sauce: -1, grind: [1, 1, 0], tested: false,
+    tea: [], flavor: 0, heat: [0, 0], face: 0, sauce: -1, dip: -1, grind: [1, 1, 0], tested: false,
     drinks: 0, skewers: 0, bags: 0, spent: 0, message: '',
   }
 }
@@ -56,35 +57,46 @@ export function teaInfo(s: State) {
   const name = teas[s.flavor]
   const result = equal ? '两杯一样浓' : sums[0] < sums[1] ? '左淡右浓' : '左浓右淡'
   const lack = missing(s, [s.flavor])
-  const text = full ? `${result}。${lack}` : `下一口${['', '偏淡', '浓淡适中', '偏浓'][next]}，点杯子倒茶。`
+  const text = full ? `${result}。${lack}` : `下一口${['', '偏淡', '浓淡适中', '偏浓'][next]}，拖杯或点杯接茶。`
   return { cups, sums, labels, next, full, equal, name, text, canMake: full && !lack }
 }
 
 export function dangoInfo(s: State) {
-  const ready = s.heat.every(x => x > 0) && s.sauce >= 0
-  const lack = s.sauce < 0 ? '' : missing(s, [s.sauce])
+  const pending = s.dip >= 0 && s.sauce !== s.dip
+  const ready = s.heat.every(x => x > 0) && s.sauce >= 0 && !pending
+  const lack = pending ? `刷子蘸了${sauces[s.dip]}，拖到团子上刷一遍。` : s.sauce < 0 ? '' : missing(s, [s.sauce])
   const sides = `正面${roast[s.heat[0]]}，背面${roast[s.heat[1]]}`
   const glaze = s.sauce < 0 ? '待选酱' : sauces[s.sauce]
   return { sides, glaze, lack, text: `${sides}，${glaze}。${lack}`, canMake: ready && !lack }
 }
 
+// 同一钵里可以先磨一味，再放下一味；磨得越细越早出香。
 export function herbInfo(s: State) {
-  const pick = [0, 1, 2].filter(i => s.grind[i] > 0).sort((a, b) => s.grind[b] - s.grind[a])
+  const pick = s.grind.map((_, i) => i).filter(i => s.grind[i]).sort((a, b) => s.grind[b] - s.grind[a])
   const [first, second] = pick
-  const ready = pick.length === 2
-  const same = ready && s.grind[first] === s.grind[second]
+  const ready = pick.length >= 2
+  const canGrind = pick.some(i => s.grind[i] < grades.length - 1)
+  const same = ready && pick.every(i => s.grind[i] === s.grind[first])
+  const together = same && s.grind[first] >= 2
   const lack = ready ? missing(s, pick) : ''
   let name = ''
-  let text = '只选两味，再点试杯。'
+  let text = pick.length ? '还差一味。可以先磨，再放下一味。' : '把两味或三味原料拖到石钵里。'
   if (ready) {
-    if (same && pick.includes(0) && pick.includes(2)) name = '暖柚汤'
+    if (pick.length === 3) name = together ? '三和汤' : '自配药汤'
+    else if (same && pick.includes(0) && pick.includes(2)) name = '暖柚汤'
+    else if (together && first === 0 && second === 1) name = '清柚汤'
     else if (!same && first === 1 && second === 0) name = '晚风汤'
     else if (!same && first === 0 && second === 1) name = '回甘汤'
     else name = '自配药汤'
-    text = same ? `${notes[first]}和${notes[second]}同时出现。` : `先闻到${notes[first]}，再闻到${notes[second]}。`
-    text = s.tested ? text + lack : '两味都选好了，点试杯闻香。'
+    const levels = [...new Set(pick.map(i => s.grind[i]))]
+    const scent = levels.map(g => {
+      const names = pick.filter(i => s.grind[i] === g).map(i => notes[i])
+      return names.length < 3 ? names.join('和') : names[0] + '、' + names[1] + '和' + names[2]
+    })
+    const aroma = same ? `${scent[0]}同时出现。` : `先闻到${scent.join('，再闻到')}。`
+    text = s.tested ? aroma + lack : '料齐了，可以一起磨，也可以直接试香。'
   }
-  return { pick, same, ready, name, text, canMake: ready && s.tested && !lack }
+  return { pick, same, ready, canGrind, name, text, canMake: ready && s.tested && !lack }
 }
 
 // 只在确认时扣料。缺料则原样留下整份草稿。
@@ -99,17 +111,17 @@ function make(s: State, cmd: string): State {
   }
   if (cmd === 'makeDango') {
     if (s.heat.includes(0)) return { ...s, message: '两面都要烤一下。' }
-    if (s.sauce < 0) return { ...s, message: '先选一碟酱。' }
+    if (s.sauce < 0 && s.dip < 0) return { ...s, message: '先选一碟酱。' }
     const dango = dangoInfo(s)
     if (!dango.canMake) return { ...s, message: dango.text }
     stock[s.sauce]--
-    return { ...s, stock, heat: [0, 0], face: 0, sauce: -1, skewers: s.skewers + 1, spent: s.spent + 2,
+    return { ...s, stock, heat: [0, 0], face: 0, sauce: -1, dip: -1, skewers: s.skewers + 1, spent: s.spent + 2,
       message: `做好一串${sauces[s.sauce]}团子，米团花了 2 文。` }
   }
   const herb = herbInfo(s)
   if (!herb.canMake) return { ...s, message: herb.text }
   for (const i of herb.pick) stock[i]--
-  return { ...s, stock, grind: [1, 1, 0], tested: false, bags: s.bags + 1,
+  return { ...s, stock, grind: [0, 0, 0], tested: false, bags: s.bags + 1,
     message: `扎好一包${herb.name}，可供三人使用。` }
 }
 
@@ -152,7 +164,11 @@ export function act(s: State, cmd: string): State {
     const tea = teaInfo(draft)
     return { ...draft, message: tea.full ? tea.text : `本壶做${teas[n]}。` }
   }
-  if (/^cup[01]$/.test(cmd)) {
+  if (cmd === 'spout') {
+    const [left, right] = teaInfo(s).cups
+    return act(s, left.length <= right.length ? 'cup0' : 'cup1')
+  }
+  if (/^(cup|pour)[01]$/.test(cmd)) {
     if (s.tea.length >= pours.length) return { ...s, message: '两杯都满了，可以退一步。' }
     const tea = [...s.tea, n]
     if (tea.filter(i => i === n).length === 3) {
@@ -174,9 +190,27 @@ export function act(s: State, cmd: string): State {
     heat[s.face] = Math.max(0, Math.min(2, heat[s.face] + (cmd === 'fire' ? 1 : -1)))
     return { ...s, heat, message: `${s.face ? '背面' : '正面'} · ${roast[heat[s.face]]}` }
   }
-  if (/^sauce[012]$/.test(cmd)) return { ...s, sauce: n, message: missing(s, [n]) || `试刷${sauces[n]}。` }
-  if (cmd === 'clearDango') return { ...s, heat: [0, 0], face: 0, sauce: -1, message: '换一串重新试。' }
-  if (/^bowl[012]$/.test(cmd)) {
+  if (/^dip[012]$/.test(cmd)) return { ...s, dip: n, message: `蘸好了${sauces[n]}。拖动刷子抹到团子上。` }
+  if (cmd === 'brush') return s.dip < 0 ? { ...s, message: '先把刷子拖进一碟酱里。' } : act(s, 'brush' + s.dip)
+  if (/^(sauce|brush)[012]$/.test(cmd)) {
+    return { ...s, sauce: n, dip: n, message: missing(s, [n]) || `刷好了${sauces[n]}。` }
+  }
+  if (cmd === 'clearDango') return { ...s, heat: [0, 0], face: 0, sauce: -1, dip: -1, message: '换一串重新试。' }
+  if (cmd === 'mortar') {
+    const grind = s.grind.map((grade, i) => grade || (s.stock[i] > 0 ? 1 : 0))
+    if (grind.every((grade, i) => grade === s.grind[i])) {
+      return { ...s, message: grind.some(Boolean) ? '手边的原料都放进钵了。' : '原料篮空了，去药圃收一篮。' }
+    }
+    return { ...s, grind, tested: false, message: '手边的原料都放进去了，转动研磨棒一起磨。' }
+  }
+  if (cmd === 'grind') {
+    const info = herbInfo(s)
+    if (!info.canGrind) return { ...s, message: info.pick.length ? '已经磨得很细了。' : '先往石钵里放些原料。' }
+    const grind = s.grind.map(g => g ? Math.min(g + 1, grades.length - 1) : 0)
+    return { ...s, grind, tested: false, message: `${info.pick.map(i => crops[i]).join('、')}磨好了。` }
+  }
+  if (/^add[012]$/.test(cmd) && s.grind[n]) return { ...s, message: `钵里已经有${crops[n]}了。` }
+  if (/^(bowl|add)[012]$/.test(cmd)) {
     const grind = s.grind.slice()
     grind[n] = (grind[n] + 1) % grades.length
     return { ...s, grind, tested: false, message: `${crops[n]} · ${grades[grind[n]]}` }
@@ -185,21 +219,21 @@ export function act(s: State, cmd: string): State {
     const draft = { ...s, tested: herbInfo(s).ready }
     return { ...draft, message: herbInfo(draft).text }
   }
-  if (cmd === 'clearHerb') return { ...s, grind: [1, 1, 0], tested: false, message: '重新试香，不扣原料。' }
+  if (cmd === 'clearHerb') return { ...s, grind: [0, 0, 0], tested: false, message: '石钵清空了，不扣原料。' }
   if (cmd === 'makeTea' || cmd === 'makeDango' || cmd === 'makeHerb') return make(s, cmd)
   return s
 }
 
 // 试玩从收第一篮开始。图册仍用 initial()，打开任意工位都能试。
 export function trialStart(): State {
-  return { ...initial(), stock: [0, 0, 0] }
+  return { ...initial(), stock: [0, 0, 0], grind: [0, 0, 0] }
 }
 
 const actions: Record<Station, string[]> = {
   garden: ['seed0', 'seed1', 'keep0', 'keep1', 'harvest'],
-  tea: ['tea0', 'tea1', 'tea2', 'cup0', 'cup1', 'undoTea', 'clearTea', 'makeTea'],
-  dango: ['fire', 'flip', 'back', 'sauce0', 'sauce1', 'sauce2', 'clearDango', 'makeDango'],
-  herbs: ['bowl0', 'bowl1', 'bowl2', 'smell', 'clearHerb', 'makeHerb'],
+  tea: ['tea0', 'tea1', 'tea2', 'cup0', 'cup1', 'pour0', 'pour1', 'spout', 'undoTea', 'clearTea', 'makeTea'],
+  dango: ['fire', 'flip', 'back', 'sauce0', 'sauce1', 'sauce2', 'dip0', 'dip1', 'dip2', 'brush', 'brush0', 'brush1', 'brush2', 'clearDango', 'makeDango'],
+  herbs: ['bowl0', 'bowl1', 'bowl2', 'add0', 'add1', 'add2', 'mortar', 'grind', 'smell', 'clearHerb', 'makeHerb'],
 }
 
 // 只接受当前工位的点击。列车到站由海岛时钟单独调用 act(s, 'nextTrain')。
@@ -212,7 +246,7 @@ export function productOf(before: State, after: State) {
   const cost = after.spent - before.spent
   if (after.drinks > before.drinks) {
     const tea = teaInfo(before)
-    return {kind: 'tea', name: tea.name, detail: tea.text, cups: tea.cups,
+    return {kind: 'tea', name: tea.name, detail: tea.text, cups: tea.cups, strengths: tea.labels,
       flavor: before.flavor, count: after.drinks - before.drinks, cost} as const
   }
   if (after.skewers > before.skewers) {

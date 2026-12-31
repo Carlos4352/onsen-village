@@ -74,7 +74,7 @@ function plan(id: string, name: string, use: string, status: Entry['status'] = '
     refs: [['docs/3d-asset-list.md', id]] }
 }
 
-// 概念图只在图册里看。图册和池畔手作试玩共用下面这套程序模型。
+// 概念图只在图册里看。图册和池畔手作试玩共用下面这套烘焙低模和动态部件。
 const workshop = 'docs/gameplay/workshop-3d/'
 const tables = renderer + 'workshop/'
 const handoff = '手作工位交接'
@@ -226,17 +226,33 @@ export const entries: Entry[] = [
   code(generated, 'spring.rock', '揭土、岩盖与泉溪', springLab+'field.ts', 'function drawing(', '原创 SVG 按已露线索绘白岩、暖砂、石槽、岩盖。第二铲预告溪路，第三铲沿该路出水。', spring),
   code(handoff, 'workshop.entry', '池畔手作入口茶杯', '开始游戏.html', 'href="./?preview=workshop"', '开始页的池畔手作入口。', '启动页'),
   code(handoff, 'workshop.yard', '摊前与入浴路', 'src/app/workshopScene.ts', 'export const trialPlaces', '地图 1 摆四处工位，用庭院原件和短路连接药圃与摊位。', trial),
-  code(handoff, 'workshop.hud', '备货单与工位指引', 'src/ui/workshopHud.ts', 'export function workshopHud', '显示库存、工位名称、备货进度和实物操作提示。', trial),
+  code(handoff, 'workshop.hud', '客人订单与工位指引', 'src/ui/workshopHud.ts', 'export function workshopHud', '四张订单、手绘 SVG 品类图标、交付状态、库存和收款。', trial),
   code(handoff, 'workshop.controls', '手作操作', 'src/ui/workshopControls.ts', 'export function controls', '图册和试玩共用的操作、材料和反馈文字。', trial),
   code(handoff, 'workshop.style', '手作提示与近景布局', 'src/ui/workshop.css', '.ws-frame{', '调整画幅，给可操作物件留出空间。', trial),
   concept('garden', '两畦药圃', '看成熟作物剪影、前侧木牌和收获篮位置。'),
   concept('dango', '炉架与团子串', '看竹签伸出、三碟酱和刷毛分件。'),
   concept('tea', '煮茶分杯', '看壶嘴落点、双杯水位和握柄。'),
   concept('herbs', '调香案与药包', '看三味、研磨、试香与扎包的关系。'),
-  code(handoff, 'workshop.garden', '药圃与试拍庭院', tables + 'garden.ts', 'export function garden(', '两畦、三种作物、木牌、篮及环境程序几何。', trial),
-  code(handoff, 'workshop.dango', '团子摊试拍', tables + 'dango.ts', 'export function dango(', '串、炉架、酱碟和翻串动作。', trial),
-  code(handoff, 'workshop.tea', '茶摊试拍', tables + 'tea.ts', 'export function tea(', '提梁壶、杯、茶水和倾壶动作。', trial),
-  code(handoff, 'workshop.herbs', '调香案与台面试拍', tables + 'props.ts', 'export function herbs(', '共用木案和料碟、研钵、试杯、袋口和束绳。', trial),
+  code(handoff, 'workshop.garden', '药圃和作物生长', tables + 'garden.ts', 'export function garden(', '两畦、三种作物、木牌、篮及环境程序几何。', trial),
+  code(handoff, 'workshop.dango', '团子摊和酱色', tables + 'dango.ts', 'export function dango(', '串、炉架、酱碟和翻串动作。', trial),
+  code(handoff, 'workshop.tea', '茶摊和茶水', tables + 'tea.ts', 'export function tea(', '提梁壶、杯、茶水和倾壶动作。', trial),
+  code(handoff, 'workshop.herbs', '石钵和药料', tables + 'props.ts', 'export function herbs(', '共用木案和料碟、研钵、试杯、袋口和束绳。', trial),
+  {
+    group: handoff, id: 'workshop.kit', name: '手作工位低模和烘焙贴图', mode: trial, status: '已接入',
+    file: tables + 'assets/workshop.glb', origin: 'BOR 原创 · 从手作工位程序模型重新拓扑',
+    use: '21 个部件，颜色、切线空间法线、遮蔽与粗糙度及金属度图共用一套 UV。图册和试玩共用。',
+    refs: [[tables + 'baked.ts', './assets/workshop.glb?url&inline'], [tables + 'bakedParts.ts','export function partsOf('],
+      [tables + 'baked-url.d.ts','*.glb?url&inline'],[tables + 'tables.ts', 'WorkshopKit']],
+  },
+  {
+    group: handoff, id: 'workshop.bake', name: '工位重拓扑和烘焙源', mode: '离线', status: '制作工具',
+    origin: project, use: '提取原模型、重建低模、排 UV、投射并打包 GLB。',
+    refs: [['art-source/workshop/bake.mjs','const parts=collect()'],['art-source/workshop/source.mjs','function collect('],
+      ['art-source/workshop/retopo.mjs','function retopo('],['art-source/workshop/atlas.mjs','function unwrap('],
+      ['art-source/workshop/project.mjs','function project('],['art-source/workshop/pack.mjs','function pack('],
+      ['art-source/workshop/archive.py','import bpy']],
+  },
+  code(handoff, 'workshop.drag', '工位拖动和研磨动作', tables + 'drag.ts', 'export function beginWorkshopDrag(', '移动杯子、蘸刷、入钵和转杵。松手后按规则结算。', trial),
   code(handoff, 'workshop.camera', '工位取景与拾取', tables + 'tables.ts', 'export const cameras', '固定视角、切镜和实物点选。', trial),
   code(handoff, 'workshop.album', '手作交接图册', workshop + 'index.html', '<title>潮见岛', '参考图、标注和工位试操作，与海岛存档分开。', '独立图册', '制作工具'),
 
