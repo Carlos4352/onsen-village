@@ -101,7 +101,10 @@ it('从热石到双泉，仅绘制已公开的状态，两次开泉都释放上�
         live.add(o);o.addEventListener('dispose',()=>live.delete(o));
       }
     });
-    expect(live.size).toBeGreaterThan(0);
+    const stage=(field.snapshot().deep??field.snapshot().shallow).stage;
+    // Open springs are now owned by the same water renderer as the management game.
+    if(stage==='flowing')expect(live.size).toBe(0);
+    else expect(live.size).toBeGreaterThan(0);
   };
   const act=(action:FieldAction)=>{
     const result=field.act(action);

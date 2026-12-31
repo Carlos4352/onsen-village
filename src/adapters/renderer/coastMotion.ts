@@ -3,6 +3,7 @@ import type {CoastAssets} from './coastAssets';
 import {CoastAttendant} from './coastAttendant';
 export {buildAttendant} from './coastAttendant';
 import type {CoastTool,CoastView} from '../../domain/coast';
+import {bridgeDeck} from '../../domain/tileBridge';
 import {baseY,groundY,surfaceY} from '../../domain/coastElevation';
 import type {Visit} from '../../domain/coastGuests';
 import {crossing,gap,offset,standingPoint,sub,type Quad} from '../../domain/quadGrid';
@@ -70,7 +71,7 @@ export function traveler(view:CoastView,g:Visit,time:number,alpha:number,pier:nu
       // Each half-leg belongs to one side of the shared crossing. Sample
       // the walker's actual position so the climb reverses on the way home.
       const tile=g.steps[alpha<.5?g.index:g.index+step];
-      y=groundY(view,tile,position)+.13+float;
+      y=((view.bridges&&bridgeDeck(view.bridges,tile.i))??groundY(view,tile,position))+.13+float;
     }
   }else if(g.stage==='bathing'){
     const pool=view.pools.find(p=>p.id===g.poolId)!;
@@ -145,8 +146,8 @@ export class CoastMotion {
     this.flash.opacity=Math.max(0,1-since*1.7);
     const bathing=!!view.maintenance&&view.pools.some(pool=>pool.volume>0&&pool.maintenance?.inside);
     this.attendant.update(view,bathing?null:tool,{position:p,groundY,yaw,first,time,sinceAction:since,shoulderPitch,shoulderCamera,pressing});
-    this.column.visible=!!view.source;
-    if(view.source){
+    this.column.visible=!!view.source&&(!view.waterway||view.pools.some(p=>p.source&&!!p.maintenance));
+    if(view.source&&this.column.visible){
       const cell=view.grid.cell(view.source);
       const age=view.tick+alpha-view.discovered!;
       const burst=Math.max(0,1-age/4);

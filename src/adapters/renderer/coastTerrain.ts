@@ -5,6 +5,7 @@ import {pointInPolygon} from '../../domain/geometry';
 import {bindSquare,mapSquare} from '../../domain/quadCage';
 import {gap,mid,standingPoint,sub} from '../../domain/quadGrid';
 import {key,same,variation} from '../../domain/tilemap';
+import {SpringSoil} from './spring3d/soil';
 import {drawDecoration} from './garden';
 import {Batch,CoastAssets,clearInstances} from './coastAssets';
 import {DualGroundTemplate,TurfBridges,type GroundPaint} from './coastDual';
@@ -36,6 +37,7 @@ export class CoastTerrain {
   private fittedOutline?:ReturnType<DuoSurface['build']>['outline'];
   private showPieces=false;
   private revision=-1;
+  private minerals?:SpringSoil;
   constructor(private kit:CoastAssets){
     const paint=kit.parts('ground')[0].material as T.MeshStandardMaterial;
     this.template=new DualGroundTemplate(kit.parts('ground')[0].geometry);
@@ -53,8 +55,8 @@ export class CoastTerrain {
     }
     this.root.add(this.fixed,this.surfaces);
   }
-  update(view:CoastView,clear?:ReadonlySet<number>,soil?:T.MeshStandardMaterial){
-    if(this.revision!==view.revision){this.rebuild(view,clear,soil);this.revision=view.revision;}
+  update(view:CoastView,clear?:ReadonlySet<number>,soil?:T.MeshStandardMaterial,deposit?:ReadonlySet<number>){
+    if(this.revision!==view.revision){this.rebuild(view,clear,soil,deposit);this.revision=view.revision;}
     for(const p of view.pools){
       const water=this.waters.get(p.id)!;
       water.visible=p.volume>0;
@@ -79,8 +81,14 @@ export class CoastTerrain {
     if(this.fittedOutline)return this.fittedOutline(tile)??[];
     return Array.from({length:count},(_,side)=>this.template.edge(this.turf!.geometry,tile,side).slice(0,-1)).flat();
   }
-  private rebuild(view:CoastView,clear?:ReadonlySet<number>,soil?:T.MeshStandardMaterial){
+  private rebuild(view:CoastView,clear?:ReadonlySet<number>,soil?:T.MeshStandardMaterial,deposit?:ReadonlySet<number>){
     this.clear();
+    if(view.grid.primal&&view.survey.length&&!view.source&&view.holes.length&&!soil){
+      this.minerals??=new SpringSoil(view.grid,view.seed);
+      deposit=new Set(view.survey.map(t=>t.i));
+      soil=this.minerals.survey(view.survey,view.holes);
+    }
+    if(view.bridges?.ids.length)clear=new Set([...(clear??[]),...view.bridges.ids]);
     const kit=this.kit,batch=new Batch(kit),terrain=new Surface(),paving=new Surface(),banks=new Surface();
     const paint=new Map<string,GroundPaint>();
     const holes=new Map(view.holes.map(t=>[key(t),t.height]));
@@ -90,7 +98,7 @@ export class CoastTerrain {
     const surveyY=baseY(view,view.survey[0]);
     const mark=(a:Vec2,b:Vec2)=>{
       const p=mid(a,b),delta=sub(b,a);
-      batch.box(0xffde7e,p.x,surveyY+.017,p.z,gap(a,b)+.013,.035,.042,Math.atan2(-delta.z,delta.x));
+      batch.box(0xe4d991,p.x,surveyY+.006,p.z,gap(a,b)*.82,.017,.026,Math.atan2(-delta.z,delta.x));
     };
     const outline=survey.size?view.grid.trace(view.survey):undefined;
     if(outline?.ok){
@@ -111,13 +119,13 @@ export class CoastTerrain {
       // Apply the grass/flagstone clearance *after* the sum. A cut exactly
       // down to the next terrace must share its vertices without a 4 cm lip.
       const y=baseY(view,q.id),height=y+depth-(raised||!depth ? turfDrop : 0);
-      const color=depth?0x956041:survey.has(k)?0xe0ac44:grass.lerpColors(low,high,y/(2*terraceStepM)).getHex();
+      const color=depth?0x956041:survey.has(k)?modern?0x97b957:0xe0ac44:grass.lerpColors(low,high,y/(2*terraceStepM)).getHex();
       paint.set(k,{height,color,tint:modern?Math.max(.7,1+.18*depth):1});
     }
     const height=(t:Tile)=>paint.get(key(t))?.height??baseY(view,t)-.5;
     const bridges=new TurfBridges(),walls=new ExcavationWalls(),wet=new Set(view.groundTiles.filter(p=>p.poolMask).flatMap(p=>p.sectors.map(s=>key(s.tile))));
     if(modern&&!this.corner)throw Error('缺少潮见岛共用角件 duo_corner');
-    const fitted=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed,this.showPieces,view.ramps,!!soil).build():undefined;
+    const fitted=modern?new DuoSurface(this.corner!,view.grid,view.groundTiles,paint,view.seed,this.showPieces,view.ramps,soil?deposit??true:false).build():undefined;
     this.fittedOutline=fitted?.outline;
     if(fitted){
       const cliff=new T.Mesh(fitted.edge,this.cliff!);
@@ -245,5 +253,5 @@ export class CoastTerrain {
     this.surfaces.clear();
     this.waters.forEach(w=>w.material.dispose());this.waters.clear();
   }
-  dispose(){this.clear();this.turf?.geometry.dispose();this.ground.dispose();this.grass.dispose();this.cliff?.dispose();}
+  dispose(){this.clear();this.minerals?.dispose();this.turf?.geometry.dispose();this.ground.dispose();this.grass.dispose();this.cliff?.dispose();}
 }
