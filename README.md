@@ -6,13 +6,13 @@
 
 **看三层台地**　选「台地漫游」俯瞰地图 1。低地、中地和高地分别为 0、0.8、1.6 米，九条草坡可以走人和铺路。指向地块查看高度，按 G 看双重网格，M 回第一人称。「进入海岛」用同一套地形开局或继续经营，单独保存进度，原档保留。台地漫游独立存档，可在菜单重开。
 
-**[自己刷洗和换水](docs/gameplay/bath-maintenance.md)**　在「台地漫游」点左侧「清池换水试玩」，也可双击 `本地交付/潮见岛清池换水.html`。按 W 直接走入中层台地的温泉，沿平岸走出。换水时在红牌池的梯前按 F 排水，到 0 升走进去或按 F 下池。R 对准污迹，按住左键横刷后松开，每片刷两笔。上岸关栓后，用 3 提水，用 8 翻牌。
+**[自己刷洗和换水](docs/gameplay/bath-maintenance.md)**　打开 [开始游戏.html](开始游戏.html)，直接点「清池换水」，也可双击 `本地交付/潮见岛清池换水.html`。按 W 直接走入中层台地的温泉，沿平岸走出。换水时在红牌池的梯前按 F 排水，到 0 升走进去或按 F 下池。R 对准污迹，按住左键横刷后松开，每片刷两笔。上岸关栓后，用 3 提水，用 8 翻牌。
 
 **[潮见岛庭园美术交接](docs/art-assets/garden-handoff.md)**　2026-12-28 更新。加上[对偶地块草岩角件](docs/terrain-map/duo-corner.md)，当前游戏加载 29 个 GLB，含 20 件法线烘焙低模。草地、路肩和开挖边缘同时更新。并行接入时按[逐件预算](docs/art-assets/budget.json)核对版本。
 
 **[开始游戏](https://carlos4352.github.io/onsen-village/开始游戏.html)**　进入海岛继续经营，或任选一个场景直接试玩。想看新版草地、木梯和石阶，可以先选「双池搬水」。
 
-**想试种植和手作**　双击 `本地交付/池畔手作.html`，或者在开始页选「池畔手作」。先按 E 走到药圃，停下按 F，点竹篮收菜。点上方四张客单带路，拖杯倒茶、蘸酱刷团子、转杵调汤，做好后再点客单收钱。[试玩步骤和后续接口](docs/gameplay/workshop-3d/systems.md)
+**想试种植和手作**　双击 [index.html](index.html)，在「独立试玩」第一排点「池畔手作」。也可以直接打开 `本地交付/池畔手作.html`。先按 E 走到药圃，停下按 F，点竹篮收菜。点上方四张客单带路，拖杯倒茶、蘸酱刷团子、转杵调汤，做好后再点客单收钱。[试玩步骤和后续接口](docs/gameplay/workshop-3d/systems.md)
 
 **[下一版玩法总案与系统关系](docs/gameplay/README.md)**　[三项设计决定](docs/gameplay/README.md#已确定的三件事) · [科技树](docs/gameplay/onsen-tech-tree.svg) · [点选前置](docs/gameplay/onsen-tech-tree.html) · [旧版探泉三案](docs/gameplay/spring-discovery/prototype.html) · [旧版手作小样](docs/gameplay/onsen-workshop.html)。这些是策划提案和早期小样。HTML 可下载后双击打开。
 
