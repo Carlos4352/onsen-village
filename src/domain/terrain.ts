@@ -3,7 +3,7 @@ import type { Result } from '../ports/types';
 import { ok, err, type TerrainSnapshot } from './types';
 
 export type TerrainError = 'OUT_OF_BOUNDS' | 'BEDROCK' | 'INVALID_DEPTH' | 'NO_SOIL';
-export interface TerrainRules { width: number; depth: number; tileSizeM: number; surfaceHeightM: number; bedrockHeightM: number; digRateM3PerMinute: number; springTile: Tile; springDepthM: number; detectRadiusTiles: number }
+export interface TerrainRules { width: number; depth: number; tileSizeM: number; surfaceHeightM: number; bedrockHeightM: number; digRateM3PerMinute: number; springTile?: Tile; springDepthM: number; detectRadiusTiles: number }
 export interface DigReport { soilM3: number; discoveredSpring: boolean; heightM: number }
 
 /** Mutable domain aggregate; callers receive copied, serializable snapshots only. */
@@ -21,8 +21,11 @@ export class Terrain {
     const idx = this.index(tile), old = this.heights[idx]!, next = old - Math.min(depthM, this.rules.digRateM3PerMinute);
     if (next < this.rules.bedrockHeightM - 1e-9) return err('BEDROCK');
     this.heights[idx] = next; this.revision++;
-    const radius = Math.hypot(tile.i - this.rules.springTile.i, tile.j - this.rules.springTile.j);
-    const discoveredSpring = radius <= this.rules.detectRadiusTiles && next <= this.rules.springDepthM && !this.found.has(idx);
+    // A survey supplies its own identification and opening commands.
+    // With no automatic target even a bedrock cut is only an excavation.
+    const target = this.rules.springTile;
+    const discoveredSpring = !!target && Math.hypot(tile.i-target.i,tile.j-target.j) <= this.rules.detectRadiusTiles
+      && next <= this.rules.springDepthM && !this.found.has(idx);
     if (discoveredSpring) this.found.add(idx);
     return ok({ soilM3: (old - next) * this.rules.tileSizeM ** 2, discoveredSpring, heightM: next });
   }
