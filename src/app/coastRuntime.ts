@@ -40,7 +40,9 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const raw=opts.get('seed'),seed=raw!==null&&/^\d{1,10}$/.test(raw)&&Number(raw)<=0xffffffff?Number(raw):undefined;
   const testSeed=rehearsal?1:seed??1;
   const testSlot=maintenanceKey+(rehearsal?'-red-':'-free-')+testSeed;
-  const store=new LocalSaveStore(heights?testSlot:seed===undefined?slot:slot+'-'+seed);
+  const keyForIsland=heights?testSlot:seed===undefined?slot:slot+'-'+seed;
+  let store=new LocalSaveStore(keyForIsland);
+  let switchTo:'springs'|'previous'|undefined,otherIsland='';
   const beginHeights=async()=>rehearsal?(await import('./coastMaintenanceScene')).maintenanceScene():
     new CoastSession(maintenanceConfig,testSeed);
   let app:CoastSession,failed=false,legacy=false,planOnLoad:number[]|undefined;
@@ -64,9 +66,25 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
     const {cameraScene}=await import('./coastCameraScene');
     app=cameraScene(coastConfig);
   }else try{
-    const save=store.read<CoastSave>();
+    let save=store.read<CoastSave>();
+    let startingSeed=seed;
+    // Previous single-spring worlds retain their own journal and rules.
+    // Only create a second slot when the player chooses the unified campaign.
+    if(poleAware&&save&&!save.surveyMode){
+      const choice=opts.get('progress'),next=keyForIsland+'-springs';
+      const exists=localStorage.getItem(next)!==null;
+      if(choice==='springs'||exists&&choice!=='previous'){
+        startingSeed=save.seed;
+        store=new LocalSaveStore(next);
+        save=store.read<CoastSave>();
+        if(save&&!save.surveyMode)throw Error('探泉经营进度格式异常');
+        switchTo='previous';otherIsland='回到原岛';
+      }else{
+        switchTo='springs';otherIsland=exists?'继续探泉经营':'另开探泉经营';
+      }
+    }
     if(!save&&!poleAware)legacy=[1,2].some(v=>localStorage.getItem('bor-onsen-coast-v'+v+(seed===undefined?'':'-'+seed))!==null);
-    app=save?CoastSession.restore(coastConfig,save):new CoastSession(coastConfig,seed??randomSeed());
+    app=save?CoastSession.restore(coastConfig,save):new CoastSession(coastConfig,startingSeed??randomSeed());
     planOnLoad=save?.channelPlan;
     fieldLook=save?.fieldLook;
   }catch{
@@ -84,6 +102,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   const classic=new URLSearchParams(opts);
   classic.set('mode','classic');classic.delete('seed');classic.delete('preview');
   const hud=new CoastHud(ui,backend,'?'+classic.toString(),app.view.seed,preview,rehearsal);
+  if(switchTo&&!failed)hud.switchIsland(otherIsland);
   const abort=new AbortController(),{signal}=abort;
   let mode=app.setView(terrain||overview&&!app.inside?'map':preview?'first':startMode(opts));
   let guide:Waypoint|undefined;
@@ -550,13 +569,27 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
       case 'menu':case 'close':menu();break;
       case 'service':command({tool:'service'});hud.dialog.close();break;
       case 'save':save(true);hud.dialog.close();break;
+      case 'switch-island':{
+        if(!switchTo||failed||!save(true))return;
+        const next=new URL(location.href);
+        next.searchParams.set('progress',switchTo);
+        next.searchParams.delete('view');
+        next.searchParams.delete('dual');
+        if(opts.get('grid')==='1')next.searchParams.delete('grid');
+        location.assign(next.href);
+        break;
+      }
       case 'new':{
         if(preview)return;
-        if(!window.confirm('重开会替换当前海岛进度，保留旧版经营存档。确定换岛？'))return;
+        if(!window.confirm(switchTo==='springs'?'将新建一座探泉经营岛，保留原岛，替换已有的探泉经营进度。确定换岛？':
+          '重开会替换当前海岛进度，保留旧版经营存档。确定换岛？'))return;
         const next=new CoastSession(coastConfig,randomSeed());
         try{
-          new LocalSaveStore(slot).write(next.save());
-          abort.abort();cancelAnimationFrame(anim);opts.delete('seed');
+          const primary=new LocalSaveStore(slot);
+          const existing=poleAware?primary.read<CoastSave>():null;
+          const destination=existing&&!existing.surveyMode?new LocalSaveStore(slot+'-springs'):primary;
+          destination.write(next.save());
+          abort.abort();cancelAnimationFrame(anim);opts.delete('seed');opts.delete('progress');
           location.assign(location.pathname+(opts.size?'?'+opts.toString():''));
         }catch{hud.dialog.close();hud.message('无法保存新岛，原岛仍在',true);}
         break;
@@ -891,6 +924,7 @@ export async function startCoast(root:HTMLElement,scene?:string|null) {
   document.title=rehearsal?'清池换水 · 海雾汤庭':preview?previewTitles[preview]+' · 海雾汤庭':'海雾汤庭 · 温泉乡';
   if(preview==='camera')showPanel(true);
   if(legacy)hud.message('新岛的格子已变化，已另开进度并保留旧海岛存档。');
+  if(switchTo==='springs'&&!failed)hud.message('原岛进度已保留 · 在菜单里选择「'+otherIsland+'」');
   if(failed)hud.message('读档异常，已保留原档。此局暂不覆盖。',true);
   save();draw(performance.now());
   window.addEventListener('pageshow',e=>{

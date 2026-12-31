@@ -89,3 +89,46 @@ for(const backend of ['webgpu','webgl2'])test(backend+' · 前台徒步找热石
   await inspect('first-edge');
   expect(errors).toEqual([]);
 });
+
+test('原岛可另开探泉经营，两个进度分别续玩，不覆盖原有单泉',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const slot=dualCoastKey+'-1';
+  const old=new CoastSession({...config,surveyMode:false},1);
+  const tile=old.view.grid.cells[268].id;
+  for(let i=0;i<4;i++)expect(old.perform({tool:'dig',tile}).ok).toBe(true);
+  await page.addInitScript(({slot,payload})=>{
+    if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({
+      schemaVersion:1,savedAt:new Date().toISOString(),payload,
+    }));
+  },{slot,payload:old.save()});
+  const ui=page.locator('.co-game');
+  const read=(key:string)=>page.evaluate<CoastSave,string>(k=>JSON.parse(localStorage.getItem(k)!).payload,key);
+  const url=(local?pathToFileURL(resolve('本地交付/海雾汤庭.html')).href:'./')+'?seed=1&backend=webgl2&quality=low';
+  if(local)await page.context().setOffline(true);
+  const switchTo=async(label:string)=>{
+    await page.locator('[data-act="menu"]').click();
+    const button=page.getByRole('button',{name:label,exact:true});
+    await expect(button).toBeVisible();
+    await Promise.all([page.waitForEvent('domcontentloaded',{timeout:45000}),button.click()]);
+    await expect(ui).toHaveAttribute('data-view','first',{timeout:45000});
+  };
+  await page.goto(url);
+  await expect(page.locator('.co-title')).toHaveText('砌第一座汤池',{timeout:45000});
+  await switchTo('另开探泉经营');
+  await expect(ui).toHaveAttribute('data-survey-count','0');
+  await expect(ui).toHaveAttribute('data-survey-source','0');
+  await expect(page.locator('.co-title')).toHaveText('寻找泉眼');
+  const current=slot+'-springs';
+  expect((await read(current)).surveyMode).toBe(true);
+  expect((await read(slot)).actions).toEqual(old.save().actions);
+  await switchTo('回到原岛');
+  await expect(page.locator('.co-title')).toHaveText('砌第一座汤池');
+  expect(CoastSession.restore(config,await read(slot)).view.source).toEqual(tile);
+  await switchTo('继续探泉经营');
+  await expect(ui).toHaveAttribute('data-survey-count','0');
+  await page.goto(url);
+  await expect(ui).toHaveAttribute('data-survey-count','0',{timeout:45000});
+  expect((await read(slot)).actions).toEqual(old.save().actions);
+  expect(errors).toEqual([]);
+});
