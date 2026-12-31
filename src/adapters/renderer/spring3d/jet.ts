@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 
 const g=9.81,up=new T.Vector3(0,1,0);
 const tau=Math.PI*2,train=13,impacts=6,bubbles=19;
+const nominalHeight=.6,nominalFlow=32,maxScale=1.4;
 const hues=[0x81e5ed,0xb1f4fd,0xa6f2ee,0x77e9e3,0xd3faf6,0x8feae6,0xadeeed];
 const fract=(x:number)=>x-Math.floor(x);
 type Vent={height:number;width:number}|{id:number;radius:number;foam:T.Material};
@@ -9,7 +10,7 @@ type Vent={height:number;width:number}|{id:number;radius:number;foam:T.Material}
 // Thin broken crescents. Keep the same topology as an impact grows; let its
 // two edges meet to fade the mark without translucent overlapping disks.
 const steps=18;
-function ripple(material:T.Material){
+function ripple(material:T.Material,range:number){
   const n=impacts*(steps+1)*2;
   const pos=new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage);
   const normals=new T.BufferAttribute(new Float32Array(n*3),3);
@@ -24,20 +25,21 @@ function ripple(material:T.Material){
   }
   const geo=new T.BufferGeometry().setIndex(indices);
   geo.setAttribute('position',pos);geo.setAttribute('normal',normals);geo.setAttribute('color',colors);
-  const mesh=new T.Mesh(geo,material);
-  mesh.frustumCulled=false;
-  return mesh;
+  geo.boundingSphere=new T.Sphere(new T.Vector3(0,.003,0),range);
+  return new T.Mesh(geo,material);
 }
 
 // Taper the trail. Transform the smooth normals with the same radius function
 // so the specular reflection stays continuous across the longitude seam.
 function droplet(){
-  const geo=new T.SphereGeometry(1,7,5);
+  const geo=new T.SphereGeometry(1,6,4);
   const {position:p,normal}=geo.attributes;
   const tint=new T.BufferAttribute(new Float32Array(p.count*4),4);
   const n=new T.Vector3();
   for(let i=0;i<p.count;i++){
-    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),width=.915+.395*y;
+    // Stagger the rings to keep a rounded silhouette with six sides.
+    const y=p.getY(i),width=.915+.395*y;
+    const {x,z}=n.fromBufferAttribute(p,i).applyAxisAngle(up,.74*y);
     const f=(1+y)/2;
     tint.setXYZW(i,.82+.18*f,.95+.05*f,1,.18+.82*Math.sqrt(f));
     p.setXYZ(i,x*width,y,z*width);
@@ -78,7 +80,7 @@ export class Jet {
     const body=this.streams*train;
     this.airborne=body+this.sprays;
     if(source){
-      this.rings=ripple(vent.foam);
+      this.rings=ripple(vent.foam,this.range);
       this.root.add(this.rings);
     }else{
       this.height=vent.height;this.width=vent.width;
@@ -86,7 +88,10 @@ export class Jet {
     }
     const count=this.airborne+(source?impacts+bubbles:0);
     this.drops=new T.InstancedMesh(droplet(),material,count);
-    this.drops.frustumCulled=false;
+    // A stable conservative bound keeps off-screen springs culled. A single
+    // frame's instance transforms miss the future crest and the far splashes.
+    const h=source ? nominalHeight*maxScale : vent.height;
+    this.drops.boundingSphere=new T.Sphere(new T.Vector3(0,h*.5,0),Math.hypot(this.range,h*.8));
     this.drops.renderOrder=2;
     this.drops.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const tint=new T.Color();
@@ -103,8 +108,8 @@ export class Jet {
     if(!this.root.visible)return;
     this.root.position.y=Math.max(this.floorY,surfaceY);
     if(this.rings)this.rings.visible=surfaceY>this.floorY+.001;
-    const force=Math.min(1.4,Math.sqrt(flowLps/32));
-    this.height=.6*force;
+    const force=Math.min(maxScale,Math.sqrt(flowLps/nominalFlow));
+    this.height=nominalHeight*force;
     this.width=Math.min(.14*force,.4*this.range);
   }
 
@@ -146,7 +151,7 @@ export class Jet {
       const angle=this.seed+k*2.4;
       const variation=.5+.5*Math.sin(k*4.61+this.seed);
       const apex=this.height*(core?1-.132*k:.08+.92*variation);
-      const reach=range*(core?.47+.052*k:.49+.25*fract(k*.731));
+      const reach=range*(core ? .47+.052*k : .49+.25*fract(k*.731));
       const count=core?train:1,phase=fract(.618*k+this.seed);
       for(let j=0;j<count;j++){
         const spray=fract(i*.2873);
@@ -155,7 +160,7 @@ export class Jet {
         const speed=Math.sqrt(2*g*h),life=2*speed/g;
         const u=fract(time/life+phase+j/count);
         const launch=time-u*life;
-        const sway=core?.71:2.1;
+        const sway=core ? .71 : 2.1;
         const a=angle+sway*Math.sin(launch*5+angle)+(core?(spray-.5)*1.17:0);
         const dx=Math.cos(a),dz=Math.sin(a);
         const vy=speed*(1-2*u);
@@ -173,13 +178,13 @@ export class Jet {
     }
     if(this.rings?.visible){
       this.rings.geometry.attributes.position.needsUpdate=true;
-      this.rotation.identity();
       i+=impacts;
       for(let j=0;j<bubbles;j++){
         const f=fract(time*1.32+j*.618),a=this.seed+j*2.4;
         const d=width*(.07+.79*f)*(.7+.57*fract(j*.427));
-        const r=width*(.076+.133*fract(j*.723))*Math.max(.001,Math.sin(Math.PI*f));
-        this.bead(i++,d*Math.cos(a),.14*r,d*Math.sin(a),r,.34*r);
+        const r=width*(.071+.118*fract(j*.723))*Math.max(.001,Math.sin(Math.PI*f));
+        this.rotation.setFromAxisAngle(up,a);
+        this.bead(i++,d*Math.cos(a),.14*r,d*Math.sin(a),r,.5*r);
       }
     }
     this.drops.count=i;

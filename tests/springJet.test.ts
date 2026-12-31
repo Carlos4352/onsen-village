@@ -136,7 +136,7 @@ it('窄格水珠和波纹都留在坑沿内，重建不泄漏实例或重复释�
       const {drops:[beads],ripples:[rings]}=collect();
       beads.addEventListener('dispose',()=>released++);
       for(const geo of [beads.geometry,rings.geometry])geo.addEventListener('dispose',()=>released++);
-      let furthest=0;
+      let furthest=0,overshoot=0;
       const point=new T.Vector3(),matrix=new T.Matrix4();
       const drop=beads.geometry.getAttribute('position');
       for(let i=0;i<40;i++){
@@ -148,9 +148,11 @@ it('窄格水珠和波纹都留在坑沿内，重建不泄漏实例或重复释�
           for(let v=0;v<drop.count;v++){
             point.fromBufferAttribute(drop,v).applyMatrix4(matrix);
             furthest=Math.max(furthest,Math.hypot(point.x,point.z));
+            overshoot=Math.max(overshoot,beads.boundingSphere!.distanceToPoint(point));
           }
         }
       }
+      expect(overshoot).toBe(0);
       expect(furthest).toBeGreaterThan(.6*radius);
       expect(furthest).toBeLessThan(radius);
       if(j===0)clear(root);
