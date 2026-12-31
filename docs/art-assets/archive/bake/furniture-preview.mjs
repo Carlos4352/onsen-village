@@ -1,19 +1,16 @@
 // Browser proof. Read the exported files through GLTFLoader with no shader
 // overrides, fixed source-derived framing, one camera and the archive sun.
-import {artPage,closeArtBrowser} from '../guard.mjs'
-import {chromium} from '@playwright/test'
+import {launchBrowser,artPage,closeArtBrowser} from '../guard.mjs'
 import {fileURLToPath} from 'node:url'
 import {join,resolve,sep} from 'node:path'
 import {readFile,writeFile} from 'node:fs/promises'
-import {existsSync} from 'node:fs'
 import {readAsset} from './furniture-source.mjs'
 
 const root=fileURLToPath(new URL('../../../../',import.meta.url))
 const three=join(root,'node_modules','three')
 const out=join(root,'本地交付','低模烘焙')
 const proof=join(out,'furniture'),source=join(root,'本地交付','庭园源件')
-const chrome='C:/Program Files/Google/Chrome/Application/chrome.exe'
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||(existsSync(chrome)?chrome:undefined),args:['--ignore-gpu-blocklist','--enable-unsafe-webgpu']})
+const browser=await launchBrowser(['--ignore-gpu-blocklist','--enable-unsafe-webgpu'])
 const flags=process.argv.slice(2),wantGPU=flags.includes('--gpu')
 const ids=flags.filter(a=>/^(G0[6-9]|G10|C0[123]|C14)$/.test(a))
 const angles={C01:[19,29],C02:[32,33],C03:[32,33],C14:[37,43]}

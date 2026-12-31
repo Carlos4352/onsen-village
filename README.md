@@ -81,7 +81,7 @@
 
 Chrome 生产构建实测，关闭助行、只按屏幕方向用 WASD 和 F 往返 16 次。开门后首笔收入 18 mon，第四单后现金 312 mon。清扫灵把水质从 91 恢复到 92，接管后水量从 319 升增至 354 升，刷新后升至 366 升。实玩水量、工资和时刻随操作耗时变化。[回归用例](tests/browser/first-order.spec.ts)
 
-本地需 Node 22。运行 `npm ci`、`npm run dev` 即可启动。用 `npm run typecheck`、`npm test`、`npm run build` 复验类型、单测和生产构建。Windows 上运行 `python -X utf8 scripts/test-background.py`，用独立后台桌面的无头 Chrome 验证实际游戏。[验证命令](AI_WORKFLOW.md#验证命令)
+本地需 Node 22。运行 `npm ci`、`npm run dev` 即可启动。用 `npm run typecheck`、`npm test`、`npm run build` 复验类型、单测和生产构建。运行 `npm run test:e2e` 自动启用仓库内的模拟指针锁。Windows 还需要 Python 3 来创建独立后台桌面，已有构建时可直接运行 `python -X utf8 scripts/test-background.py`。[验证命令](AI_WORKFLOW.md#验证命令)
 
 ## 文档入口
 

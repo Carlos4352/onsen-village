@@ -1,29 +1,9 @@
 // For the isolated headless art tools only. Never import this in the game.
-import {homedir} from 'node:os'
-import {join} from 'node:path'
+import {assertBrowserIsolation} from '../../../scripts/browser-guard.mjs'
+export {launchBrowser, guardedPage as artPage} from '../../../scripts/browser-guard.mjs'
 
-export async function artPage(browser,options={}){
-  const context=await browser.newContext(options)
-  try{
-    const init=process.env.ORCA_POINTER_GUARD || (process.platform==='win32'
-      ? join(homedir(),'.codex','pointer-guard','init.js'):null)
-    if(init)await context.addInitScript({path:init})
-    const page=await context.newPage()
-    if(init){
-      await page.goto('about:blank')
-      const safe=await page.evaluate(()=>{
-        const guard=globalThis.__ORCA_POINTER_GUARD__
-        return guard?.mode==='simulated'&&guard.intact()
-      })
-      if(!safe)throw Error('指针保护未就绪，未打开预览')
-      console.log('隔离预览 · Pointer Lock simulated')
-    }
-    return page
-  }catch(error){
-    await context.close()
-    throw error
-  }
-}
+// Reject a direct start before any tool writes files or starts a server.
+assertBrowserIsolation()
 
 export async function closeArtContext(context){
   await Promise.all(context.pages().map(page=>page.evaluate(()=>{

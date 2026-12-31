@@ -7,9 +7,8 @@
 在仓库根目录安装项目依赖，准备六件原模和 Chrome。浏览器检查默认使用本机 Chrome，也可设置环境变量 `CHROME_PATH` 指定可执行文件。验收机须支持实际 WebGPU 和 WebGL 2。
 
 ```powershell
-$guard = Join-Path $HOME '.codex/pointer-guard/run.cjs'
 node docs/art-assets/archive/bake/trees.mjs
-node $guard docs/art-assets/archive/bake/trees-check.mjs
+node scripts/test-browser.mjs --trees
 ```
 
 可在命令末尾追加一个或多个编号单独制作或检查。完整验收应跑全组六件。第一步写入 `本地交付/低模烘焙/<编号>.glb`，第二步会更新同目录下 `trees/` 的验收记录。两步均不会替换正式游戏文件。

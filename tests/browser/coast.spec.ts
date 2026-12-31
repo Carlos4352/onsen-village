@@ -1,4 +1,4 @@
-import {expect,test,type Page,type Response} from '@playwright/test';
+import {expect,test,type Page,type Response} from './guarded';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {OrthographicCamera,Vector3} from 'three/webgpu';
