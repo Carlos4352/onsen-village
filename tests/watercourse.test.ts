@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest'
 import {terraceConfig} from '../src/content/load'
+import {SpringField} from '../src/domain/springDiscovery/field'
 import {coastGrid} from '../src/domain/dualIsland'
 import {islandRelief} from '../src/domain/coastElevation'
 import {Watercourse,type WaterView} from '../src/domain/watercourse'
@@ -176,3 +177,42 @@ describe('shared-edge spring water',()=>{
     expect(site.bridges.complete).toBe(false)
   })
 })
+
+/** Exhaustive seed check, opt in along with tests/springSession.test.ts.
+ * The channel chooser lives in this test only. Neither game draws a route. */
+const sweep=Number(process.env.SPRING_FLOW_SEEDS)
+if(sweep)it('drains a hand-dug example from each revealed shallow vent, then leaves at least eight centimeters',()=>{
+  for(let seed=0;seed<sweep;seed++){
+    const grid=coastGrid(seed,terraceConfig.coast.grid),field=new SpringField(grid,{manualDrainage:true})
+    const {elevations,ramps}=islandRelief(grid)
+    for(let i=0;i<9;i++){
+      const id=field.snapshot().shallow.frontier[0]
+      expect(field.act({type:'reveal',id}).ok).toBe(true)
+    }
+    const lid=field.snapshot().shallow.rocks.find(r=>r.cap&&r.warm&&r.connection==='joined')!
+    const back=new Map([[lid.id,-1]])
+    let mouth=-1
+    for(const [i] of back){
+      if(grid.cells[i].fan!.boundary){mouth=i;break}
+      for(const t of grid.adjacent(grid.cells[i].id)){
+        if(!elevations[t.i]&&!ramps[t.i]&&t.i!==grid.station.i&&!back.has(t.i))back.set(t.i,i)
+      }
+    }
+    expect(mouth,'地图 '+seed+' 需要存在可挖至海岸的平地').toBeGreaterThanOrEqual(0)
+    const holes:{i:number;height:number}[]=[]
+    for(let i=mouth;i!==-1;i=back.get(i)!)holes.push({i,height:-.25})
+    const source={id:lid.id,temperatureC:41,flowLPerTick:32},w=new Watercourse(grid,elevations)
+    w.terrain(holes,[source])
+    const v=step(w,340)
+    expect(v.alert).toBe('none')
+    expect(v.outflow,'地图 '+seed+' 的自然出海量').toBeCloseTo(32,1)
+    const key=passageKey(mouth)
+    for(let n=0;n<3;n++)w.gate(key)
+    expect(step(w,2).outflow).toBe(0)
+    w.gate(key,true)
+    w.terrain(holes,[{...source,flowLPerTick:0}])
+    const left=step(w,460),reserve=left.cells.find(c=>c.id===lid.id)!
+    expect(reserve.liters/grid.cells[lid.id].area,'地图 '+seed+' 的停泉底水').toBeGreaterThanOrEqual(79.99)
+    expect(left.cells.every(c=>c.temperatureC===41)).toBe(true)
+  }
+},180000)
