@@ -44,14 +44,39 @@ export async function protectContext(context) {
     const safe = await probe.evaluate(async () => {
       const guard = window.__ORCA_POINTER_GUARD__;
       if (guard?.mode !== 'simulated' || !guard.intact()) return false;
+      const fixed = (object, key) => {
+        const d = Object.getOwnPropertyDescriptor(object, key);
+        return d?.writable === false && !d.configurable;
+      };
+      if (!['moveTo', 'moveBy', 'resizeTo', 'resizeBy', 'focus'].every(key => fixed(window, key)) ||
+          !fixed(Element.prototype, 'requestPointerLock') || !fixed(Document.prototype, 'exitPointerLock') ||
+          ('requestFullscreen' in Element.prototype && !fixed(Element.prototype, 'requestFullscreen'))) return false;
       const canvas = document.body.appendChild(document.createElement('canvas'));
+      // An inherited simulator can dispatch events on the next task. Wait for
+      // the lock event before asking for release so both states are observable.
       const events = [];
-      document.addEventListener('pointerlockchange', () => events.push(document.pointerLockElement === canvas));
-      await canvas.requestPointerLock();
-      document.exitPointerLock();
-      await Promise.resolve();
-      return guard.intact() && document.pointerLockElement === null &&
-        events.length === 2 && events[0] && !events[1];
+      let signal;
+      const changed = () => {
+        events.push(document.pointerLockElement);
+        signal?.();
+      };
+      const transition = async run => {
+        const observed = new Promise(resolve => { signal = resolve; });
+        const timeout = setTimeout(signal, 2000);
+        try { await run(); await observed; }
+        finally { clearTimeout(timeout); }
+      };
+      document.addEventListener('pointerlockchange', changed);
+      try {
+        await transition(() => canvas.requestPointerLock());
+        if (!guard.intact() || document.pointerLockElement !== canvas || events.length !== 1 || events[0] !== canvas) return false;
+        await transition(() => document.exitPointerLock());
+        return guard.intact() && document.pointerLockElement === null && events.length === 2 && events[1] === null;
+      } finally {
+        document.removeEventListener('pointerlockchange', changed);
+        guard.release?.();
+        canvas.remove();
+      }
     });
     if (!safe) throw Error('空白页模拟指针锁自检失败，未打开测试页面');
   } finally {
