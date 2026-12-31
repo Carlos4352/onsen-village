@@ -37,7 +37,10 @@ function open(game:SpringSession){
     expect(game.act('open',id).ok).toBe(true)
   }
   expect(game.stage).toBe('flowing')
-  expect(game.view.holes).toHaveLength(0)
+  expect(game.view.holes.length).toBeGreaterThanOrEqual(game.active.rocks.length)
+  expect(game.active.stream).toEqual([])
+  expect(game.active.bank).toBeUndefined()
+  expect(game.view.waterway!.sources.at(-1)!.id).toBe(id)
 }
 
 it('walks and aims independently of work, never revealing an island survey from overhead',()=>{
@@ -109,7 +112,7 @@ it.each([1,7,183])('follows the visible rod from shallow to deep with the same s
   expect(game.probe().ok).toBe(true)
   const id=walk(game)
   expect(game.act('reveal',id).ok).toBe(true)
-  expect(game.view.holes[0].height).toBe(-.25)
+  expect(game.view.holes.find(h=>h.i===id)!.height).toBe(-.25)
   expect(game.active.rocks).toHaveLength(0)
   expect(game.act('fill',id).ok).toBe(true)
   expect(game.survey.partial).toBeUndefined()
@@ -119,6 +122,37 @@ it.each([1,7,183])('follows the visible rod from shallow to deep with the same s
   expect(game.survey.deep?.firstTry).toBe(true)
   expect(game.view.source).toBeUndefined()
   expect(game.view.tick).toBe(0)
-  expect(game.view.holes).toHaveLength(0)
+  expect(game.view.holes).toHaveLength(first.rocks.length+game.active.rocks.length)
+  expect(game.view.waterway!.sources.map(s=>s.temperatureC)).toEqual([41,47])
   expect(game.survey.points).toBe(0)
+})
+
+it('can shovel ordinary dirt, retain the survey, backfill selectively, and take water only on foot',()=>{
+  const game=new SpringSession(terraceConfig,1)
+  const outside=game.view.grid.cells.find(q=>game.reachable(q.id.i)&&!game.view.grid.survey.some(t=>t.i===q.id.i))!.id.i
+  const goal=game.goal
+  expect(game.act('reveal',outside).message).toContain('区外')
+  expect(game.goal).toBe(goal)
+  expect(game.act('fill',outside).ok).toBe(true)
+  clearBed(game)
+  open(game)
+  const source=game.active.source!
+  game.step()
+  expect(game.view.waterway?.stored).toBe(32)
+  game.setMode('map')
+  expect(game.bucket(source).ok).toBe(false)
+  expect(game.act('fill',source).ok).toBe(false)
+  game.setMode('first')
+  expect(game.act('fill',source).ok).toBe(false)
+  expect(game.bucket(source).ok).toBe(true)
+  expect(game.bucketTemperature).toBe(41)
+  expect(game.view.bucket).toBe(20)
+  expect(game.view.waterway?.stored).toBe(12)
+  const near=game.view.holes.find(h=>h.i!==source&&game.reachable(h.i))!
+  expect(game.bucket(near.i,true).ok).toBe(true)
+  expect(game.view.waterway?.stored).toBe(32)
+  expect(game.act('fill',near.i).ok).toBe(true)
+  expect(game.view.holes.some(h=>h.i===near.i)).toBe(false)
+  expect(game.view.waterway?.stored).toBe(32)
+  expect(game.view.holes).toHaveLength(game.active.total-1)
 })

@@ -1,0 +1,293 @@
+import {clamp,err,ok} from './types'
+import type {IslandGrid} from './quadGrid'
+import {gateHint,gateLabel,nextSetting,passages,type Passage,type GateEdge,type GateSetting} from './sluice'
+
+export interface Inlet {
+  readonly id:number
+  readonly flowLPerTick:number
+  readonly temperatureC:number
+}
+export interface WaterCell {
+  readonly id:number
+  readonly liters:number
+  readonly capacity:number
+  readonly temperatureC:number
+  readonly levelY:number
+  readonly floorY:number
+}
+export interface Current {
+  readonly edge:Passage
+  readonly from:number
+  readonly to?:number
+  readonly liters:number
+}
+export interface WaterView {
+  readonly sources:readonly Inlet[]
+  readonly cells:readonly WaterCell[]
+  readonly currents:readonly Current[]
+  readonly edges:readonly GateEdge[]
+  readonly connected:readonly number[]
+  readonly alert:'none'|'rising'|'flood'
+  readonly flooded:readonly number[]
+  readonly stored:number
+  readonly supplied:number
+  readonly taken:number
+  readonly seeped:number
+  readonly sea:number
+  readonly outflow:number
+}
+interface Bed {
+  readonly id:number
+  readonly top:number
+  readonly scale:number // litres / metre of depth
+  readonly exits:Passage[]
+  bottom:number
+  volume:number
+  temperature:number
+  blocked:boolean
+}
+
+const level=(b:Bed)=>b.bottom+b.volume/b.scale
+const capacity=(b:Bed)=>(b.top-b.bottom)*b.scale
+const cut=(b:Bed)=>b.bottom<b.top
+const onGrass=(b:Bed)=>!cut(b)&&b.volume>0
+const retention=(b:Bed)=>Math.min(.16,.32*(b.top-b.bottom))
+const subdivisions=8
+const epsilon=1e-8
+
+function add(b:Bed,liters:number,temperature:number) {
+  if(liters<=0)return
+  if(b.volume===0)b.temperature=temperature
+  else if(b.temperature!==temperature)b.temperature+=(temperature-b.temperature)*liters/(b.volume+liters)
+  b.volume+=liters
+}
+
+/**
+ * Finite volumes on the island's actual shared sides. Excavation changes
+ * storage, never the amount of water. Each microstep transfers at most the
+ * volume needed to meet the neighbour's level. Alternate sweep direction
+ * to avoid a preference for high or low parcel IDs.
+ *
+ * const w = new Watercourse(grid, elevations)
+ * w.terrain([{i:source,height:-.25}], [{id:source,flowLPerTick:32,temperatureC:41}])
+ * w.step(); w.take(source,10)
+ */
+export class Watercourse {
+  private readonly beds:Bed[]
+  private readonly links:Passage[]
+  private readonly settings=new Map<string,GateSetting>()
+  private readonly vents=new Set<number>()
+  private readonly wet=new Set<Bed>()
+  private readonly flux=new Map<Passage,number>()
+  private sources:readonly Inlet[]=[]
+  private edges:readonly GateEdge[]=[]
+  private connected:readonly number[]=[]
+  private readonly rims=new Map<number,Bed[]>()
+  private supplied=0
+  private taken=0
+  private seeped=0
+  private sea=0
+  private outflow=0
+
+  constructor(grid:IslandGrid,elevations:readonly number[]){
+    if(!grid.primal)throw Error('水道需要潮见岛的对偶地块')
+    this.beds=grid.cells.map(({area,id:{i}})=>({
+      id:i,scale:area*1000,top:elevations[i]??0,bottom:elevations[i]??0,volume:0,temperature:0,exits:[],blocked:false
+    }))
+    this.links=passages(grid)
+    for(const p of this.links){
+      this.beds[p.a].exits.push(p)
+      if(p.b!==undefined)this.beds[p.b].exits.push(p)
+    }
+  }
+
+  /** Changing the floor leaves the water in place. A filled-in wet cell
+   * sheds its displaced volume to neighbouring cuts before it wets grass. */
+  terrain(holes:readonly {i:number;height:number}[],sources:readonly Inlet[],blocked:Iterable<number>=[]){
+    for(const b of this.beds){b.bottom=b.top;b.blocked=false}
+    for(const i of blocked)this.beds[i].blocked=true
+    for(const {i,height} of holes)this.beds[i].bottom+=Math.min(0,height)
+    this.vents.clear()
+    this.sources=sources
+    for(const s of sources)this.vents.add(s.id)
+    this.rims.clear()
+    for(const id of this.vents)if(this.beds[id].blocked){
+      // A lined source bath spills over its nearest free rim. Do not
+      // manufacture water underneath the lining or wet a building.
+      const queue=new Set([id]),banks:Bed[]=[]
+      for(const i of queue){
+        for(const e of this.beds[i].exits){
+          const j=e.a===i?e.b:e.a
+          if(j===undefined)continue
+          if(this.beds[j].blocked)queue.add(j)
+          else banks.push(this.beds[j])
+        }
+        if(banks.length)break
+      }
+      this.rims.set(id,banks)
+    }
+    this.reconnect()
+    this.flux.clear()
+    this.outflow=0
+    for(const b of [...this.wet])if(!cut(b)){
+      const neighbours=b.exits.flatMap(e=>{
+        const n=e.a===b.id?e.b:e.a
+        return n===undefined||this.beds[n].blocked?[]:[this.beds[n]]
+      }).sort((a,c)=>level(a)-level(c))
+      for(const n of neighbours){
+        const move=Math.min(b.volume,Math.max(0,capacity(n)-n.volume))
+        if(move>0)this.transfer(b,n,move)
+      }
+      // A sealed bath or foundation cannot retain a displaced puddle.
+      if(b.blocked&&b.volume>0){
+        if(neighbours.length)this.transfer(b,neighbours[0],b.volume)
+        else {this.seeped+=b.volume;b.volume=0}
+      }
+      if(!b.volume)this.wet.delete(b)
+    }
+  }
+
+  private reconnect(){
+    const valid=this.links.filter(({a,b})=>cut(this.beds[a])&&(b===undefined||cut(this.beds[b])))
+    const keys=new Set(valid.map(e=>e.key))
+    for(const key of this.settings.keys())if(!keys.has(key))this.settings.delete(key)
+    this.edges=valid.map(e=>({...e,setting:this.settings.get(e.key)}))
+    const reach=new Set<number>()
+    for(const e of this.edges)if(e.b===undefined&&e.setting!=='closed')reach.add(e.a)
+    for(const id of reach)for(const e of this.beds[id].exits){
+      const next=e.a===id?e.b:e.a
+      if(next!==undefined&&cut(this.beds[next])&&this.settings.get(e.key)!=='closed'&&
+         this.beds[next].top>=this.beds[id].top)reach.add(next)
+    }
+    this.connected=this.sources.filter(s=>reach.has(s.id)||this.rims.get(s.id)?.some(b=>reach.has(b.id))).map(s=>s.id)
+  }
+
+  gate(key:string,remove=false,preview=false){
+    const edge=this.edges.find(e=>e.key===key)
+    if(!edge)return err(gateHint())
+    if(remove&&!edge.setting)return err('这里还没有闸门')
+    const next=nextSetting(edge.setting)
+    if(!preview){
+      if(remove)this.settings.delete(key)
+      else this.settings.set(key,next)
+      this.reconnect()
+      this.flux.clear()
+      this.outflow=0
+    }
+    return ok(remove?'木闸已拆除，恢复自然流速':(edge.setting?'木闸已调至':'沿共边装好木闸 · ')+gateLabel[next])
+  }
+
+  take(id:number,limit:number){
+    const b=this.beds[id]
+    if(!b||!Number.isFinite(limit)||limit<=0||b.volume<=epsilon)return
+    const liters=Math.min(limit,b.volume)
+    b.volume-=liters
+    this.taken+=liters
+    if(!b.volume)this.wet.delete(b)
+    return {liters,temperatureC:b.temperature}
+  }
+  /** Returning a bucket is a transfer from inventory, not spring production. */
+  pour(id:number,liters:number,temperatureC:number) {
+    const b=this.beds[id]
+    if(!b||b.blocked||!Number.isFinite(temperatureC)||!Number.isFinite(liters)||liters<=0)return false
+    this.taken-=liters
+    add(b,liters,temperatureC)
+    this.wet.add(b)
+    return true
+  }
+  private transfer(from:Bed,to:Bed,amount:number) {
+    from.volume-=amount
+    add(to,amount,from.temperature)
+    this.wet.add(to)
+  }
+  private exchange(e:Passage){
+    const a=this.beds[e.a],b=e.b===undefined?undefined:this.beds[e.b]
+    if(a.blocked||b?.blocked||(!a.volume&&!b?.volume))return
+    const gate=this.settings.get(e.key)
+    if(gate==='closed')return
+    // A stone sill at the shoreline and a lip around the vent protect a
+    // shallow usable reserve. Outflow falls continuously as head decreases.
+    if(!b){
+      if(!cut(a))return
+      const sill=a.bottom+retention(a),head=level(a)-sill
+      if(head<=epsilon)return
+      const rate=gate==='half'?11:gate==='open'?105:72
+      const moved=Math.min(head*a.scale,rate*clamp(head/.115,0,1)/subdivisions)
+      a.volume-=moved
+      this.sea+=moved
+      this.outflow+=moved
+      this.flux.set(e,(this.flux.get(e)??0)+moved)
+      return
+    }
+    const [from,to]=level(a)>level(b)?[a,b]:[b,a]
+    if(!from.volume)return
+    const sill=from.bottom+(this.vents.has(from.id)?retention(from):0)
+    const diff=level(from)-Math.max(sill,level(to))
+    if(diff<=epsilon)return
+    // Grass carries a thin, slow sheet. An open ditch conducts much faster.
+    const ditch=cut(from)&&cut(to)
+    const speed=ditch?.91:cut(to)?.42:.105
+    const equalize=diff/(1/from.scale+1/to.scale)
+    const flow=gate==='half'?11:gate==='open'?105:ditch?140:36
+    const moved=Math.min(from.volume,diff*from.scale,equalize*speed,flow/subdivisions)
+    this.transfer(from,to,moved)
+    this.flux.set(e,(this.flux.get(e)??0)+(from===a?moved:-moved))
+  }
+
+  /** One deterministic game minute. In a lined business bath only its
+   * measured surplus, if any, reaches the natural watercourse. */
+  step(surplusL?:number){
+    this.flux.clear()
+    this.outflow=0
+    for(const s of this.sources){
+      const amount=surplusL??s.flowLPerTick
+      if(!amount)continue
+      this.supplied+=amount
+      const rim=this.rims.get(s.id)
+      const b=rim?rim.reduce<Bed|undefined>((a,n)=>!a||level(n)<level(a)?n:a,undefined):this.beds[s.id]
+      if(!b){this.seeped+=amount;continue}
+      add(b,amount,s.temperatureC)
+      this.wet.add(b)
+    }
+    if(!this.wet.size)return
+    // Only sweep sides touching an initially wet parcel. A wave front can
+    // advance at most one new parcel per tick, independent of grid ordering.
+    const sides=[...new Set([...this.wet].flatMap(b=>b.exits))]
+    for(let k=0;k<subdivisions;k++){
+      for(let j=0;j<sides.length;j++)this.exchange(sides[k%2?sides.length-1-j:j])
+    }
+    for(const b of this.wet){
+      if(onGrass(b)){
+        const infiltration=Math.min(b.volume,b.scale*.00085)
+        b.volume-=infiltration
+        this.seeped+=infiltration
+      }
+      if(b.volume<=epsilon){
+        this.seeped+=b.volume
+        b.volume=0
+        this.wet.delete(b)
+      }
+    }
+  }
+
+  snapshot():WaterView{
+    const cells:WaterCell[]=[],currents:Current[]=[],flooded:number[]=[]
+    let stored=0,rising=false
+    for(const b of this.wet){
+      stored+=b.volume
+      const cap=capacity(b)
+      if(onGrass(b)||b.volume>cap+.1)flooded.push(b.id)
+      else if(cap>0&&b.volume>=.82*cap)rising=true
+      cells.push({id:b.id,liters:b.volume,capacity:cap,temperatureC:b.temperature,levelY:level(b),floorY:b.bottom})
+    }
+    for(const [edge,signed] of this.flux)if(Math.abs(signed)>.005){
+      const {a,b}=edge
+      currents.push({edge,from:signed>0?a:b!,to:signed>0?b:a,liters:Math.abs(signed)})
+    }
+    const insufficient=this.connected.length<this.sources.length||
+      this.outflow+.1<this.sources.reduce((n,s)=>n+s.flowLPerTick,0)
+    const alert=flooded.length?'flood':rising&&insufficient?'rising':'none'
+    return {sources:this.sources,edges:this.edges,connected:this.connected,cells,currents,flooded,alert,stored,
+      supplied:this.supplied,taken:this.taken,seeped:this.seeped,sea:this.sea,outflow:this.outflow}
+  }
+}
