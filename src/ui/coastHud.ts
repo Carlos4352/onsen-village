@@ -176,7 +176,9 @@ export class CoastHud {
         <p>M 在第一人称和俯视之间切换。第一人称点击画面转头，按住 Alt 或 Command 操作界面。C 调镜头，WASD 移动，滚轮抬头或低头。R 对准提示，E 走近，再按 E 取消。到达后不会自动作业。F 或左键操作准星处。拿铲、桶或刷子时按 T 查看近处的池、泉眼或装饰。</p>
         <p>正式地图仅第一人称可用 1 挖掘、3 拿桶、5 拆填、8 刷洗。空桶对泉眼打水，有水对池倒入，Shift + F 对空地倒空。按住 F 可连续铺路。空格暂停时间。</p>
         <p>两边都能用 2 砌池、4 铺路、6 固定或移动梯位、7 建造、9 移动庭院装饰。Q 旋转，左键或 F 确认，Esc 取消。俯视用滚轮缩放、右键或 WASD 平移、R 回到店主、G 切换网格。铺路时左键拖过地格，松开提交。</p>
-        <div class="co-options"><button data-act="service" class="co-service"></button><button data-act="save">保存进度</button>
+        <div class="co-options">
+          <button type="button" data-act="switch-island" hidden></button>
+          <button data-act="service" class="co-service"></button><button data-act="save">保存进度</button>
           <button data-act="new">换岛重开</button><a class="co-classic">旧版经营</a>
           <button data-act="grid" class="co-grid"></button><a class="co-lab" target="_blank" rel="noopener">对偶网格工坊 ↗</a></div>
         </div>
@@ -215,6 +217,11 @@ export class CoastHud {
   private set(selector:string,text:string){
     const el=this.get(selector);
     if(el.textContent!==text)el.textContent=text;
+  }
+  switchIsland(label:string){
+    const button=this.get('[data-act=switch-island]');
+    button.textContent=label;
+    button.hidden=!label;
   }
   stroke(progress?:number,active=false){
     const el=this.get('.co-brush-meter');
@@ -393,11 +400,13 @@ export class CoastHud {
     this.set('.co-wait',waiting??'');
     this.visitors.update(v);
     const guest=v.guests.find(g=>g.stage==='walking'||g.stage==='bathing')??v.guests.find(g=>g.stage!=='boarding')??v.guests[0];
-    const activity=blocked?'入浴受阻':guest?'灵客 · '+stage[guest.stage]:v.open?'等待下一班灵客':'暂停迎客';
+    const beforeOpening=!!v.field&&v.field.shallow.stage!=='flowing';
+    const activity=beforeOpening?'开泉后迎客':blocked?'入浴受阻':guest?'灵客 · '+stage[guest.stage]:v.open?'等待下一班灵客':'暂停迎客';
     this.set('.co-guest',activity+(v.waiting?'　候客 '+v.waiting+'/'+v.queueLimit:''));
     this.get('.co-ledger-title').hidden=!v.receipts.length;
     this.set('.co-income','已接待 '+v.paid+' 位　收入 '+v.money.cumulativeRevenueMon+' 文');
-    this.set('.co-service',v.open?'暂停迎客':'恢复迎客');
+    this.set('.co-service',beforeOpening?'开泉后迎客':v.open?'暂停迎客':'恢复迎客');
+    this.get('.co-service').toggleAttribute('disabled',beforeOpening);
     this.set('.co-grid',state.overlay==='main'?'隐藏网格线　G':state.overlay==='dual'?'显示主网格　G':'显示对偶格　G');
     this.set('.co-bucket span',displayLiters(v.bucket)+' / '+v.bucketCapacity+' 升');
     const bucketTemp=v.field&&v.bucket?temperature(v.bucketTemperatureC):'';
