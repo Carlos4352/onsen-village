@@ -92,7 +92,7 @@
 | 共用草岩角件变形 `duo_pose` | 海岛 | 已接入 | 按同一角件的九个绑定点拟合转角，共享竖直接缝与连续法线。 | [duoCorner.ts L47](../../src/adapters/renderer/duoCorner.ts#L47) | 项目源码 |
 | 对偶地块草皮与岩壁 `duo_surface` | 海岛 | 已接入 | 按最终高差裁去遮挡面，同高交点共用边界和颜色。探泉只给原坑底分配第二种材质。 | [duoSurface.ts L38](../../src/adapters/renderer/duoSurface.ts#L38) | 项目源码 |
 | 潮见岛台地 `coast_relief` | 海岛 | 已接入 | 以站台为零，按地图种子划分 0、0.8、1.6 米三层平地，为每片台地保留通行的草坡。 | [coastElevation.ts L140](../../src/domain/coastElevation.ts#L140) | 项目源码 |
-| 草坡和两侧岩肩 `duo_ramp` | 海岛 | 已接入 | 对偶格两端接平地，草面沿三角扇升高。坡肩用 duo_corner 随落差收尖，铺石和挖掘沿用同一断面。 | [duoRamp.ts L9](../../src/adapters/renderer/duoRamp.ts#L9) | 项目源码 |
+| 草坡和两侧岩肩 `duo_ramp` | 海岛 | 已接入 | 对偶格两端接平地，草面沿三角扇升高。坡肩用 duo_corner 随落差收尖，铺石和挖掘沿用同一断面。 | [duoRamp.ts L14](../../src/adapters/renderer/duoRamp.ts#L14) | 项目源码 |
 | 台地野生花木 `coast_grove` | 海岛 | 已接入 | 复用 G01 海松、G02 绣球花和 G03 翠竹。避开上下坡口，施工处及相邻地块让出空间。 | [coastGrove.ts L65](../../src/adapters/renderer/coastGrove.ts#L65) | 项目源码 |
 | 海岸收口与潮线 `duo_shore` | 海岛 | 已接入 | 海面裁切和草岩边缘共享同一条曲线，挖到潮线下时补齐断面。 | [duoShore.ts L10](../../src/adapters/renderer/duoShore.ts#L10) | 项目源码 |
 | 地表分区与路肩 `surface` | 海岛 | 已接入 | 按对偶扇区重组母件，按 shoulders 调过渡色。 | [coastDual.ts L25](../../src/adapters/renderer/coastDual.ts#L25) | 项目源码 |

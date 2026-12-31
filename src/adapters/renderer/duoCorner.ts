@@ -4,8 +4,8 @@ import type {Vec2} from '../../domain/types';
 
 /** A strip runs with the upper surface on the left in XZ. Neighbouring
  * patches share the same port object. Only a free end may taper to a pin. */
-export type Port={at:Vec2;out:Vec2;pin?:boolean;width?:number;floor?:number;grade?:{top:number;base:number}};
-export type TurfLip={port?:Port;tint:Tint};
+type Grade={top:number;base:number;rim?:Vec2;normal?:T.Vector3};
+export type Port={at:Vec2;out:Vec2;pin?:boolean;width?:number;floor?:number;grade?:Grade};
 export const right=({x,z}:Vec2)=>({x:z,z:-x});
 const turn=({x,z}:Vec2,a:number)=>({x:x*Math.cos(a)-z*Math.sin(a),z:x*Math.sin(a)+z*Math.cos(a)});
 export const port=(at:Vec2,towards:Vec2,pin=false):Port=>({at,out:right(unit(towards)),pin});
@@ -87,6 +87,12 @@ export class MeshWriter {
     this.world.push(p.x/1.35,p.z/1.35);
     return id;
   }
+  /** The deck and the uppermost edge sample the very same world-X tangent. */
+  top(p:Vec2,h:number,c:T.Color,n?:T.Vector3,u=0,v=0){
+    if(!n)return this.add(p,h,c,0,1,0,u,v);
+    const length=Math.hypot(n.x,n.y);
+    return this.add(p,h,c,n.x,n.y,n.z,u,v,n.y/length,0,-1,-n.x/length);
+  }
   protected readonly channels=[
     [this.positions,3,'position'],[this.colors,3,'color'],[this.normals,3,'normal'],
     [this.tangent,4,'tangent'],[this.uv,2,'uv'],[this.world,2,'uv1'],
@@ -113,21 +119,27 @@ export class CornerBatch extends MeshWriter {
   convex=0;
   concave=0;
   strips=0;
-  private readonly runs:{first:number;start:Vec2;end:Vec2;hi:number;length:number;points:[number,number][]}[]=[];
+  private readonly runs:{first:number;start:Vec2;end:Vec2;hi:number;last:number;length:number;points:[number,number][]}[]=[];
 
   // Grass uses world XZ. Stone uses metres along the connected run and Y.
   // Close a circuit with an integer number of repeats at its last port.
   private unwrap(){
-    const from=new Map<Vec2,number>(),ends=new Set<Vec2>();
-    for(const [i,r] of this.runs.entries()){from.set(r.start,i);ends.add(r.end);}
+    // The two ends of an incline have different heights. Several
+    // unrelated rock courses may also start at the same XZ junction.
+    const from=new Map<Vec2,Map<number,number>>();
+    for(const [i,r] of this.runs.entries()){
+      const levels=from.get(r.start)??new Map<number,number>();
+      levels.set(r.hi,i);from.set(r.start,levels);
+    }
+    const following=this.runs.map(r=>from.get(r.end)?.get(r.last));
+    const ends=new Set(following);
     const seen=new Set<number>();
     const chain=(first:number)=>{
       const ids:number[]=[];
       let i:number|undefined=first,length=0;
       while(i!==undefined&&!seen.has(i)){
         const r:typeof this.runs[number]=this.runs[i];seen.add(i);ids.push(i);length+=r.length;
-        const j=from.get(r.end);
-        i=j!==undefined&&this.runs[j].hi===r.hi?j:undefined;
+        i=following[i];
       }
       const scale=i===first?Math.max(1,Math.round(length/1.3))/length:1/1.3;
       let cursor=0;
@@ -151,7 +163,7 @@ export class CornerBatch extends MeshWriter {
         cursor+=r.length;
       }
     };
-    this.runs.forEach((r,i)=>{if(!ends.has(r.start))chain(i);});
+    this.runs.forEach((_,i)=>{if(!ends.has(i))chain(i);});
     this.runs.forEach((_,i)=>{if(!seen.has(i))chain(i);});
   }
   // Splitting a vertical terminal is necessary only where a third height
@@ -189,15 +201,6 @@ export class CornerBatch extends MeshWriter {
   }
   override geometry(){this.unwrap();this.splitEnds();return super.geometry();}
   constructor(readonly template:DuoCorner,private readonly showPieces=false){super();}
-  /** A ramp flank tapers to its C endpoint. Keep the playable fan intact
-   * and use the original grass profile beneath the shared midpoint. */
-  flank(a:Vec2,b:Vec2,topA:number,topB:number,baseA:number,baseB:number,lip:TurfLip){
-    const dir=sub(b,a);
-    const section=(at:Vec2,top:number,base:number):Port=>({
-      ...(lip.port?.at===at?lip.port:port(at,dir,true)),grade:{top,base},width:.72,
-    });
-    this.draw([section(a,topA,baseA),section(b,topB,baseB)],topA,baseA,true,lip.tint,0);
-  }
   draw(rails:Port[],hi:number,floor:number|number[],grass:boolean|((p:Vec2)=>boolean),tint:Tint,salt:number,coast=false,cap?:Vec2):Rim {
     const {vertices,faces,inset}=this.template;
     const lower=rails.map(s=>s.at);
@@ -211,12 +214,13 @@ export class CornerBatch extends MeshWriter {
       const bottom=s.floor??(i===0?beds[0]:i===rails.length-1?beds.at(-1)!:lo);
       return Math.min(1,5*(s.grade?s.grade.top-s.grade.base:hi-bottom));
     });
-    const upper=rails.map((s,i)=>s.grade?s.at:crest(s,inset*scales[i]));
+    const upper=rails.map((s,i)=>s.grade?.rim??crest(s,inset*scales[i]));
     const split=(k:number)=>k>0&&k<beds.length&&beds[k-1]!==beds[k];
     const run=[0],points:[number,number][]=[];
     for(let i=1;i<lower.length;i++)run.push(run[i-1]+gap(lower[i-1],lower[i]));
     const first=this.positions.length/3;
-    this.runs.push({first,start:lower[0],end:lower.at(-1)!,hi,length:run.at(-1)!,points});
+    this.runs.push({first,start:lower[0],end:lower.at(-1)!,hi:rails[0].grade?.top??hi,
+      last:rails.at(-1)!.grade?.top??hi,length:run.at(-1)!,points});
     const put=(i:number,station:number,base=beds[Math.min(station,beds.length-1)])=>{
       const src=vertices[i],s=rails[station],normal=s.pin&&i<30?rails[station===0?1:station-1].out:s.out;
       const rock=i>=30,control=i===42||i===43;
@@ -224,7 +228,7 @@ export class CornerBatch extends MeshWriter {
       const scale=scales[station];
       const depth=control?vertices[(salt&1)?85-i:i].depth*relief:src.depth*scale;
       const top=s.grade?.top??hi;
-      const h=s.pin&&i<36?top:i>=36?(control?(hi-.15*scale+lo)*.5:s.grade?.base??base):top-src.dy*scale;
+      const h=s.pin&&i<36?top:i>=36?(control?(top-.15*scale+(s.grade?.base??lo))*.5:s.grade?.base??base):top-src.dy*scale;
       const point=src.dy===0?upper[station]:crest(s,depth);
       const color=rock?src.rgb.clone():tint(upper[station]);
       if(control){
@@ -246,6 +250,10 @@ export class CornerBatch extends MeshWriter {
       if(rock){
         points.push([this.positions.length/3,run[station]]);
         color.multiplyScalar(1.15);
+      }
+      if(src.dy===0){
+        this.top(point,h,color,s.grade?.normal,src.u,src.v);
+        return;
       }
       this.add(point,h,color,normal.x*radial,vertical,normal.z*radial,
         src.u,src.v,-normal.z,normal.x,1);
@@ -269,6 +277,9 @@ export class CornerBatch extends MeshWriter {
       for(let i=0;i<(cap?faces.length:faces.length-15);i+=3){
         const a=faces[i],b=faces[i+1],d=faces[i+2];
         if(a<24&&((a%6===0&&rails[0].pin)||(a%6===5&&rails[5].pin)))continue;
+        // An excavated neighbour can cross the incline at either end.
+        // A zero-height terminal leaves only the opposite rock triangle.
+        if((a===30||a===35)&&scales[a-30]===0)continue;
         if(incoming.size&&a>=30&&a<44){
           const side=Math.min(station(a),station(b),station(d));
           for(const id of [a,b,d])this.faces.push(station(id)>side?(incoming.get(id)??first+id):first+id);
