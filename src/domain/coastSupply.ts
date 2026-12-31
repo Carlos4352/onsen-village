@@ -1,15 +1,9 @@
 import type {BathState} from './bath';
 import type {Inlet} from './watercourse';
 import type {CoastBath} from './coastWater';
-
-// Before commissioning only the 41 and 47 degree field springs feed the channels.
-function fieldBlend(liters:number,temperature=waters.mist.temperature as number){
-  const hot=liters*Math.min(1,Math.max(0,(temperature-waters.mist.temperature)/(waters.ember.temperature-waters.mist.temperature)));
-  return combine(pure(liters-hot),pure(hot,'ember'));
-}
 import type {Charge,CoastTech,ToolId} from './coastTech';
-import {deposit,displayLiters} from './coastWater';
-import {combine,measure,portion,pure,waters,waterKinds,type Blend,type Mixture,type WaterKind} from './supplyMix';
+import {deposit,displayLiters,wellDraw} from './coastWater';
+import {combine,fieldBlend,measure,portion,pure,waters,waterKinds,type Blend,type Mixture,type WaterKind} from './supplyMix';
 import {materials,pipeError,pipeQuote,supplyPrices,type Pipe,type PipeSite,type Supplies} from './supplyRoute';
 import {err,ok} from './types';
 
@@ -60,7 +54,7 @@ export class CoastSupply {
   private readonly blends=new Map<string,Blend>();
   private readonly buckets=[pure(),pure()];
   private current=0;
-  private migration=0;
+  private migration=pure();
   private scoop=0;
   private produced=0;
   private discarded=0;
@@ -85,7 +79,7 @@ export class CoastSupply {
   activate(source:number,water:{reserve:number;bucket:number;bucketTemperatureC?:number},baths:readonly CoastBath[],inlets?:readonly Inlet[]){
     if(this.active)return;
     const carried=Math.min(this.capacity,water.bucket),reserve=Math.min(wellCapacity,water.reserve);
-    this.migration=water.bucket-carried+water.reserve-reserve;
+    this.migration=combine(fieldBlend(water.bucket-carried,water.bucketTemperatureC),pure(water.reserve-reserve));
     this.buckets[0]=fieldBlend(carried,water.bucketTemperatureC);
     for(const bath of baths)this.blends.set(bath.id,fieldBlend(bath.volumeL,bath.temperatureC));
     if(inlets?.length){
@@ -96,11 +90,11 @@ export class CoastSupply {
   }
   attach(inlet:Inlet){
     if(this.wellAt(inlet.id))return;
-    const type=inlet.temperatureC===waters.ember.temperature?'ember':'mist';
+    const type=inlet.kind??(inlet.temperatureC===waters.ember.temperature?'ember':'mist');
     this.wells.push({id:inlet.id,type,name:waters[type].name,rate:inlet.flowLPerTick,temperature:inlet.temperatureC,reserve:0});
   }
-  retain(bath:BathState,water:{liters:number;temperatureC:number}){
-    this.accept(bath,fieldBlend(water.liters,water.temperatureC),water.liters);
+  retain(bath:BathState,water:{liters:number;parts:Blend}){
+    this.accept(bath,water.parts,water.liters);
   }
   pickSite(id:number,type:WaterKind) {
     if(!waterKinds.includes(type)||this.wells.some(w=>w.type===type))return err('该泉已开或泉型无效');
@@ -141,13 +135,13 @@ export class CoastSupply {
       return ok('倒入 '+displayLiters(moved)+' 升 · 池中 '+displayLiters(b.volumeL)+' 升 · '+this.mix(b).temperature!.toFixed(1)+' ℃');
     }
     if(!well)return err('请从已开泉眼取水，溪水和池水不能装桶');
-    const legacy=well.type==='mist'?this.migration:0;
-    const liters=Math.min(this.capacity-amount,well.reserve+legacy,this.scoop||this.capacity);
+    const legacy=measure(this.migration);
+    const {liters,decanted}=wellDraw(well,Math.min(this.capacity-amount,this.scoop||this.capacity),legacy.liters,legacy.temperature);
     if(liters<=0)return err(amount>=this.capacity?'木桶已满，先倒入汤池':'井储不足，等下一步回水');
-    const decanted=Math.min(legacy,liters);
-    this.migration-=decanted;
+    const inflow=combine(portion(this.migration,decanted),pure(liters-decanted,well.type));
+    if(decanted)this.migration=portion(this.migration,legacy.liters-decanted);
     well.reserve-=liters-decanted;
-    this.buckets[this.current]=combine(stock,pure(liters,well.type));
+    this.buckets[this.current]=combine(stock,inflow);
     return ok(well.name+'取水 '+displayLiters(liters)+' 升 · 桶中 '+displayLiters(this.carried)+' 升');
   }
   private halt(line:Line,reason:string){
@@ -275,10 +269,12 @@ export class CoastSupply {
   }
   account(){
     return {bucket:this.carried,bucketTemperatureC:measure(this.buckets[this.current]).temperature,bucketCapacity:this.capacity,reserve:this.wells.reduce((n,w)=>n+w.reserve,0),
-      rechargePerTick:this.wells[0].rate-2,extra:this.produced,discarded:this.discarded};
+      rechargePerTick:this.wells.reduce((sum,w)=>sum+Math.max(0,w.rate-2),0),extra:this.produced,discarded:this.discarded};
   }
   snapshot(){
-    return {active:this.active,migration:this.migration,lines:this.lines.map(l=>({...l,path:l.path.slice()})),filters:[...this.filters],
+    const legacy=measure(this.migration);
+    return {active:this.active,migration:legacy.liters,migrationTemperatureC:legacy.temperature,
+      lines:this.lines.map(l=>({...l,path:l.path.slice()})),filters:[...this.filters],
       inventory:{...this.inventory},wells:this.wells.map(w=>({...w})),valve:this.tech.has('valve'),
       candidate:this.candidate&&{...this.candidate},current:this.current,buckets:this.buckets.map(measure),portion:this.scoop,
       train:this.perTrain};

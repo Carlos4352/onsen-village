@@ -1,5 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {Coast} from '../src/domain/coast';
+import {bucketPreview} from '../src/domain/coastWater';
 import {maintenanceConfig} from '../src/content/load';
 import {CoastTech} from '../src/domain/coastTech';
 import {CoastSupply,intakePreview,type Receiver,type SupplyOrder} from '../src/domain/coastSupply';
@@ -49,6 +50,41 @@ function fixture(){
 }
 
 describe('管路报价与挂点',()=>{
+  it('双井换接先关阀，复用回收的管泵，新井只扣实际送量，旧井与新井各自回水',()=>{
+    const f=fixture();
+    f.connect();
+    const net=f.network,source=net.snapshot().lines[0].path[2],pool='one';
+    net.attach({id:source,temperatureC:47,flowLPerTick:18});
+    expect(f.order({kind:'start',pool,target:'full'}).ok).toBe(true);
+    net.step(f.find);
+    const reroute=f.lay(pool,source),before=net.snapshot(),cash=f.cash;
+    expect(f.order(reroute).ok).toBe(false);
+    expect(net.snapshot()).toEqual(before);
+    expect(f.order({kind:'stop',pool}).ok).toBe(true);
+    expect(f.order(reroute).ok).toBe(true);
+    expect(f.cash).toBe(cash);
+    expect(net.snapshot()).toMatchObject({inventory:{pumps:0,pipes:2},lines:[{source,running:false}]});
+    expect(f.order({kind:'start',pool,target:20}).ok).toBe(true);
+    expect(net.hand(net.wells[1]).ok).toBe(true);
+    net.step(f.find);
+    expect(net.snapshot().lines[0].delivered).toBe(0);
+    net.step(f.find);
+    expect(net.snapshot().lines[0].delivered).toBe(16);
+    net.step(f.find);
+    expect(net.snapshot()).toMatchObject({wells:[{reserve:500},{reserve:28}],
+      lines:[{running:false,delivered:20,flow:4}],buckets:[{liters:16,temperature:47},{}]});
+    expect(net.mix(f.first)).toMatchObject({liters:60,temperature:43,parts:{mist:40,ember:20}});
+  });
+  it('同池跨两处泉口时瞄准哪眼就预估哪眼，与起始井的顺序无关',()=>{
+    const f=fixture();
+    f.activate();
+    f.network.attach({id:20,temperatureC:47,flowLPerTick:18});
+    f.network.step(f.find);
+    const v={...f.network.account(),supply:f.network.snapshot(),
+      pools:[{source:true,capacity:1000,minimum:600,volume:0,shape:{cells:[tile(268),tile(20)]}}]};
+    expect(bucketPreview(v,tile(20))).toMatchObject({liters:16,temperatureC:47});
+    expect(bucketPreview(v,tile(268))).toMatchObject({liters:250,temperatureC:41});
+  });
   it('首单前的手送有效，但净水不靠开店或刷漏最后一片解锁',()=>{
     const f=fixture();
     f.activate();

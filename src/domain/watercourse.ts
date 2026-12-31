@@ -1,10 +1,12 @@
 import {clamp,err,ok} from './types'
 import type {IslandGrid} from './quadGrid'
+import {fieldBlend,portion,pure,waterKinds,type Blend,type WaterKind} from './supplyMix'
 import {gateHint,gateLabel,nextSetting,passages,type Passage,type GateEdge,type GateSetting} from './sluice'
 
 export interface Inlet {
   readonly id:number
   readonly flowLPerTick:number
+  readonly kind?:WaterKind
   /** Only this lined bath can convey its surplus to a more distant rim. */
   readonly lining?:readonly number[]
   readonly temperatureC:number
@@ -50,6 +52,8 @@ interface Bed {
   bottom:number
   volume:number
   temperature:number
+  /** Litres of each spring per litre. Withdrawals leave concentrations unchanged. */
+  fractions:Blend
   blocked:boolean
 }
 
@@ -61,10 +65,12 @@ const retention=(b:Bed)=>Math.min(.16,.32*(b.top-b.bottom))
 const subdivisions=8
 const epsilon=1e-8
 
-function add(b:Bed,liters:number,temperature:number) {
+function add(b:Bed,liters:number,temperature:number,fractions:Blend) {
   if(liters<=0)return
   if(b.volume===0)b.temperature=temperature
   else if(b.temperature!==temperature)b.temperature+=(temperature-b.temperature)*liters/(b.volume+liters)
+  const share=liters/(b.volume+liters)
+  for(const k of waterKinds)b.fractions[k]+=(fractions[k]-b.fractions[k])*share
   b.volume+=liters
 }
 
@@ -101,7 +107,7 @@ export class Watercourse {
   constructor(grid:IslandGrid,elevations:readonly number[],previous?:Watercourse){
     if(!grid.primal)throw Error('水道需要潮见岛的对偶地块')
     this.beds=grid.cells.map(({area,id:{i}})=>({
-      id:i,scale:area*1000,top:elevations[i]??0,bottom:elevations[i]??0,volume:0,temperature:0,exits:[],blocked:false
+      id:i,scale:area*1000,top:elevations[i]??0,bottom:elevations[i]??0,volume:0,temperature:0,fractions:pure(),exits:[],blocked:false
     }))
     this.links=passages(grid)
     for(const p of this.links){
@@ -113,7 +119,7 @@ export class Watercourse {
     if(previous){
       for(const old of previous.wet){
         const b=this.beds[old.id]
-        b.volume=old.volume;b.temperature=old.temperature;b.bottom=old.bottom
+        b.volume=old.volume;b.temperature=old.temperature;b.bottom=old.bottom;b.fractions={...old.fractions}
         this.wet.add(b)
       }
       for(const [key,value] of previous.settings)this.settings.set(key,value)
@@ -219,20 +225,20 @@ export class Watercourse {
     b.volume-=liters
     this.taken+=liters
     if(!b.volume)this.wet.delete(b)
-    return {liters,temperatureC:b.temperature}
+    return {liters,temperatureC:b.temperature,parts:portion(b.fractions,liters)}
   }
   /** Returning a bucket is a transfer from inventory, not spring production. */
-  pour(id:number,liters:number,temperatureC:number) {
+  pour(id:number,liters:number,temperatureC:number,parts?:Blend) {
     const b=this.beds[id]
     if(!b||b.blocked||!Number.isFinite(temperatureC)||!Number.isFinite(liters)||liters<=0)return false
     this.taken-=liters
-    add(b,liters,temperatureC)
+    add(b,liters,temperatureC,parts?portion(parts,1):fieldBlend(1,temperatureC))
     this.wet.add(b)
     return true
   }
   private transfer(from:Bed,to:Bed,amount:number) {
     from.volume-=amount
-    add(to,amount,from.temperature)
+    add(to,amount,from.temperature,from.fractions)
     this.wet.add(to)
   }
   private exchange(e:Passage){
@@ -285,7 +291,7 @@ export class Watercourse {
       const rim=this.rims.get(s.id)
       const b=rim?rim.reduce<Bed|undefined>((a,n)=>!a||level(n)<level(a)?n:a,undefined):this.beds[s.id]
       if(!b){this.seeped+=amount;continue}
-      add(b,amount,s.temperatureC)
+      add(b,amount,s.temperatureC,s.kind?pure(1,s.kind):fieldBlend(1,s.temperatureC))
       this.wet.add(b)
     }
     if(!this.wet.size)return
