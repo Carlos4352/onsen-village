@@ -1,11 +1,11 @@
 import {expect,it,vi} from 'vitest';
 import * as T from 'three/webgpu';
 import {TileBridgeRenderer} from '../src/adapters/renderer/tileBridge';
-import {bridgeOutline} from '../src/adapters/renderer/tileBridgeShape';
+import {bridgeFooting,bridgeOutline} from '../src/domain/tileBridgeShape';
 import {terraceConfig} from '../src/content/load';
 import {coastGrid} from '../src/domain/dualIsland';
 import {pointInPolygon} from '../src/domain/geometry';
-import {cross,gap,mid,sideStarts,sub} from '../src/domain/quadGrid';
+import {cross,crossing,gap,mid,normal,offset,sideStarts,sub,unit} from '../src/domain/quadGrid';
 import {bridgeGate,bridgePlace,bridgePlan,type BridgeSiteAt} from '../src/domain/tileBridge';
 
 it('五张岛逐个检查直线、转角、多岔口和海岸裁切格，门柱合缝，板面不翻转、不超界',()=>{
@@ -61,16 +61,22 @@ it('桥面、桥头和栏杆单批绘制。预览与换件释放原几何，并�
     expect(geometry.getAttribute(attr).array.every(Number.isFinite)).toBe(true);
   }
   const pos=geometry.getAttribute('position'),normal=geometry.getAttribute('normal'),index=geometry.index!;
-  let faces=0;
+  let faces=0,underside=0;
   for(let i=0;i<index.count;i+=3){
     const at=(k:number)=>new T.Vector3().fromBufferAttribute(pos,index.getX(i+k));
     if(new T.Triangle(at(0),at(1),at(2)).getArea()<1e-9)throw Error('退化面');
-    if([at(0).y,at(1).y,at(2).y].every(y=>Math.abs(y-.89)<1e-6)){
+    const heights=[at(0).y,at(1).y,at(2).y];
+    if(heights.every(y=>Math.abs(y-.755)<1e-6)){
+      if(normal.getY(index.getX(i))>-.999)throw Error('桥底绕序错误');
+      underside++;
+    }
+    if(heights.every(y=>Math.abs(y-.89)<1e-6)){
       if(normal.getY(index.getX(i))<.999)throw Error('板面绕序错误');
       faces++;
     }
   }
   expect(faces).toBeGreaterThan(12);
+  expect(underside).toBe(faces); // No post end caps coplanar with the deck.
   expect(index.count/3).toBeLessThan(1500);
   const texture=vi.spyOn(material.map!,'dispose'),mat=vi.spyOn(material,'dispose');
   renderer.update(next);
@@ -80,4 +86,26 @@ it('桥面、桥头和栏杆单批绘制。预览与换件释放原几何，并�
   renderer.dispose();
   expect(texture).toHaveBeenCalledOnce();
   expect(mat).toHaveBeenCalledOnce();
+});
+
+it('玩家脚下按实际桥面限位，栏杆外仍属本格也不能走，真实接缝允许一毫米误差',()=>{
+  const grid=coastGrid(1,terraceConfig.coast.grid);
+  const q=grid.cells[89],site:BridgeSiteAt=id=>({kind:id===89?'gap':'land',y:0});
+  const plan=bridgePlan(grid,[244,89,87],site);
+  const check=(point:typeof q.center)=>bridgeFooting(grid,plan,q.id,point);
+  expect(check(q.center)).toBe(true);
+  expect(bridgeFooting(grid,bridgePlan(grid,[89,87],site),q.id,q.center)).toBe(false);
+  for(const side of sideStarts(q)){
+    const at=crossing(q,side),other=q.sides[side]!;
+    const near=offset(q.center,sub(at,q.center),.9);
+    expect(grid.at(near)).toEqual(q.id);
+    const open=other.i===244||other.i===87;
+    expect(check(near)).toBe(open);
+    if(!open)continue;
+    const [a,b]=bridgeGate(q,side),out=normal(unit(sub(a,b)));
+    expect(check(at)).toBe(true);
+    expect(check(offset(at,out,.0009))).toBe(true);
+    expect(check(offset(at,out,.002))).toBe(false);
+    expect(bridgeFooting(grid,plan,other,grid.center(other))).toBe(true);
+  }
 });
