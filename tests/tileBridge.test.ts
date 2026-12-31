@@ -92,3 +92,18 @@ it('只拦截海岸过窄的那条共边，同一格仍能从宽边接桥',()=>{
   expect(bridgePlace(grid,[],[coast.id,coast.wide!.id],site).ok).toBe(true);
   expect(bridgePlan(grid,[coast.id,coast.narrow!.id],site).tiles.every(t=>!t.links.length)).toBe(true);
 });
+
+it('成片铺桥可以绕过局部窄缝，补远处新桥头时不误报完工',()=>{
+  const detour=[1,248,246,247];
+  const site:BridgeSiteAt=id=>({kind:id===1||id===248?'gap':'land',y:0});
+  expect(bridgePlace(grid,[],[1,247],site).ok).toBe(false);
+  const patch=bridgePlace(grid,[],detour,site);
+  expect(patch.ok).toBe(true);
+  expect(bridgePlace(grid,[],[247,1,246,248],site)).toEqual(patch);
+  const far=grid.cells.find(q=>grid.stroke(q.id,middle.id).length>6)!.id.i;
+  const current=bridgePlan(grid,[a,m,c],id=>({kind:id===m?'gap':'land',y:0}));
+  const extended=bridgePlace(grid,current.ids,[far],id=>({kind:id===m?'gap':'land',y:0}));
+  expect(current.complete).toBe(true);
+  expect(extended.complete).toBe(false);
+  expect(bridgeDeck(extended,m)).toBeCloseTo(.09);
+});

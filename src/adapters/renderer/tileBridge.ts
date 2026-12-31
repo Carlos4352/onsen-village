@@ -12,11 +12,13 @@ const okTint=0x73dfb1,badTint=0xf07360;
 /** A single opaque batch. Open edges never receive opposing caps, double
  * posts or handrails. Nothing reaches across the water below the deck. */
 class BridgeBatch extends Surface {
-  private post(p:Vec2,y:number){
+  constructor(private readonly grid:IslandGrid){super();}
+
+  private post(p:Vec2,y:number,scale:number){
     const count=8;
     const ring=(h:number,r:number)=>Array.from({length:count},(_,i)=>{
       const a=Math.PI*(2*i+1)/count;
-      return {x:p.x+r*Math.cos(a),z:p.z+r*Math.sin(a),h};
+      return {x:p.x+r*scale*Math.cos(a),z:p.z+r*scale*Math.sin(a),h};
     });
     let last=ring(-.135,.047);
     const base=last.map(v=>this.vertex(v,y+v.h,0x704432,v.x-p.x+.08,v.z-p.z+.08));
@@ -36,6 +38,29 @@ class BridgeBatch extends Surface {
     band(.63,.041,0xe4ad61);
     const cap=last.map(v=>this.vertex(v,y+v.h,0xe9ba77,v.x-p.x+.08,v.z-p.z+.08));
     for(let i=1;i<count-1;i++)this.indices.push(cap[0],cap[i+1],cap[i]);
+  }
+
+  /** A shallow, bevelled crosspiece separates the two plank directions. */
+  private threshold(a:Vec2,b:Vec2,y:number,landing:boolean){
+    const length=gap(a,b);
+    if(length<.25)return;
+    const axis=unit(sub(b,a)),side=normal(axis);
+    const start=landing ? .022 : .028,end=length-start;
+    const half=landing ? .042 : .023,center=landing?half:0;
+    const point=(s:number,w:number)=>offset(offset(a,axis,s),side,center+w);
+    const row=(w:number,h:number)=>{
+      const v=.083+w,paint=landing?0xb77849:0xac7147;
+      return [this.vertex(point(start,w),y+h,paint,start,v),this.vertex(point(end,w),y+h,paint,end,v)];
+    };
+    const rim=[row(-half,-.004),row(-half+.008,.009),row(half-.008,.009),row(half,-.004)];
+    for(let i=1;i<rim.length;i++)this.quad(rim[i-1][0],rim[i-1][1],rim[i][1],rim[i][0]);
+    for(const s of [start+.052,end-.052]){
+      const stud=Array.from({length:6},(_,i)=>{
+        const angle=Math.PI*i/3;
+        return this.vertex(point(s+.012*Math.cos(angle),.012*Math.sin(angle)),y+.011,0x575548,.07+.01*Math.cos(angle),.08+.01*Math.sin(angle));
+      });
+      for(let i=1;i<5;i++)this.indices.push(stud[0],stud[i+1],stud[i]);
+    }
   }
 
   /** Rail ends disappear inside the two vertical posts. */
@@ -64,18 +89,29 @@ class BridgeBatch extends Surface {
     const top=(p:Vec2,h:number,paint:number)=>this.vertex(p,h,paint,dot(axis,p),dot(run,p));
     const hub=top(center,y,color),bottom=top(center,low,0x8b573d);
     const upper=corners.map(v=>top(v.p,y,color)),lower=corners.map(v=>top(v.p,low,0x8b573d));
+    // Coastal corner cuts can bring two successive posts within 75 mm.
+    // Share the smaller section across the gate, regardless of ownership.
+    const scale=corners.map(v=>q.fan?.boundary||v.gate!==undefined&&this.grid.cells[v.gate].fan?.boundary ? .7 : .92);
     for(const [i,v] of corners.entries()){
       const j=(i+1)%corners.length;
       this.indices.push(hub,upper[j],upper[i],bottom,lower[i],lower[j]);
       const neighbor=v.gate===undefined?undefined:all.get(v.gate);
-      if(span&&(!neighbor||neighbor.kind==='end'||t.id<neighbor.id))this.post(v.p,y);
-      if(v.open&&!v.road)continue;
+      const owner=span&&(!neighbor||neighbor.kind==='end'||t.id<neighbor.id);
+      if(owner)this.post(v.p,y,scale[i]);
       const a=v.p,b=corners[j].p,dist=gap(a,b);
+      if(v.open&&!v.road){
+        if(owner)this.threshold(a,b,y,false);
+        continue;
+      }
+      if(!span&&(v.road&&v.open||t.links.length===1&&!t.roads.length&&v.gate==null&&corners[j].gate==null)){
+        this.threshold(a,b,y,true);
+      }
       const wall=(p:Vec2,h:number,s:number)=>this.vertex(p,h,tint??(span?0x965838:0x766051),s,.083+(h-(low+y)/2));
       this.quad(wall(a,low,0),wall(b,low,dist),wall(b,y,dist),wall(a,y,0));
       if(span){
-        this.rail(a,b,y+.505,.078,.068,0xa9603a);
-        this.rail(a,b,y+.245,.044,.044,0x824326);
+        const k=Math.min(scale[i],scale[j]);
+        this.rail(a,b,y+.505,.07*k,.068,0xa9603a);
+        this.rail(a,b,y+.245,.044*k,.044,0x824326);
       }
     }
   }
@@ -105,7 +141,7 @@ export class TileBridgeRenderer {
     if(!display.tiles.length&&!invalid.length)return;
     const pieces=new Map(display.tiles.map(t=>[t.id,t]));
     const saved=new Set(plan.ids);
-    const batch=new BridgeBatch();
+    const batch=new BridgeBatch(this.grid);
     for(const t of pieces.values()){
       const tint=invalid.includes(t.id)?badTint:!saved.has(t.id)?okTint:undefined;
       batch.tile(this.grid.cells[t.id],t,pieces,tint);
