@@ -169,6 +169,7 @@ export const entries: Entry[] = [
 
   code(ui, 'base', '公共字体与加载页', 'src/app/style.css', 'font-family', '使用系统中文字体回退，不分发字体文件。', '共用'),
   code(ui, 'ui.coast-launch', '潮见岛入口小景', '开始游戏.html', '<svg class="landscape"', '启动页上方的潮见岛原创 SVG 插图。', '启动页'),
+  code(ui, 'ui.bath-launch', '清池换水入口', '开始游戏.html', 'id="bath-title"', '原创线描池刷与水纹图标。直接进入台地红牌池，可走入温泉、刷洗和换水。', '启动页'),
   code(ui, 'ui.height-launch', '台地漫游入口', '开始游戏.html', 'href="./?preview=heights"', '山峰与等高线图标，打开地图 1 的台地全景。', '启动页'),
   code(ui, 'ui.spring-launch', '围岩探泉入口', '开始游戏.html', 'id="spring-title"', '打开独立的揭土、定眼与开泉练习。', '启动页'),
   code(ui, 'hud', '海岛操作面板与手记', hud, 'class CoastHud', '工具栏、时刻表、资金、向导和菜单。由 CoastHud.update 刷新。'),
