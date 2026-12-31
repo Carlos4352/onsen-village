@@ -2,6 +2,8 @@
 
 ## 当前入口与独立存档
 
+[潮见岛水务和经营](gameplay/water-supply.md)由 CoastSession 记录 project 指令。CoastTech 从成交和手动操作解锁，CoastSupply 接手已发现的泉眼，每步只结算一次井储和外溢。CoastVillage 管理商街、调汤、种植与来信。coastLand 在既有编号之后追加地块，重建双网格和桥闸，保留旧水量。界面以 CoastView 为准。存档按开局版本与 surveyMode 重放，容量在重放后校验，启用水务前另存备份。
+
 [池畔手作](gameplay/workshop-3d/systems.md)用 `?preview=workshop` 进入。`app/main.ts` 只在这个入口加载 `workshopRuntime.ts`。玩家在潮见岛上走动，进工位换相机，场景和物件不换。试玩自己开一局，既不读写经营存档，也不改镜头偏好。独立美术图册复用相同的模型和规则，概念图只随图册交付。
 
 双击根目录的 `index.html` 打开潮见岛开始页。网页主入口仍进入海雾汤庭的潮见岛，默认露天地图从[不规则四边网格](quad-tilemap.md)生成[可编辑对偶地块](terrain-map/dual-grid.md)。[操作与复验](coast.md) 和 [模型接口](3d-asset-list.md) 分别定义新版的玩法、资源约定。后文第 1 至 4 节里固定泉位、1 米方格、首日前台开门、16 桶、雇工和管网均属于 `?mode=classic`。第 5 节质量目标继续适用。

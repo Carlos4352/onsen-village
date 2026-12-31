@@ -62,7 +62,22 @@ export class CoastRenderer {
     this.reception=!!view?.field;
     this.picking=new CoastPicking(grid,view?.elevations,view?.ramps);
   }
+  private low=false;
+  private setOutlines(){
+    this.outlines.clear();this.hovered=undefined;this.outlineRevision=-1;
+    for(const {id,points:p} of this.grid.cells){
+      this.outlines.set(key(id),p.map((v,i)=>this.grid.primal?[v]:roundedCorner(p[(i+3)%4],v,p[(i+1)%4],.14)));
+    }
+    const contour=Array.from({length:Math.max(...Array.from(this.outlines.values(),a=>a.flat().length))},(_,i)=>i);
+    for(const object of [this.hover,this.edge]){
+      object.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*(contour.length+1)),3));
+      object.frustumCulled=false;
+    }
+    this.hover.geometry.setIndex(this.grid.primal?Array<number>(3*contour.length).fill(0):
+      contour.slice(2).flatMap(i=>[0,i,i-1]));
+  }
   async init(webgl:boolean,low:boolean){
+    this.low=low;
     this.renderer=new T.WebGPURenderer({canvas:this.canvas,antialias:!low,forceWebGL:webgl});
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,low?1:1.5));
     await this.renderer.init();this.resize();
@@ -91,16 +106,7 @@ export class CoastRenderer {
     this.scene.add(this.environment.root,this.terrain.root,this.motion.root,this.props);
     this.gridLines=new T.LineSegments(new T.BufferGeometry(),
       new T.LineBasicMaterial({color:0xe7e4ad,transparent:true,opacity:.23}));
-    for(const {id,points:p} of this.grid.cells){
-      this.outlines.set(key(id),p.map((v,i)=>this.grid.primal?[v]:roundedCorner(p[(i+3)%4],v,p[(i+1)%4],.14)));
-    }
-    const contour=Array.from({length:Math.max(...Array.from(this.outlines.values(),a=>a.flat().length))},(_,i)=>i);
-    for(const object of [this.hover,this.edge]){
-      object.geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*(contour.length+1)),3));
-      object.frustumCulled=false;
-    }
-    this.hover.geometry.setIndex(this.grid.primal?Array<number>(3*contour.length).fill(0):
-      contour.slice(2).flatMap(i=>[0,i,i-1]));
+    this.setOutlines();
     this.scene.add(this.hover,this.edge,this.gridLines,this.preview);
     return (this.renderer.backend as unknown as {isWebGLBackend?:boolean}).isWebGLBackend?'webgl2' as const:'webgpu' as const;
   }
@@ -179,6 +185,14 @@ export class CoastRenderer {
     this.gridLines.material.opacity=enabled?(this.grid.primal ? .52 : .92):.23;
   }
   render(v:CoastView,tool:CoastTool|null,hover:Tile|undefined,pose:CoastCameraState,time:number,alpha:number,detail?:T.Camera){
+    if(v.grid!==this.grid){
+      this.grid=v.grid;
+      this.scene.remove(this.environment.root);this.environment.dispose();
+      this.environment=new Scenery(this.kit,this.grid,this.low,this.reception);
+      this.scene.add(this.environment.root);
+      if(this.works){this.scene.remove(this.works.root);this.works.dispose();this.works=undefined;}
+      this.setOutlines();
+    }
     if(this.picking.elevations!==v.elevations)this.picking=new CoastPicking(this.grid,v.elevations,v.ramps);
     this.terrain.update(v);this.clock=time;
     if(v.waterway){
@@ -250,6 +264,7 @@ export class CoastRenderer {
       this.outlineRevision=v.revision;
       this.hovered=undefined;
     }
+    this.environment.extension.visible=!!v.tech?.tools.find(t=>t.id==='station')?.owned;
     this.environment.setTrain(timetable(v.tick+alpha,this.rules.train).offset);
     this.motion.update(v,detail?null:tool,pose.position,Math.PI-pose.yaw,!!detail||pose.first,time,alpha,this.environment.stationX,
       pose.shoulder?pose.pitch:undefined,pose.shoulder?this.fp:undefined,pose.groundY,this.pressing);

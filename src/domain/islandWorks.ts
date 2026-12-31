@@ -30,10 +30,11 @@ export class IslandWorks {
   private readonly site=(id:number)=>this.sites[id]
   get bridges(){return this.plan}
   constructor(private readonly grid:IslandGrid,private readonly elevations:readonly number[],
-    private readonly ramps:readonly unknown[]){
-    this.water=new Watercourse(grid,elevations)
+    private readonly ramps:readonly unknown[],previous?:IslandWorks){
+    this.water=new Watercourse(grid,elevations,previous?.water)
     this.plan=bridgePlan(grid,[],this.site)
-    this.terrain([],[])
+    if(previous)this.plan=previous.plan
+    else this.terrain([],[])
   }
 
   terrain(holes:readonly {i:number;height:number}[],sources:readonly Inlet[],obstacles:readonly number[]=[],roads:readonly number[]=[],protectedGround?:(id:number)=>boolean){

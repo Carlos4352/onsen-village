@@ -1,0 +1,97 @@
+.co-game .wu-trigger{padding:0 10px;border:1px solid #f6e3b459;font-size:13px;white-space:nowrap}
+.co-game .wu-trigger[data-ready=true]{color:#243c38;background:#ffce79;border-color:#ffce79}
+.wu-status{margin-top:8px;padding-top:7px;border-top:1px solid #e6e8cf33;color:#b5efd5;font-size:12px}
+.co-game .wu-book,.co-game .wu-bar{
+  --cedar:#18473e;--edge:#d9caa9;--quiet:#59675c;--honey:#f9cc78;
+  background:#faf2dd;color:#243d36;pointer-events:auto;
+  border:1px solid #fff5d9;border-radius:19px;box-shadow:0 15px 56px #041c215e;
+}
+.co-game .wu-book{
+  position:fixed;inset:0;width:min(872px,95vw);max-width:none;max-height:94vh;
+  margin:auto;padding:0;overflow:hidden;font:inherit;box-sizing:border-box;
+}
+.wu-book[open]{display:flex;flex-direction:column}
+.wu-book::backdrop{background:#081e25a1}
+.wu-book header,.wu-pair,.wu-row,.wu-flow,.wu-steps,.co-game .wu-bar{display:flex;align-items:center;gap:10px}
+.wu-book header{padding:15px 24px;background:linear-gradient(110deg,#123a34,#25594d);color:#ffedcd}
+.wu-book header small{letter-spacing:.14em;color:#efd5a0;font-size:11px}
+.wu-book h2{font:700 26px/1.35 KaiTi,STKaiti,serif;letter-spacing:.12em}
+.wu-money{margin-left:auto}.wu-money b{font-size:21px;color:var(--honey)}
+.co-game :is(.wu-book,.wu-bar) button{
+  transition:none;min-height:34px;padding:6px 13px;font-size:13px;line-height:1.4;border:1px solid #9bb5a1;
+  color:#1c4c40;background:#f4f4e5;border-radius:8px;font-weight:650;white-space:nowrap;
+}
+.co-game .wu-book header button{background:#ffffff10;color:inherit;margin-left:10px;border-color:#fff7dc55}
+.co-game :is(.wu-book,.wu-bar) button:enabled:hover{background:#e0eadd;color:#15392e;border-color:#315e50}
+.co-game :is(.wu-book,.wu-bar) button:is(.wu-active,.wu-primary,[aria-pressed=true]){
+  color:white;background:#20584b;border-color:#20584b}
+.co-game :is(.wu-book,.wu-bar) button.wu-primary:enabled:hover{background:#33715f;color:#fff}
+.co-game :is(.wu-book,.wu-bar) button:disabled{color:#787868;border-color:#d7cdb5;background:#eee8d7;cursor:default}
+.co-game .wu-book button.owned{color:#2b634b;background:#e0ecda}
+.co-game .wu-book button.danger{color:#934026}
+.co-game :is(.wu-book,.wu-bar) :is(button,input,select):focus-visible{outline:3px solid #d38937;outline-offset:1px}
+.wu-book nav{display:flex;gap:7px;padding:13px 22px;border-bottom:1px solid var(--edge);overflow-x:auto;flex-shrink:0}
+.co-game .wu-book nav button{flex:1;padding-inline:9px;border-radius:20px;font-size:14px;border-color:transparent;background:transparent}
+.wu-overview{padding:4px 0}
+.wu-overview p,.wu-overview small{display:block;color:#536757;font-size:13px;line-height:1.65;margin:5px 0 12px}
+.wu-overview small{margin:14px 0 0}
+.wu-path{border:1px solid var(--edge);background:#fffaf0;border-radius:12px;display:flex;gap:16px;align-items:center;padding:12px 14px;margin:9px 0}
+.wu-path>div{display:flex;flex:1;align-items:center;gap:10px;flex-wrap:wrap}
+.co-game .wu-path>button{background:#1f5246;color:#fff9e6;border:0;padding:8px 14px}
+.co-game .wu-path>div button{flex:auto;position:relative;background:#fff9ea;border-color:#d6c8ab;padding-inline:9px}
+.co-game .wu-path>div button.wu-unlocked{color:#155940;background:#e0efda;border-color:#b2c9a9}
+.wu-path>div button::before{content:"";position:absolute;left:-11px;top:50%;width:10px;border-top:1px solid #c9b994}
+.wu-card.wu-roads .wu-pair,.wu-book .wu-roads summary{margin:7px 0}
+.wu-card.wu-roads summary{font-size:13px;color:#345545;cursor:pointer}
+.wu-street .wu-card>.wu-row,.wu-grid .wu-card>small+.wu-row{padding-top:6px}
+.co-game .wu-book .wu-roads{margin:12px 0}
+.co-game .wu-book .wu-street{margin-bottom:12px}
+.wu-body{overflow-y:auto;padding:14px 23px 20px;overscroll-behavior:contain;min-height:0}
+.wu-book footer{padding:12px 22px 13px;background:#e9e2cb;color:#384f43;font-size:13px;border-top:1px solid var(--edge)}
+.wu-book footer.warn{color:#883619;background:#f9e4cc}
+.wu-steps{justify-content:space-around;gap:14px;margin-bottom:16px;position:relative}
+.wu-steps::before{position:absolute;content:"";height:1px;left:8%;right:8%;background:#d5c5a0;top:50%}
+.wu-steps span{background:#faf2dd;color:#736550;padding:0 9px;display:flex;align-items:center;gap:7px;position:relative;font-size:13px}
+.wu-steps b{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;font-size:12px;border:1px solid #bba884}
+.wu-steps .done{color:#1c5743}.wu-steps .done b{background:#22604f;color:white;border-color:#22604f}
+.wu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wu-card,.wu-flow{padding:15px 17px;border:1px solid var(--edge);border-radius:13px;background:#fffaf0}
+.wu-body>.wu-card,.wu-flow{margin-bottom:12px}
+.wu-grid+.wu-card{margin-top:12px}
+.wu-grid>.wu-card{display:flex;flex-direction:column;align-items:stretch}
+.wu-grid>.wu-card>:last-child{margin-top:auto;align-self:flex-start}
+.wu-grid>.wu-card>.wu-pair:last-child{align-self:stretch}
+.co-game .wu-book h3{font-size:16px;color:#183f34;font-weight:700}
+.co-game .wu-card p{margin:6px 0 12px;color:#44574c;font-size:13px;line-height:1.7}
+.wu-pair{justify-content:space-between;flex-wrap:wrap;gap:6px}
+.wu-pair>b{color:#99472f;font-size:13px}
+.wu-book .wu-lead{background:#f4e3c6}
+.wu-book .wu-flow{justify-content:center;gap:22px;background:#e6ecda;border-color:#c0ceac;padding:13px 18px}
+.wu-flow label{flex:1;font-size:13px;color:#4b6154;font-weight:600}
+.wu-flow strong{font-size:26px;color:#266c5a}
+.wu-book :is(select,input){font:inherit;font-size:14px;color:#1b483a;border:1px solid #b6bfa5;border-radius:7px;padding:6px;background:#fffdf5;box-sizing:border-box}
+.wu-book select{width:100%;margin:5px 0;font-weight:650}
+.wu-book input{width:80px;margin-inline:3px}
+.wu-row{flex-wrap:wrap;gap:7px}
+.wu-row label{font-size:13px}
+.wu-card small,.wu-flow small,.wu-hold{color:#58634e;font-size:12px;font-weight:400}
+.wu-book .wu-target{margin-top:12px}
+.wu-book .wu-target .wu-primary{margin-left:auto}
+.co-game .wu-pump .wu-estimate{margin-bottom:0;color:#365949}
+.wu-hold{padding:12px 4px 0}
+.co-game .wu-bar{z-index:8;position:absolute;bottom:24px;left:50%;transform:translateX(-50%);width:min(880px,92vw);box-sizing:border-box;padding:16px 20px;justify-content:space-between}
+.co-game .wu-bar p{font-size:13px;color:#526459;margin-top:4px}
+.wu-drafting :is(.co-guide,.co-panel,.co-dock,.co-feed,.co-view,.co-hint,.co-waypoint,.co-toast,.co-action,.co-bucket,.co-top){display:none!important}
+@media(max-width:750px){
+  .wu-grid{grid-template-columns:1fr}
+  .wu-book header,.wu-book nav,.wu-book footer,.wu-body{padding:10px 13px}
+  .wu-steps{gap:4px;flex-wrap:wrap}.wu-steps span{font-size:12px;gap:4px;padding:0 3px}
+  .wu-steps::before{display:none}
+  .wu-book .wu-flow{gap:7px;padding:10px}
+  .wu-book .wu-flow strong{font-size:18px}
+  .wu-book h2{font-size:22px}
+  .wu-book .wu-money{font-size:12px}.wu-book .wu-money b{font-size:16px}
+  .co-game .wu-bar{flex-wrap:wrap;bottom:10px;padding:12px 14px}
+  .co-game .wu-trigger{padding:0 6px}.wu-trigger kbd{display:none}
+}
+@media(max-height:650px){.wu-book header small{display:none}.wu-book header,.wu-book nav{padding-block:8px}}

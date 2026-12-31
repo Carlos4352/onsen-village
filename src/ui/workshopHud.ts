@@ -1,6 +1,7 @@
 import { crops, dangoInfo, harvestCount, herbInfo, teaInfo, type Product, type State, type Station } from '../domain/workshop'
 import { orderGuide, previewMatch, tableCount, type OrderBook, type Ticket } from '../domain/workshopOrders'
 import { controls, describe, html } from './workshopControls'
+import {workshopBook} from './workshopTech'
 import './workshop.css'
 
 const names = {garden:'药圃', tea:'茶摊', dango:'团子摊', herbs:'调香案'}
@@ -28,13 +29,14 @@ function card(t:Ticket,selected:boolean){
 function gardenHint(s:State, book:OrderBook, missing?: number) {
   const ripe=harvestCount(s)
   if(!s.stock.some(Boolean) && !s.spent && !s.bags && ripe) return '先点竹篮，收一篮月柚和风铃叶。'
-  if(book.round===2 && s.beds[1].crop===1 && s.beds[1].next===null)
+  if(book.round===2 && s.beds[1].crop===1 && s.beds[1].next===null && !s.beds.some(b=>b.crop===2||b.next===2))
     return '下一桌要用姜。采收前点一次右畦，把下茬换成赤穗姜。'
   if(missing!==undefined){
     const what=crops[missing]
-    const target=s.beds.find(b=>b.crop===missing)
-    if(target?.keep) return `摘下${what}的留景牌，成熟后就能收。`
+    if(s.stock[missing]>0) return `${what}已经被别的订单夹住了。按 T 松夹，或再收一茬。`
+    const target=s.beds.filter(b=>b.crop===missing && !b.keep).sort((a,b)=>b.age-a.age)[0]
     if(target) return target.age===3?`点竹篮，把${what}收进来。`:`还差 ${3-target.age} 班车，${what}就熟了。`
+    if(s.beds.some(b=>b.crop===missing && b.keep)) return `摘下${what}的留景牌，成熟后就能收。`
     if(s.beds.some(b=>b.next===missing))return `先收完这茬，再等三班车就能收${what}。`
     return `缺${what}。点作物换下茬，再收掉这一茬。`
   }
@@ -42,7 +44,8 @@ function gardenHint(s:State, book:OrderBook, missing?: number) {
 }
 
 function nextButton(book:OrderBook,guide:ReturnType<typeof orderGuide>,station?:Station){
-  if(guide.done) return book.round<tableCount ? '<button data-next>接下一桌</button>' : '<button data-replay>重新开张</button>'
+  if(guide.done) return '<button data-next>接下一桌</button>' +
+    (book.round>=tableCount ? '<button data-replay>重新开张</button>':'')
   if(guide.ready.length) return `<button data-serve="${guide.ready.map(t=>t.id).join(',')}"><kbd>E</kbd> 交单 +${guide.ready.reduce((n,t)=>n+t.dish.price,0)} 文</button>`
   return guide.goal!=='done' && guide.goal!==station ? walk(guide.goal) : ''
 }
@@ -57,7 +60,7 @@ export function workshopHud(order:readonly Station[],backend:string) {
   root.innerHTML=`
     <header><div class="ws-brand"><i>湯</i><span>潮见岛<em>池畔手作</em></span></div>
       <nav class="ws-order" aria-label="客人点单"></nav>
-      <aside class="ws-till"></aside>
+      <aside class="ws-till"><span></span><strong></strong><button data-tech><kbd>T</kbd> 手作科技树</button></aside>
     </header>
     <aside class="ws-stock" aria-label="原料篮"></aside>
     <section class="ws-yard">
@@ -75,7 +78,8 @@ export function workshopHud(order:readonly Station[],backend:string) {
         <div class="ws-response" role="status"></div>
       </article>
     </section>
-    <button class="ws-resume" hidden>点一下，继续手作</button>`
+    <button class="ws-resume" hidden>点一下，继续手作</button>
+    <dialog class="ws-book" aria-label="手作科技树"></dialog>`
   const el=<T extends HTMLElement=HTMLElement>(q:string)=>root.querySelector<T>(q)!
   el<HTMLAnchorElement>('a').href=island.href
   const labels=order.map(id=>el(`[data-walk="${id}"]`))
@@ -96,10 +100,15 @@ export function workshopHud(order:readonly Station[],backend:string) {
     el('.ws-yard').hidden=!!station
     el('.ws-detail').hidden=!station
     el('.ws-order').innerHTML=book.tickets.map(t=>card(t,t.id===(local??focus)?.id)).join('')
-    el('.ws-till').innerHTML=`<span>第 ${book.round} 桌　已交 ${paid}/${book.tickets.length}</span>
-      <strong>收入 ${book.income} 文</strong>`
+    el('.ws-till span').textContent=`第 ${book.round} 桌　已交 ${paid}/${book.tickets.length}`
+    el('.ws-till strong').textContent=`收入 ${book.income} 文`
+    root.dataset.budget=String(book.income-s.spent)
+    root.dataset.tools=s.tools.join(',')
     const shelf=book.shelf.map(p=>p.name).join('、')
-    el('.ws-stock').innerHTML=crops.map((c,i)=>`<span>${c} <b>${s.stock[i]}</b></span>`).join('')+
+    el('.ws-stock').innerHTML=crops.map((c,i)=>{
+      const held=s.clips.filter(row=>row.ingredients.includes(i)).length
+      return `<span>${c} <b>${s.stock[i]}</b>${held?' · 留'+held:''}</span>`
+    }).join('')+
       `<span>花费 <b>${s.spent}</b> 文</span>`+
       (shelf?`<span class="ws-shelf" title="${html(shelf)}">柜里 ${book.shelf.length} 份</span>`:'')
     labels.forEach((item,i)=>item.classList.toggle('next',order[i]===goal && !ready.length))
@@ -134,11 +143,14 @@ export function workshopHud(order:readonly Station[],backend:string) {
         '做好了。点上面的单子也能单独交。':'已留在柜里。口味对上才能交单。'
     } else if(station==='garden' && !ready.length && goal==='garden' && !harvestCount(s) && s.beds.some(b=>b.age<3)){
       next='<button data-wait>出去等一班车</button>'
+    } else if(matches && !matches.length && s.clips.some(c=>c.kind===station)){
+      feedback='这份与夹住的单不符。换回客人点的做法，或在手作科技树里松夹。'
+      panel.querySelector<HTMLButtonElement>('.ws-main')?.setAttribute('disabled','')
     } else if(matches){
       feedback=matches.length?`刚好符合 ${matches.length} 张单，确认后可以交单。`:'这份和点单不符。可以重试，确认后会留在柜里。'
     } else if(station==='dango') feedback=dangoInfo(s).lack || feedback
     else if(station==='tea' && teaInfo(s).full) feedback=teaInfo(s).text
-    else if(station==='herbs' && s.tested && !herbInfo(s).canMake) feedback='补齐原料就能扎包。'
+    else if(station==='herbs' && s.tested && !herbInfo(s).canMake) feedback=herbInfo(s).text
     el('.ws-response').innerHTML=`<span>${html(feedback)}</span>${next}`
   }
   function field(near:Station|undefined,walking:Station|undefined,toArrival:number,note=''){
@@ -174,5 +186,5 @@ export function workshopHud(order:readonly Station[],backend:string) {
       target.style.top=Math.max(10,(1-ndc.y)*50)+'%'
     }
   }
-  return {root,frame,show,field,label,tip,resume:el('.ws-resume')}
+  return {root,frame,show,field,label,tip,resume:el('.ws-resume'),tech:workshopBook(el<HTMLDialogElement>('.ws-book'))}
 }

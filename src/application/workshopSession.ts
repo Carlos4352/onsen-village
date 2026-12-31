@@ -1,7 +1,8 @@
 import type {CoastSession} from './coastSession'
 import {WorkshopFloor, type Place} from './workshopFloor'
 import {act, workAt, trialStart, productOf, type Product, type Station, type WorkshopInput} from '../domain/workshop'
-import {startOrders, selectTicket, stockProduct, deliver, type OrderBook} from '../domain/workshopOrders'
+import {startOrders, selectTicket, stockProduct, deliver, chooseMenu, clipOrder, previewMatch, type OrderBook} from '../domain/workshopOrders'
+import {buyTech} from '../domain/workshopTech'
 import {gap, offset, sub} from '../domain/quadGrid'
 import type {Vec2} from '../domain/types'
 
@@ -34,8 +35,26 @@ export class WorkshopSession {
     this.book=deliver(this.book,ids)
     return this.book.income-before
   }
+  buy(id:string) {
+    const next=buyTech(this.draft,this.book,id)
+    if(next===this.draft) return false
+    this.draft=next
+    return true
+  }
+  clip(kind:string) {
+    const next=clipOrder(this.book,this.draft,kind)
+    if(next===this.draft) return false
+    this.draft=next
+    return true
+  }
+  menu(mode:'sample'|'feature',id:string) {
+    const next=chooseMenu(this.book,this.draft,mode,id)
+    if(next===this.book) return false
+    this.book=next
+    return true
+  }
   nextTable(){
-    const next=startOrders(this.guests(),this.book)
+    const next=startOrders(this.guests(),this.book,true)
     if(next===this.book) return false
     this.book=next
     return true
@@ -76,9 +95,15 @@ export class WorkshopSession {
     if(!this.station || this.made || this.floor.facing(yaw)!==this.station) return false
     const next=workAt(this.draft,this.station,cmd,input)
     if(next===this.draft) return false
-    this.made=productOf(this.draft,next)
-    if(this.made) this.book=stockProduct(this.book,this.made)
-    this.draft=next
+    const made=productOf(this.draft,next)
+    const holding=made && this.draft.clips.some(c=>c.kind===made.kind)
+    if(holding && !previewMatch(this.book,this.draft,this.station)?.length){
+      this.draft={...this.draft,message:'留料夹护着这份单。先按单制作或松夹后再试。'}
+      return true
+    }
+    this.made=made
+    if(made) this.book=stockProduct(this.book,made)
+    this.draft=holding?{...next,clips:next.clips.filter(c=>c.kind!==made.kind)}:next
     return true
   }
 

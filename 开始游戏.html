@@ -94,7 +94,6 @@
     nav [aria-labelledby="workshop-title"] { background: #faebd5 }
     @media (min-width: 821px) {
       nav a { grid-column: span 2 }
-      nav a:nth-last-child(-n+2) { grid-column: span 3 }
     }
     nav strong { font-size: 18px; letter-spacing: .035em }
     nav small { grid-column: 1 / -1; font-size: 14px; color: #42594e; text-wrap: balance }
@@ -258,7 +257,7 @@
       <section class="trials" aria-labelledby="try">
         <div class="heading">
           <h2 id="try">独立试玩</h2>
-          <p>与海岛进度分开。台地漫游和清池换水可续玩。</p>
+          <p>与海岛进度分开。台地漫游、清池换水和引水净化均可续玩。</p>
         </div>
         <nav aria-label="选择试玩场景">
           <a data-game href="./?preview=spring3d" class="featured" data-local="./本地交付/探泉实地试玩.html" aria-labelledby="field-title" aria-describedby="field-text">
@@ -281,6 +280,13 @@
             </svg>
             <strong id="workshop-title">池畔手作</strong><span class="arrow" aria-hidden="true">→</span>
             <small id="workshop-text">接四张单，收菜、倒茶、烤团子、调汤。</small>
+          </a>
+          <a data-game href="./?preview=heights&amp;bath=supply" aria-labelledby="supply-title" aria-describedby="supply-text">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M2 6h12a5 5 0 0 1 5 5v2m-4 0v-2a1 1 0 0 0-1-1H2m2-6v8m4-8v8m5 1h8m-4 2c-1 2-2.5 3-2.5 4a2.5 2.5 0 0 0 5 0c0-1-1.5-2-2.5-4Z"/>
+            </svg>
+            <strong id="supply-title">引水与净化</strong><span class="arrow" aria-hidden="true">→</span>
+            <small id="supply-text">从复业后的空池开始。按 P 拉管送水，按 B 选购净水器和工具。</small>
           </a>
           <a id="spring" href="./src/app/springLab/index.html" aria-labelledby="spring-title" aria-describedby="spring-text">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">

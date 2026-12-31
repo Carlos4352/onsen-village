@@ -12,6 +12,11 @@ export interface PoolProfile {
   locations:Wish['location'][];
 }
 export interface Receipt extends Omit<PoolProfile,'seats'> {
+  effect?:string;
+  bonus?:number;
+  tea?:string;
+  medicineFee?:number;
+  visitor?:string;
   id:string;
   number:number;
   poolId:string;
@@ -86,12 +91,13 @@ export function matchCount(wish:Wish,profile:PoolProfile) {
   return Number(profile.size===wish.size)+Number(profile.locations.includes(wish.location));
 }
 
-export function chooseBath<T extends {profile:PoolProfile;steps:readonly Tile[]}>(wish:Wish,choices:readonly T[]) {
-  let best:T|undefined,score=-1;
+export function chooseBath<T extends {profile:PoolProfile;steps:readonly Tile[]}>(wish:Wish,choices:readonly T[],
+  preference?:(option:T)=>number) {
+  let best:T|undefined,score=-1,preferred=0;
   for(const option of choices) {
-    const matches=matchCount(wish,option.profile);
-    if(!best||matches>score||(matches===score&&option.steps.length<best.steps.length)){
-      best=option;score=matches;
+    const matches=matchCount(wish,option.profile),secondary=preference?.(option)??0;
+    if(!best||matches>score||(matches===score&&(secondary>preferred||secondary===preferred&&option.steps.length<best.steps.length))){
+      best=option;score=matches;preferred=secondary;
     }
   }
   return best;

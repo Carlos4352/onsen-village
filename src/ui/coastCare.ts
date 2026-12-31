@@ -20,7 +20,7 @@ export function careHelp(v:CoastView,p:Pool,paused:boolean):[string,string,strin
   const m=p.maintenance!,rules=v.maintenance!;
   if(m.inside&&m.stage!=='dry'){
     const depth=Math.round(100*(p.surfaceY-p.baseY+.5));
-    return ['04',p.volume?'泡汤中 · '+m.temperature+' ℃':'站在池底',
+    return ['04',p.volume?'泡汤中 · '+Number(m.temperature?.toFixed(1))+' ℃':'站在池底',
       (p.volume?'水深 '+depth+' 厘米。':'')+'沿平岸走出去，或按 E 回到梯旁，F 上岸。上岸后再调整水位。'];
   }
   switch(m.stage){
@@ -43,11 +43,16 @@ export function careHelp(v:CoastView,p:Pool,paused:boolean):[string,string,strin
       if(!m.remaining)return ['03','池底已刷净','沿平岸走出去，或按 E 回梯旁再按 F 上岸。关上排栓才能补水。'];
       const last=m.patches.find(s=>s.layers)!;
       return ['02',m.remaining===1?'最后一片 · '+last.label:'刷净 '+m.remaining+' 片污迹',
-        'R 对准，E 走近。按住左键横刷后松开，或按 F 辅助刷一笔。每片要刷 '+rules.strokesPerPatch+' 笔。'];
+        'R 对准，E 走近。按住左键横刷后松开，或按 F 辅助刷一笔。'+(m.doubleBrush?'双面刷每片一笔。':'每片要刷 '+rules.strokesPerPatch+' 笔。')];
     }
     case 'filling':{
+      const line=v.supply?.lines.find(l=>l.pool===p.id);
+      if(line?.running)return ['03',paused?'暂停送水':'管道补水 · '+Math.round(line.delivered)+' 升',
+        (paused?'空格继续。':'')+'到 '+line.target+' 升会自动停泵。按 P 查看进水和配比，开门仍要亲手翻牌。'];
       if(!p.route)return ['03','接通车站','用 4 沿金点从站台铺到梯口。坡道可顺坡铺路。'];
       if(p.volume<p.minimum){
+        if(v.supply?.active&&v.tech.reopened)return ['03',line?'开阀补水':'从泉眼引水',
+          '按 P '+(line?'选择迎客线并开阀':'选泉拉管，查看报价并确认')+'。也可按 3 亲手送水，还差 '+Math.ceil(p.minimum-p.volume)+' 升。'];
         const trips=Math.ceil(Math.max(0,p.minimum-p.volume-v.bucket)/v.bucketCapacity);
         return ['03',m.round?'补水 · 还差 '+(p.minimum-p.volume)+' 升':'给新池注水',
           (v.bucket?'桶里有水，按 E 回池边，F 倒入。':'用 3 拿桶，E 走到泉眼，F 取水。')+
@@ -65,7 +70,7 @@ export function careTip(p:Pool,rules:MaintenanceRules,tool:CoastTool,contact:Bru
     return {hint:'WASD 沿平岸走出　·　E 到梯旁　·　F 上岸',action:error?'':'F 沿梯上岸'};
   if(m.inside&&m.remaining){
     const s=m.patches.find(a=>a.id===contact?.id);
-    return {hint:s&&!error?s.label+' · 剩 '+s.layers+' 笔　/　左键拖刷 '+Math.round(rules.minStrokeM*100)+' 厘米，保持 '+rules.minStrokeS+' 秒':
+    return {hint:s&&!error?s.label+' · 剩 '+(m.doubleBrush?1:s.layers)+' 笔　/　左键拖刷 '+Math.round(rules.minStrokeM*100)+' 厘米，保持 '+rules.minStrokeS+' 秒':
       (contact?.error??(s?error:undefined)??'按 R 看下一片污迹，E 走到刷洗位置')+'　·　Shift + E 回梯旁',
       action:s&&!error?'F 辅助一笔':'Shift + F 提前上岸'};
   }

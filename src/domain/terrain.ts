@@ -12,6 +12,12 @@ export class Terrain {
   private readonly found = new Set<number>();
   private revision = 0;
   constructor(readonly rules: TerrainRules) { this.heights = Array(rules.width * rules.depth).fill(rules.surfaceHeightM); }
+  /** One-row dual grids use append-only parcel IDs. No existing cell is reindexed. */
+  extend(width:number){
+    if(this.rules.depth!==1||width<=this.rules.width||!Number.isSafeInteger(width))throw Error('扩建地格数量无效');
+    this.heights.push(...Array<number>(width-this.rules.width).fill(this.rules.surfaceHeightM));
+    this.rules.width=width;this.revision++;
+  }
   private index(t: Tile): number { return t.j * this.rules.width + t.i; }
   contains(t: Tile): boolean { return Number.isInteger(t.i) && Number.isInteger(t.j) && t.i >= 0 && t.j >= 0 && t.i < this.rules.width && t.j < this.rules.depth; }
   heightAt(t: Tile): number | undefined { return this.contains(t) ? this.heights[this.index(t)] : undefined; }

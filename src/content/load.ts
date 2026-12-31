@@ -8,7 +8,7 @@ import staff from '../../data/staff.json';
 
 export const coastConfig = {coast, balance} as const;
 /** Both the playable island and the independent survey use this parcel layout. */
-export const terraceConfig = {coast:{...coast,grid:{...coast.grid,quality:'pole-aware-v1'}},balance} as const;
+export const terraceConfig = {coast:{...coast,grid:{...coast.grid,quality:'pole-aware-v1'}},balance,careUpgrade:maintenance} as const;
 /** High-relief playtest rules. Other scenarios retain their v3 journal semantics. */
 export const maintenanceConfig={...terraceConfig,maintenance} as const;
 export const content = { balance, items, scenario, staff } as const;

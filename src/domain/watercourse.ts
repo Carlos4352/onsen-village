@@ -98,7 +98,7 @@ export class Watercourse {
   private outflow=0
   private beforeSpill=0
 
-  constructor(grid:IslandGrid,elevations:readonly number[]){
+  constructor(grid:IslandGrid,elevations:readonly number[],previous?:Watercourse){
     if(!grid.primal)throw Error('水道需要潮见岛的对偶地块')
     this.beds=grid.cells.map(({area,id:{i}})=>({
       id:i,scale:area*1000,top:elevations[i]??0,bottom:elevations[i]??0,volume:0,temperature:0,exits:[],blocked:false
@@ -107,6 +107,17 @@ export class Watercourse {
     for(const p of this.links){
       this.beds[p.a].exits.push(p)
       if(p.b!==undefined)this.beds[p.b].exits.push(p)
+    }
+    // New coastline only appends dry cells. Carry every stored litre, heat
+    // and gate through the new adjacency graph, without advancing a minute.
+    if(previous){
+      for(const old of previous.wet){
+        const b=this.beds[old.id]
+        b.volume=old.volume;b.temperature=old.temperature;b.bottom=old.bottom
+        this.wet.add(b)
+      }
+      for(const [key,value] of previous.settings)this.settings.set(key,value)
+      this.sea=previous.sea;this.taken=previous.taken;this.supplied=previous.supplied;this.seeped=previous.seeped
     }
   }
 

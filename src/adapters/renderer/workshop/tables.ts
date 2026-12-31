@@ -5,7 +5,7 @@ import { tea } from './tea.ts'
 import { dango } from './dango.ts'
 import { garden } from './garden.ts'
 import type { WorkshopKit } from './baked.ts'
-import { beginWorkshopDrag } from './drag.ts'
+import { beginWorkshopDrag, dragHandle } from './drag.ts'
 
 export const cameras = {
   garden: { angle:55, width:3.18, height:1.92, look:.23 },
@@ -33,7 +33,7 @@ function animation(items:T.Group, cmd:string, state:State, old:State) {
   const frame = items.userData.animate as Motion|undefined
   if (!cmd || !frame) return
   const pours = /^pour[01]$/.test(cmd) ? state.tea.length-old.tea.length : 0
-  if (!pours && !/^(flip|back|fire|smell|grind|add[012]|makeHerb|seal|harvest|seed[01]|keep[01]|nextTrain)$/.test(cmd)) return
+  if (!pours && !/^(flip|flipPair|back|fire|firePair|smell|grind|fine|add[012]|makeHerb|seal|harvest|seed[0-3]|keep[0-3]|rotate[0-3]|nextTrain)$/.test(cmd)) return
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
     frame(1,cmd,old)
     return
@@ -124,6 +124,10 @@ export class WorkshopTables {
     lens.updateProjectionMatrix()
     lens.updateMatrixWorld()
     return lens
+  }
+
+  draggable(id:Station,cmd:string) {
+    return dragHandle(this.tables.get(id)!.state,cmd)
   }
 
   // 两个接口均使用整张画布的 NDC，直接复用最近一次取景（含侧栏偏移）。

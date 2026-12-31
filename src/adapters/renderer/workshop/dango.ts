@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import type { State } from '../../../domain/workshop.ts'
+import type { Skewer, State } from '../../../domain/workshop.ts'
 
 // DG-01 至 DG-06。局部 +X 朝签柄，+Z 朝玩家。展示面略朝上，让烤痕朝镜头。
 type Point = [number, number, number]
@@ -196,15 +196,11 @@ function brush(root: THREE.Group) {
   return { g, tip }
 }
 
-export function dango(s: State): THREE.Group {
-  const root = new THREE.Group()
-  root.name = 'dango'
-  const ember = grill(root)
-  const rest = node(root,[cx,restY,restZ],'__REST')
-  const grate = node(root,[cx,grillY,cz-.027],'__GRILL')
-  const roll = node(root,[cx,restY,restZ],'__ROLL')
-  const balls = action(node(roll,[0,0,0]),'fire',[cx,restY,restZ])
-  const handle = action(node(roll,[0,0,0]),'flip',[cx+.657,restY,restZ])
+function skewer(root:THREE.Group,s:Skewer,spare=false){
+  const y=restY+(spare?.11:0), z=spare?-.342:restZ
+  const roll=node(root,[cx,y,z],spare?'__SPARE':'__ROLL')
+  const balls=action(node(roll,[0,0,0]),spare?'swap':'fire',[cx,y,z])
+  const handle=action(node(roll,[0,0,0],spare?'__SPARE_HANDLE':''),spare?'swap':'flip',[cx+.657,y,z])
   const bamboo = lathe(handle,[[0,-.55],[.012,-.504],[.016,-.473],[.018,.454],[.022,.584],
     [.026,.664],[.025,.775],[.018,.786],[0,.786]],honey,.53)
   bamboo.rotation.z = -PI/2
@@ -221,16 +217,37 @@ export function dango(s: State): THREE.Group {
     const ball=add(balls,geo,[i*step,0,0],0xffffff,.56)
     ball.material.vertexColors=true
     paint(s.heat)
-    return {paint, glaze:glaze(balls,i*step,syrup[max(0,s.sauce)])}
+    const flavor=s.pattern?.[i+1] ?? s.sauce
+    const coat=glaze(balls,i*step,syrup[max(0,flavor)])
+    coat.visible=flavor>=0
+    return {paint,glaze:coat}
   })
-  for(let i=0;i<3;i++)sauce(root,i,s.sauce===i)
+  roll.rotation.x=s.face*PI
+  return {roll,rice}
+}
+
+export function dango(s: State): THREE.Group {
+  const root = new THREE.Group()
+  root.name = 'dango'
+  const ember = grill(root)
+  const rest = node(root,[cx,restY,restZ],'__REST')
+  const grate = node(root,[cx,grillY,s.spare?-.065:cz-.027],'__GRILL')
+  const {roll,rice}=skewer(root,s)
+  const rear=s.spare?skewer(root,s.spare,true):undefined
+  if(rear){
+    for(const side of [-1,1]){
+      board(root,[cx+side*.45,.32,-.342],[.064,.235,.078],0x645869,.012)
+      board(root,[cx+side*.45,.433,-.342],[.088,.017,.105],0xb77b49,.006)
+    }
+  }
+  for(let i=0;i<3;i++)sauce(root,i,s.pattern?.includes(i)??s.sauce===i)
   const {g:wand,tip}=brush(root)
-  // 拖动时只试刷碰到的丸子，松手后才由领域层记录整串用的酱。
+  // 拖动只预览刷到的几颗。松手时由领域层决定是整串刷还是逐颗刷。
   function preview(dip:number, touched:number) {
     tip.visible=dip>=0
     if(tip.visible) tip.material.color.setHex(syrup[dip])
     rice.forEach(({glaze},i)=>{
-      const id=touched & (1<<i) ? dip : s.sauce
+      const id=touched & (1<<i) ? dip : s.pattern?.[i] ?? s.sauce
       glaze.visible=id>=0
       if(glaze.visible) glaze.traverse(o=>{
         if (o instanceof THREE.Mesh) o.material.color.setHex(syrup[id])
@@ -242,7 +259,7 @@ export function dango(s: State): THREE.Group {
   let lastHeat=s.heat
   root.userData.animate=(progress: number, cmd: string, old: State)=>{
     const t = min(1,max(0,progress))
-    const fire = cmd==='fire', flip = cmd==='flip'
+    const fire = cmd==='fire'||cmd==='firePair', flip = cmd==='flip'||cmd==='flipPair'
     const lift = sin(PI*t)
     // 先抬过搁架两边的挡块，再平移到炉心。回来时倒过来走。
     const travel = fire ? min(t,1-t) : 0
@@ -251,10 +268,15 @@ export function dango(s: State): THREE.Group {
     roll.position.lerpVectors(rest.position,grate.position,under)
     roll.position.y += flip ? .056*lift : .064*clear
     roll.rotation.x = (flip ? lerp(old.face,s.face,smoothstep(t,0,1)) : s.face)*PI + under*(PI-display)
+    if(rear && s.spare && old.spare){
+      if(cmd==='firePair') rear.roll.position.y=restY+.11-.134*under
+      if(cmd==='flipPair') rear.roll.rotation.x=lerp(old.spare.face,s.spare.face,smoothstep(t,0,1))*PI
+    }
     ember.emissiveIntensity=.85+under*.8
     const heat = fire && t<.5 ? old.heat : s.heat
     if (lastHeat!==heat) {
       for(const ball of rice) ball.paint(heat)
+      if(rear && s.spare && old.spare) for(const ball of rear.rice) ball.paint(cmd==='firePair' && t<.5?old.spare.heat:s.spare.heat)
       lastHeat=heat
     }
   }

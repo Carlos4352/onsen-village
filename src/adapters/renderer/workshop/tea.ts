@@ -308,6 +308,14 @@ export function tea(s:State):THREE.Group {
   const pot=kettle(root), flow=teaArc(root), steam=vapor(root)
   pot.userData.action='spout'
   const liquids=[cup(root,0),cup(root,1)]
+  if(s.tools.includes('tray')){
+    const flavors=teaInfo(s).flavors
+    cupX.forEach((x,i)=>{
+      const rim=ring(root,[x,.013,cupZ],.173,.011,[0xd79936,0x6c9c53,0xbf573e][flavors[i]])
+      rim.name='__TRAY_'+i
+      rim.userData.passThrough=true
+    })
+  }
   const guides=cupX.map((x,i)=>{
     const guide=ring(root,[x,.164,cupZ],.153,.005,0xffc947)
     guide.name='__CATCH_'+i

@@ -378,15 +378,16 @@ export class CoastHud {
     const strata=this.get('.co-strata');
     strata.hidden=!field||!m?.inside||!m.remaining;
     if(m?.inside&&m.remaining){
-      const key=m.patches.map(s=>s.layers+(state.contact?.id===s.id?'*':'')).join('/');
+      const key=String(m.doubleBrush)+m.patches.map(s=>s.layers+(state.contact?.id===s.id?'*':'')).join('/');
       if(strata.dataset.progress!==key){
         strata.dataset.progress=key;
         strata.replaceChildren(...m.patches.map(s=>{
           const node=document.createElement('span');
-          node.dataset.left=String(s.layers);
+          const left=m.doubleBrush?Math.min(1,s.layers):s.layers;
+          node.dataset.left=String(left);
           if(state.contact?.id===s.id)node.className='active';
-          node.textContent=s.layers?String(s.layers):'✓';
-          node.title=s.label+' · 剩 '+s.layers+' 笔';return node;
+          node.textContent=left?String(left):'✓';
+          node.title=s.label+' · 剩 '+left+' 笔';return node;
         }));
       }
     }
@@ -438,7 +439,7 @@ export class CoastHud {
       this.get('.co-pool-temp').hidden=!warm;this.set('.co-pool-temp',warm);
       this.get('.co-meter span').style.width=p.volume/p.capacity*100+'%';
       this.get('.co-meter i').style.left=p.minimum/p.capacity*100+'%';
-      this.set('.co-depth','入浴需 '+p.minimum+' 升 · '+(m?m.temperature?m.temperature+' ℃':'空池':'水质 '+Math.floor(p.quality)));
+      this.set('.co-depth','入浴需 '+p.minimum+' 升 · '+(m?m.temperature?Number(m.temperature.toFixed(1))+' ℃':'空池':'水质 '+Math.floor(p.quality)));
       const line=this.get('.co-fouling');
       line.hidden=!m;
       if(m){

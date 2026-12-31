@@ -42,6 +42,7 @@ export function waypoint(v:CoastView,tool:CoastTool,at:Vec2,focus?:Tile,
     const nearby=untried.find(t=>v.grid.adjacent(t).some(q=>hot.some(h=>same(h,q))));
     return nearby?point(nearby,'热土邻格'):point(untried[0]??v.survey[0],'探泉区');
   }
+  if(tool==='dig'&&v.supply?.candidate)return point(v.grid.cells[v.supply.candidate.id].id,'泉脉露头 · 亲手开泉');
   if(tool==='bucket'){
     const aimed=hover&&v.pools.find(p=>p.shape.cells.some(t=>same(t,hover)));
     if(!v.bucket){

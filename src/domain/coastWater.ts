@@ -25,7 +25,7 @@ const drawable=(amount:number,capacity:number,reserve:number)=>reserve>=capacity
 
 export interface CoastBath extends BathState {temperatureC?:number}
 
-function deposit(bath:CoastBath,liters:number,quality:number,temperatureC?:number) {
+export function deposit(bath:CoastBath,liters:number,quality:number,temperatureC?:number) {
   const moved=accepted(liters,bath.capacityL,bath.volumeL);
   if(moved>0) {
     if(temperatureC!==undefined)
@@ -123,6 +123,7 @@ type Basin={source:boolean;volume?:number;minimum?:number;busy?:boolean;temperat
   maintenance?:{fillError?:string};shape:{cells:readonly Tile[]}};
 type BucketView<P extends Basin=Basin>={
   source?:Tile;
+  supply?:{active:boolean;wells:readonly {id:number;reserve:number;temperature:number;type?:string}[];portion:number;migration?:number};
   field?:unknown;
   waterway?:WaterView;
   bucket:number;
@@ -131,11 +132,13 @@ type BucketView<P extends Basin=Basin>={
 };
 function operationAt<P extends Basin>(v:BucketView<P>,t:Tile) {
   const pool=v.pools.find(p=>p.shape.cells.some(c=>same(c,t)));
-  const well=!!pool?.source||!!v.source&&same(v.source,t);
-  const cell=!pool&&(!well||v.field)?v.waterway?.cells.find(c=>c.id===t.i):undefined;
-  const available=v.field&&pool?.source?Math.max(0,(pool.volume??0)-(pool.busy?pool.minimum??0:0)):undefined;
-  const intent=bucketOperation(v.bucket,v.bucketCapacity,v.field?!!cell||!!available:well||!!cell,!!pool);
-  return {pool,cell,intent,available,reason:intent==='pour'?pool?.maintenance?.fillError:undefined};
+  const active=v.supply?.active;
+  const tap=active?v.supply!.wells.find(w=>w.id===t.i||pool?.shape.cells.some(c=>c.i===w.id)):undefined;
+  const well=active?!!tap:!!pool?.source||!!v.source&&same(v.source,t);
+  const cell=!active&&!pool&&(!well||v.field)?v.waterway?.cells.find(c=>c.id===t.i):undefined;
+  const available=!active&&v.field&&pool?.source?Math.max(0,(pool.volume??0)-(pool.busy?pool.minimum??0:0)):undefined;
+  const intent=bucketOperation(v.bucket,v.bucketCapacity,!active&&v.field?!!cell||!!available:well||!!cell,!!pool);
+  return {pool,cell,tap,intent,available,reason:intent==='pour'?pool?.maintenance?.fillError:undefined};
 }
 export function bucketIntent(v:BucketView,t:Tile) {
   const op=operationAt(v,t);
@@ -146,13 +149,16 @@ export function bucketIntent(v:BucketView,t:Tile) {
  * by the session. A quote of zero means full, or waiting for the well. */
 type MeasuredBasin=Basin & {capacity:number;volume:number;minimum:number};
 export function bucketPreview(v:BucketView<MeasuredBasin> & {reserve:number},t:Tile) {
-  const {pool:p,cell,intent,reason,available}=operationAt(v,t);
+  const {pool:p,cell,tap,intent,reason,available}=operationAt(v,t);
   if(reason)return;
+  const limit=v.supply?.portion||v.bucketCapacity;
+  if(intent==='fill'&&tap)return {intent,liters:Math.min(limit,v.bucketCapacity-v.bucket,
+    tap.reserve+(tap.type==='mist'?v.supply?.migration??0:0)),temperatureC:tap.temperature};
   if(intent==='fill'&&available!==undefined)
     return {intent,liters:Math.min(v.bucketCapacity-v.bucket,available),temperatureC:p?.temperatureC};
   if(intent==='fill')return {intent,liters:cell?Math.min(v.bucketCapacity-v.bucket,cell.liters):drawable(v.bucket,v.bucketCapacity,v.reserve),...(cell?{temperatureC:cell.temperatureC}:{})};
   if(intent==='pour'&&p){
-    const liters=accepted(v.bucket,p.capacity,p.volume);
+    const liters=accepted(Math.min(v.bucket,limit),p.capacity,p.volume);
     return {intent,liters,left:v.bucket-liters,short:Math.max(0,p.minimum-p.volume-liters)};
   }
 }

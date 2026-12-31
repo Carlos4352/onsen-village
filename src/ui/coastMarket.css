@@ -1,0 +1,19 @@
+.mk-page{display:grid;gap:12px;min-width:0}
+.mk-page .wu-card,.mk-page .wu-grid>.wu-card{min-width:0}
+.mk-page .wu-grid+.wu-card{margin-top:0}
+.mk-page .wu-grid>.wu-card>:last-child{align-self:stretch}
+.mk-page .wu-row{margin-top:8px}
+.mk-page .wu-grid>.wu-card small+.wu-row:last-child{padding-top:10px}
+.mk-page h4{font-size:15px;color:var(--cedar);margin:5px 0 0}
+.mk-page .mk-rule,.mk-page .mk-shelf{border-top:1px solid var(--edge);padding-top:11px;margin-top:12px}
+.mk-page .mk-rule>.wu-row+.wu-row{margin-top:6px}
+.mk-page .mk-shelf,.mk-page .mk-trails li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.mk-page .mk-shelf .wu-row{margin-top:0}
+.mk-page .mk-age{height:5px;background:#e7e1c9;border-radius:6px;overflow:hidden;margin:10px 0}
+.mk-page .mk-age i{display:block;height:100%;background:#56876b}
+.mk-page .mk-trails{display:grid;gap:6px;max-height:160px;overflow:auto;font-size:13px;padding:8px 4px 0}
+.mk-page .mk-trails small{overflow-wrap:anywhere}
+.co-game .wu-book .mk-page button{white-space:normal;overflow-wrap:anywhere}
+.mk-page small{display:block;line-height:1.6}
+.mk-page .wu-pair small{display:inline}
+@media(max-width:750px){.mk-page .wu-grid{gap:8px}.mk-page .wu-card{padding:12px}}

@@ -13,6 +13,11 @@ export interface BathConditions {
   access?:BathAccess;
   actual:number;
   reserved:number;
+  temperature?:number;
+  doubleBrush?:boolean;
+  longBrush?:boolean;
+  inbound?:boolean;
+  pumping?:boolean;
 }
 
 /** The drain never changes dirt. A completed patch removes exactly its
@@ -41,9 +46,9 @@ export class BathCare {
     if(!this.inletOpen)return '先结束检修，关栓开进水';
     if(this.red(c.actual)||this.unwashed)return '红牌未解除，请排空后下池刷洗';
     if(!c.access)return '需要可下池的木梯或石阶';
-    if(bath.volumeL<c.minimum)return '还差 '+(c.minimum-bath.volumeL)+' 升，按 3 提水';
-    const t=this.rules.springTemperatureC;
-    if(t<this.rules.minTemperatureC||t>this.rules.maxTemperatureC)return '水温需在 '+this.rules.minTemperatureC+'–'+this.rules.maxTemperatureC+' ℃';
+    if(bath.volumeL<c.minimum)return '还差 '+Math.ceil(c.minimum-bath.volumeL)+' 升，'+(c.pumping?'管道补水中':'按 3 提水');
+    const t=c.temperature??this.rules.springTemperatureC;
+    if(t<this.rules.minTemperatureC-1e-9||t>this.rules.maxTemperatureC+1e-9)return '水温需在 '+this.rules.minTemperatureC+'–'+this.rules.maxTemperatureC+' ℃';
     if(!c.route)return '请从站台铺路到本池梯口';
   }
   view(bath:BathState,c:BathConditions){
@@ -58,10 +63,13 @@ export class BathCare {
     return {
       stage:this.stage,round:this.round,plate,actual:c.actual,reserved:c.reserved,
       stopDirt:this.rules.stopDirt,full:c.reserved>=this.rules.stopDirt,
-      temperature:bath.volumeL?this.rules.springTemperatureC:undefined,
+      temperature:bath.volumeL?c.temperature??this.rules.springTemperatureC:undefined,
       drainOpen:this.drainOpen,inletOpen:this.inletOpen,inside:this.inside,
-      fillError:this.fillError,patches:this.stains,remaining:this.stains.filter(p=>p.layers>0).length,
-      foot:c.access?.foot,floor:this.inside?c.access?.floor:undefined,next,alternative,reason:next==='scrub'?undefined:this.check(next,bath,c),
+      fillError:this.fillError??(c.inbound?'有灵客已动身或在浴，不能补水':undefined),
+      patches:this.stains,remaining:this.stains.filter(p=>p.layers>0).length,
+      doubleBrush:!!c.doubleBrush,foot:c.access?.foot,
+      floor:this.inside&&c.access?c.longBrush?{...c.access.floor,reach:2.2}:c.access.floor:undefined,
+      next,alternative,reason:next==='scrub'?undefined:this.check(next,bath,c),
     } as const;
   }
   check(op:CareOp|undefined,b:BathState,c:BathConditions,patch?:number):string|undefined {
@@ -119,7 +127,7 @@ export class BathCare {
         this.stage='filling';this.stains=[];this.load=0;
         return ok('排栓已关、进水已开 · 按 3 提水，达线后用 8 翻牌');
       case 'scrub':{
-        this.stains=this.stains.map(s=>s.id===patch?{...s,layers:s.layers-1}:s);
+        this.stains=this.stains.map(s=>s.id===patch?{...s,layers:c.doubleBrush?0:s.layers-1}:s);
         const spot=this.stains.find(s=>s.id===patch)!;
         if(spot.layers)return ok(spot.label+' · 还要刷 '+spot.layers+' 笔');
         const left=this.stains.filter(s=>s.layers>0);
