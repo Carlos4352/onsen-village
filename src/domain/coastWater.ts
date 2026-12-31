@@ -67,6 +67,10 @@ export class CoastWater {
     this.drawn+=flowLPerTick;
     return flowLPerTick-(bath?deposit(bath,flowLPerTick,this.quality,temperatureC):0);
   }
+  /** Lining a wet pit retains its standing water without producing a tick. */
+  retain(bath:CoastBath,water:{liters:number;temperatureC:number}){
+    deposit(bath,water.liters,this.quality,water.temperatureC);
+  }
   drain(liters:number){this.wastewater+=liters;}
   get carried(){return this.bucket;}
   get space(){return this.capacity-this.bucket;}

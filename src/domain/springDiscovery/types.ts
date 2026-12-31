@@ -55,6 +55,8 @@ export interface SpringSite {
   readonly manualDrainage?:boolean;
   /** 经营局有已砌的泉池和远池。可沿通路绕到深层入口。 */
   readonly settlement?:boolean;
+  /** 经营局优先选在岩床揭完后仍有可接梯干岸的泉盖。 */
+  readonly canHost?:(id:number,bed:readonly number[])=>boolean;
   readonly heightM?:(id:number)=>number;
   readonly blocked?:(id:number)=>boolean;
   /** 生成深层岩床时，绕开玩家已经挖出的沟。 */

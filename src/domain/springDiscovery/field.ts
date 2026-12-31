@@ -4,6 +4,7 @@ import type {Vec2} from '../types';
 import {soilClues} from './clues';
 import {SpringDiscovery} from './index';
 import {deepDeposit} from './deep';
+import {makePuzzle} from './puzzle';
 import type {SpringAction,SpringResult,SpringSite,SpringView} from './types';
 export type {Cap,RockView,SpringAction,SpringResult,SpringSite,SpringView} from './types';
 
@@ -36,7 +37,7 @@ const lockRange=1.8;
 export class SpringField {
   readonly #shallow:SpringDiscovery;
   readonly #site:SpringSite;
-  #buried?:{game:SpringDiscovery;entry:number;ids:readonly number[];canProbe:(position:Vec2)=>boolean};
+  #buried?:{game:SpringDiscovery;entry:number;source:number;ids:readonly number[];canProbe:(position:Vec2)=>boolean};
   #probed=false;
   #researched=false;
 
@@ -50,7 +51,7 @@ export class SpringField {
       canCross:(a,b)=>canCross(relief,grid.cells[a].id,grid.cells[b].id),
       ...site,
     };
-    this.#shallow=new SpringDiscovery(grid,this.#site,undefined,soilClues);
+    this.#shallow=new SpringDiscovery(grid,this.#site,makePuzzle(grid,site.canHost),soilClues);
   }
 
   /** 只用来裁决铲子落点，寻龙尺定位之前不查询深层矿床。 */
@@ -62,7 +63,9 @@ export class SpringField {
    * ordinary work for a hidden reason, and never move a located deposit. */
   refreshSite(){
     if(!this.#researched||this.#probed)return;
-    if(this.#buried&&!this.#buried.ids.some(i=>this.#site.blocked?.(i)||this.#site.excavated?.(i)))return;
+    const bed=this.#buried;
+    if(bed&&!bed.ids.some(i=>this.#site.blocked?.(i)||this.#site.excavated?.(i))&&
+        this.#site.canHost?.(bed.source,bed.ids)!==false)return;
     this.locate(this.#shallow.snapshot());
   }
 
@@ -70,7 +73,7 @@ export class SpringField {
     const found=deepDeposit(this.grid,this.#site,shallow);
     if(!found){this.#buried=undefined;return;}
     const {puzzle,site,canProbe}=found;
-    this.#buried={game:new SpringDiscovery(this.grid,site,puzzle,soilClues),entry:puzzle.hotStone,ids:puzzle.ids,canProbe};
+    this.#buried={game:new SpringDiscovery(this.grid,site,puzzle,soilClues),entry:puzzle.hotStone,source:puzzle.source,ids:puzzle.ids,canProbe};
   }
 
   snapshot():FieldView {

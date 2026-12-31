@@ -46,7 +46,7 @@ export class CoastSurvey {
       // Deep soil takes two strokes at the rod mark. Once the layer is
       // exposed, one lateral cut uncovers a neighbouring slab. Open vents
       // sit at the half-metre bath floor, still shallow enough to walk on.
-      const target=opened?.5:this.view.partial===t.i?.25:active.depthM;
+      const target=opened ? .5 : this.view.partial===t.i ? .25 : active.depthM;
       while(this.land.heightAt(t)!>-target+1e-9){
         const dug=this.land.dig(t,target+this.land.heightAt(t)!);
         if(!dug.ok)throw Error('探泉层深度超过地形范围');
