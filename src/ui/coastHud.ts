@@ -24,6 +24,8 @@ const labels:Record<CoastTool,[string,string]>={
   erase:['拆填','点一下拆路、移除装饰或回填 · 拆池需再点确认'],
   entry:['梯位','点池内靠岸的一侧 · 重复点切石阶、恢复自动'],
   lamp:['建造','选择庭院装饰 · Q 旋转 · 点空地放置'],
+  bridge:['木桥','点一格放桥，俯视拖动铺一段 · Shift + F 拆一格'],
+  gate:['水闸','对准沟边装闸，再点调开度 · Shift + F 拆闸'],
   brush:['刷洗','灵客出浴后点池子清理'],
 };
 type Pool=CoastView['pools'][number];
@@ -92,7 +94,7 @@ export class CoastHud {
     const care=preview==='heights';
     this.root=root;
     const buttons=tools.map((tool,i)=>'<button data-tool="'+tool+'" aria-label="'+labels[tool][0]+'" title="'+labels[tool][1]+'"><kbd>'+
-      (i+1)+'</kbd>'+icon(tool)+'<span>'+labels[tool][0]+'</span></button>').join('');
+      (tool==='bridge'?'J':tool==='gate'?'K':i+1)+'</kbd>'+icon(tool)+'<span>'+labels[tool][0]+'</span></button>').join('');
     root.innerHTML=`
       <div class="co-markers"></div><div class="co-speech"></div>
       <header class="co-brand"><span>${icon('steam')}</span><div><b>海雾汤庭</b><small>温 泉 乡　 /　潮 见 岛</small></div></header>
@@ -453,7 +455,7 @@ export class CoastHud {
     const tip=field&&p&&m&&v.maintenance&&!walking?careTip(p,v.maintenance,tool,state.contact,state.reachError):undefined;
     if(tip)detail=tip.hint;
     if(walking)detail='正在绕行走近 · E、WASD 或转头取消';
-    const verbs={dig:'挖掘',brush:'清理',build:'砌池',bucket:quote?.liters?quote.intent==='fill'?'打水':'倒水':'',
+    const verbs={bridge:'搭桥',gate:'装闸或调节',dig:'挖掘',brush:'清理',build:'砌池',bucket:quote?.liters?quote.intent==='fill'?'打水':'倒水':'',
       road:'铺路',entry:'调整梯位',erase:hoverPool?'拆池':'拆填',lamp:placing?moving?'确认移动':'放置':garden==='select'&&prop?'选取':''};
     const tips=[];
     if(tip){
@@ -464,7 +466,7 @@ export class CoastHud {
     this.set('.co-action',tips.join('　'));
     this.set('.co-hint',detail);
     for(const btn of this.toolbar){
-      btn.hidden=!field&&!!mapRestriction(btn.dataset.tool as CoastTool,this.root.dataset.preview==='terrain');
+      btn.hidden=(btn.dataset.tool==='bridge'||btn.dataset.tool==='gate')&&!v.waterway||!field&&!!mapRestriction(btn.dataset.tool as CoastTool,this.root.dataset.preview==='terrain');
       if(btn.dataset.tool==='entry')btn.title=field?labels.entry[1]:'点池内靠岸的一侧固定或移动入口，保留原样式';
       btn.setAttribute('aria-pressed',String(!moving&&garden!=='idle'&&tool===btn.dataset.tool));
     }

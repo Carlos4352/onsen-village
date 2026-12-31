@@ -5,7 +5,8 @@ import {block,Clay,density,stride} from './soilClay';
 import {cellBounds,extent,SoilLayers,SoilMarks} from './soilClues';
 
 const minimum=16;
-const bedKey=(v:FieldView)=>v.deep?'deep/'+v.deep.hotStone:'shallow/'+v.shallow.hotStone;
+type SoilView={shallow:Pick<FieldView['shallow'],'hotStone'|'rocks'|'stage'|'frontier'>;deep?:FieldView['deep']};
+const bedKey=(v:SoilView)=>v.deep?'deep/'+v.deep.hotStone:'shallow/'+v.shallow.hotStone;
 const signature=(r:RockView)=>[r.id,+r.warm,+r.vent,+r.broken,r.edges.join('.'),r.grooves.join('.')].join('/');
 const wrap=(i:number,n:number)=>((i%n)+n)%n;
 
@@ -78,7 +79,7 @@ class SoilAtlas {
         }
         if(stone){
           // 冷灰页岩与暖褐碎屑的色相独立于其明度，细粒随周围土色过渡。
-          const cool=pigment[i]<128,grey=84+(pigment[i]&127)+t*.21;
+          const cool=pigment[i]<128,grey=96+(pigment[i]&127)+t*.21;
           r+=(grey+(cool?-5:6)-r)*stone;
           g+=(grey+(cool?-1:-4)-g)*stone;
           b+=(grey+(cool?1:-19)-b)*stone;
@@ -160,7 +161,7 @@ export class SpringSoil {
   private last='';
   constructor(private readonly grid:IslandGrid,private readonly seed:number){}
 
-  private sheet(view:FieldView,{columns,rows}={columns:minimum,rows:minimum}){
+  private sheet(view:SoilView,{columns,rows}={columns:minimum,rows:minimum}){
     const active=view.deep??view.shallow;
     const origin=bedKey(view);
     let atlas=this.atlas;
@@ -191,14 +192,25 @@ export class SpringSoil {
     }
   }
 
-  update(view:FieldView):T.MeshStandardMaterial|undefined{
+  /** 经营版延用九格探泉区。只有真实挖开的坑底才会改变材质。 */
+  survey(area:readonly {i:number}[],holes:readonly {i:number;hot:boolean;rumbling:boolean}[]){
+    const ids=new Set(area.map(t=>t.i)),dug=new Set(holes.map(t=>t.i));
+    const rocks=holes.filter(t=>ids.has(t.i)).map(t=>({
+      id:t.i,warm:t.hot||t.rumbling,vent:false,broken:false,grooves:[],
+      edges:this.grid.adjacent(this.grid.cells[t.i].id).map(n=>n.i).filter(id=>ids.has(id)&&!dug.has(id))
+    }));
+    return this.update({shallow:{hotStone:area[0].i,stage:'dig',rocks,frontier:[...ids].filter(i=>!dug.has(i))}});
+  }
+
+  update(view:SoilView):T.MeshStandardMaterial|undefined{
     const active=view.deep??view.shallow;
     if(active.stage==='flowing'||!active.rocks.length)return;
     const origin=bedKey(view);
     const rocks=[...active.rocks].sort((a,b)=>a.id-b.id);
     const key=rocks.map(signature).join('|');
     if(this.atlas&&this.origin===origin&&this.last===key)return this.atlas.material;
-    const marks=rocks.map(r=>new SoilMarks(this.grid.cells[r.id],r,this.seed));
+    const bed=new Set([...rocks.map(r=>r.id),...active.frontier]);
+    const marks=rocks.map(r=>new SoilMarks(this.grid.cells[r.id],r,this.seed,bed));
     // 两个轴分别容下全部公开图块，才可循环寻址。狭长地形只扩展不足的那一轴。
     const atlas=this.sheet(view,extent(marks));
     atlas.bake(marks);

@@ -1,0 +1,79 @@
+import {bridgePlan,bridgePlace,bridgeRemove,type BridgeSite,type BridgePlan} from './tileBridge'
+import {err,ok,type Tile} from './types'
+import type {IslandGrid} from './quadGrid'
+import {Watercourse,type Inlet} from './watercourse'
+
+export interface WorkOrder {
+  readonly tool:'gate'|'bridge'
+  readonly tile:Tile
+  readonly edge?:string
+  readonly span?:readonly number[]
+  readonly remove?:true
+}
+
+export function bridgeCrossing(plan:BridgePlan|undefined,a:Tile,b:Tile){
+  if(!plan?.tiles.length)return true
+  for(const t of plan.tiles){
+    if(t.kind!=='span'||t.id!==a.i&&t.id!==b.i)continue
+    if(!t.walkable||!t.links.includes(t.id===a.i?b.i:a.i))return false
+  }
+  return true
+}
+
+/** No water or path state is saved separately. Replay recomputes both from
+ * the terrain, placed bridge parcels and gate operations in the journal. */
+export class IslandWorks {
+  readonly water:Watercourse
+  private plan:BridgePlan
+  private readonly sites:BridgeSite[]=[]
+  private readonly site=(id:number)=>this.sites[id]
+  get bridges(){return this.plan}
+  constructor(private readonly grid:IslandGrid,private readonly elevations:readonly number[],
+    private readonly ramps:readonly unknown[]){
+    this.water=new Watercourse(grid,elevations)
+    this.plan=bridgePlan(grid,[],this.site)
+    this.terrain([],[])
+  }
+
+  terrain(holes:readonly {i:number;height:number}[],sources:readonly Inlet[],obstacles:readonly number[]=[],roads:readonly number[]=[]){
+    const blocked=new Set([this.grid.station.i,...obstacles])
+    const gaps=new Set(holes.map(h=>h.i)),paths=new Set(roads)
+    for(const {id:{i}} of this.grid.cells){
+      if(this.ramps[i])blocked.add(i)
+      const y=this.elevations[i]??0
+      this.sites[i]=blocked.has(i)||sources.some(s=>s.id===i)?
+        {kind:'blocked',y,reason:'请绕开泉眼、坡口、站台、汤池和摆设'}:
+        {kind:gaps.has(i)?'gap':'land',y,road:paths.has(i)}
+    }
+    this.plan=bridgePlan(this.grid,this.plan.ids,this.site)
+    this.water.terrain(holes,sources,blocked)
+  }
+
+  preview(span:readonly number[]){
+    return bridgePlace(this.grid,this.plan.ids,span,this.site)
+  }
+
+  act(order:WorkOrder,preview=false){
+    const {tile,remove,edge,span,tool}=order
+    if(!tile||!this.grid.contains(tile)||remove!==undefined&&remove!==true)return err('施工位置无效')
+    if(tool==='gate'){
+      const found=this.water.snapshot().edges.find(e=>e.key===edge)
+      if(!found||found.a!==tile.i&&found.b!==tile.i||span!==undefined)
+        return err('先挖通相邻两格或挖到海岸，再对准沟边')
+      return this.water.gate(found.key,remove,preview)
+    }
+    if(tool!=='bridge'||edge!==undefined||span!==undefined&&(!Array.isArray(span)||!span.length||
+      span.length>this.grid.cells.length||!span.includes(tile.i)||remove))return err('桥的范围无效')
+    if(span){
+      const selected=new Set(span),seen=new Set([tile.i])
+      for(const i of seen)for(const next of this.grid.adjacent(this.grid.cells[i].id))
+        if(selected.has(next.i))seen.add(next.i)
+      if(seen.size!==selected.size)return err('桥面要沿着共边连续铺设')
+    }
+    const next=remove?bridgeRemove(this.grid,this.plan.ids,tile.i,this.site):this.preview(span??[tile.i])
+    if(!next.ok)return err(next.message)
+    if(!remove&&next.ids.length===this.plan.ids.length)return err('这里已有木桥，可从桥头接着铺')
+    if(!preview)this.plan=next
+    return ok(next.message)
+  }
+}

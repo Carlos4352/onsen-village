@@ -94,7 +94,7 @@ export async function startSpring(root:HTMLElement){
   }
   let pending:Generator<void>|undefined
   function refresh(){
-    renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey))
+    renderer.prepareGround(game.view,game.clearance(),soil.update(game.survey),game.minerals)
     pending=soil.prepare(game.survey)
     scenery.update(game.survey)
     hud.refresh(game)

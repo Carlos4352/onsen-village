@@ -1,0 +1,141 @@
+import {describe,it,expect} from 'vitest'
+import {terraceConfig} from '../src/content/load'
+import {coastGrid} from '../src/domain/dualIsland'
+import {islandRelief} from '../src/domain/coastElevation'
+import {Watercourse,type WaterView} from '../src/domain/watercourse'
+import {gateAt,passageKey} from '../src/domain/sluice'
+import {bridgeCrossing,IslandWorks} from '../src/domain/islandWorks'
+
+function example(seed=1){
+  const grid=coastGrid(seed,terraceConfig.coast.grid)
+  const {elevations,ramps}=islandRelief(grid)
+  const start=grid.survey[0]
+  const allowed=({i}:{i:number})=>!elevations[i]&&!ramps[i]&&i!==grid.station.i
+  const channel=grid.cells.filter(q=>q.fan!.boundary&&allowed(q.id)).map(q=>grid.stroke(start,q.id,allowed))
+    .filter(path=>path.length>2).sort((a,b)=>a.length-b.length)[0].map(t=>t.i)
+  const holes=channel.map(i=>({i,height:-.25}))
+  const source={id:start.i,flowLPerTick:32,temperatureC:41}
+  const water=new Watercourse(grid,elevations)
+  const mouth=channel.at(-1)!
+  const site=new IslandWorks(grid,elevations,ramps)
+  return {grid,channel,source,mouth,holes,water,site}
+}
+function balance(v:WaterView){
+  expect(v.supplied).toBeCloseTo(v.stored+v.seeped+v.taken+v.sea,6)
+  expect(v.cells.every(c=>c.liters>=0&&Number.isFinite(c.levelY))).toBe(true)
+}
+function step(w:Watercourse,n=1){
+  for(let i=0;i<n;i++)w.step()
+  const v=w.snapshot()
+  balance(v)
+  return v
+}
+
+describe('shared-edge spring water',()=>{
+  it.each([1,7,42,183,274])('drains an excavated route to the actual sea with a persistent reserve on island %i',seed=>{
+    const {water:w,holes,source,channel}=example(seed)
+    w.terrain(holes,[source])
+    const v=step(w,420)
+    expect(v.connected).toEqual([source.id])
+    expect(v.sea).toBeGreaterThan(0)
+    expect(v.cells.map(c=>c.id).sort()).toEqual([...channel].sort())
+    expect(v.alert).toBe('none')
+    expect(v.outflow).toBeCloseTo(32,1)
+    expect(v.currents.some(c=>c.to===undefined)).toBe(true)
+    w.terrain(holes,[{...source,flowLPerTick:0}])
+    const left=step(w,1600)
+    expect(left.stored).toBeGreaterThan(1)
+    expect(left.cells.find(c=>c.id===source.id)!.liters).toBeGreaterThan(0)
+    expect(left.outflow).toBeLessThan(.01)
+    expect(left.cells.every(c=>c.temperatureC===41)).toBe(true)
+  })
+  it('fills a pit before spilling, spreads one front, then recedes without changing the terrain',()=>{
+    const {water:w,holes,source,grid}=example()
+    w.terrain(holes.slice(0,1),[source])
+    const first=step(w)
+    expect(first.stored).toBe(32)
+    expect(first.flooded).toEqual([])
+    expect(first.cells).toHaveLength(1)
+    const range=Math.floor(first.cells[0].capacity/32)
+    const full=step(w,range-1)
+    expect(full.alert).toBe('rising')
+    const flood=step(w,90)
+    expect(flood.connected).toEqual([])
+    expect(flood.sea).toBe(0)
+    expect(flood.alert).toBe('flood')
+    expect(flood.flooded.length).toBeGreaterThan(3)
+    expect(flood.currents.some(c=>c.to!==undefined)).toBe(true)
+    const spot=flood.cells.find(c=>!c.capacity)!
+    expect(w.take(spot.id,5)?.temperatureC).toBe(41)
+    const saved=flood.stored
+    w.terrain(holes,[source])
+    expect(w.snapshot().stored).toBeGreaterThanOrEqual(saved-5-.00001)
+    expect(step(w,720).flooded).toEqual([])
+    expect(grid.survey[0].i).toBe(source.id)
+  })
+  it('snaps both sides to the same shared gate and closes a complete sea mouth',()=>{
+    const {water:w,holes,source,mouth,channel,grid}=example()
+    w.terrain(holes,[source])
+    const {edges}=step(w,440)
+    const [a,b]=channel
+    const side=(i:number,j:number)=>grid.cells[i].sides.findIndex(t=>t?.i===j)
+    for(const [i,j] of [[a,b],[b,a]]){
+      const k=side(i,j)
+      for(const n of [k,(k+1)%grid.cells[i].sides.length].filter(n=>grid.cells[i].sides[n]?.i===j))
+        expect(gateAt(grid,edges,i,n)?.key).toBe(passageKey(a,b))
+    }
+    const sea=edges.find(e=>e.a===mouth&&e.b===undefined)!
+    expect(sea.points).toHaveLength(3)
+    expect(w.gate('not-an-edge').ok).toBe(false)
+    expect(w.gate(sea.key,false,true).ok).toBe(true)
+    expect(w.snapshot().edges.every(e=>!e.setting)).toBe(true)
+    w.gate(sea.key)
+    const half=step(w,50)
+    expect(half.outflow).toBeCloseTo(11)
+    w.gate(sea.key)
+    expect(step(w).outflow).toBeGreaterThan(11)
+    w.gate(sea.key)
+    const shut=step(w,240)
+    expect(shut.outflow).toBe(0)
+    expect(shut.alert).toBe('flood')
+    expect(shut.connected).toEqual([])
+    expect(w.gate(sea.key,true).ok).toBe(true)
+    expect(step(w,720).alert).toBe('none')
+    w.gate(passageKey(a,b))
+    w.terrain(holes.slice(1),[])
+    expect(w.snapshot().edges.every(e=>!e.setting)).toBe(true)
+    balance(w.snapshot())
+  })
+  it('counts displaced water, scoops partial buckets and conserves heat when the two springs meet',()=>{
+    const {water:w,holes,source,channel:[a,b]}=example()
+    w.terrain(holes.slice(0,2),[source,{...source,id:b,flowLPerTick:18,temperatureC:47}])
+    const v=step(w,5)
+    expect(v.cells.reduce((n,c)=>n+c.liters*c.temperatureC,0)).toBeCloseTo(5*(32*41+18*47),6)
+    const fill=w.take(b,9999)!
+    expect(fill.liters).toBeGreaterThan(0)
+    expect(w.take(b,1)).toBeUndefined()
+    expect(w.take(b,NaN)).toBeUndefined()
+    expect(w.pour(a,fill.liters,fill.temperatureC)).toBe(true)
+    w.terrain(holes.slice(1,2),[])
+    expect(w.snapshot().stored).toBeCloseTo(v.stored,7)
+    balance(w.snapshot())
+    expect(step(w,80).cells[0].temperatureC).toBeCloseTo((32*41+18*47)/50)
+  })
+  it('rebuilds bridge ends after digging/filling, rejects disjoint strokes and forbids stepping through a rail',()=>{
+    const {site,grid,channel,holes}=example()
+    const [a,b,c]=channel.slice(0,3)
+    site.terrain(holes.slice(1,2),[])
+    const tile=grid.cells[a].id
+    expect(site.act({tool:'bridge',tile,span:[a,c]}).ok).toBe(false)
+    expect(site.act({tool:'bridge',tile,span:[a,b,c]}).ok).toBe(true)
+    expect(site.bridges.complete).toBe(true)
+    expect(bridgeCrossing(site.bridges,tile,grid.cells[b].id)).toBe(true)
+    const side=grid.adjacent(grid.cells[b].id).find(t=>t.i!==a&&t.i!==c)!
+    expect(bridgeCrossing(site.bridges,side,grid.cells[b].id)).toBe(false)
+    site.terrain([],[])
+    expect(site.bridges.tiles.every(t=>t.kind==='end')).toBe(true)
+    site.terrain(holes.slice(1,2),[])
+    site.act({tool:'bridge',tile,remove:true})
+    expect(site.bridges.complete).toBe(false)
+  })
+})

@@ -83,7 +83,7 @@ export class SoilMarks {
   private readonly coreBounds:SoilBounds;
   private readonly diagonals:SoilBounds;
   private readonly bands:{key:string;bounds:SoilBounds}[]=[];
-  constructor(q:GridCell,r:RockView,seed:number){
+  constructor(q:GridCell,r:RockView,seed:number,bed?:ReadonlySet<number>){
     const {center,points}=q;
     const to=(id:number)=>crossing(q,q.sides.findIndex(t=>t?.i===id));
     const ends=r.grooves.map(to);
@@ -96,6 +96,24 @@ export class SoilMarks {
       this.bands.push({key:'/'+r.id+'>'+id,bounds:boundsOf(chips)});
       this.chips.push(...chips);
     }
+    // 外缘只有一段断续的浅色矿屑。沿真实弧角向内退，不画完整的格线。
+    if(bed)q.sides.forEach((other,i)=>{
+      if(other&&bed.has(other.i))return;
+      const rng=sequence(r.id,i,seed^0x7d31),chips:Chip[]=[];
+      const a=points[i],b=points[(i+1)%points.length];
+      const count=Math.ceil(gap(a,b)*24);
+      const pause=.23+rng()*.54;
+      for(let n=0;n<count;n++){
+        const t=(n+rng())/count;
+        if(Math.abs(t-pause)<.085||rng()<.15)continue;
+        const edge=along(a,b,t),p=along(edge,center,Math.min(.42,(.095+rng()*.082)/gap(edge,center)));
+        chips.push(chip(p.x,p.z,.03+.035*rng(),rng,true));
+      }
+      if(chips.length){
+        this.bands.push({key:'/rim'+r.id+'-'+i,bounds:boundsOf(chips)});
+        this.chips.push(...chips);
+      }
+    });
     this.core=r.warm||r.grooves.length||r.vent?[r.id,+r.warm,+r.vent,+r.broken,...r.grooves].join('.'):'';
     if(r.warm){
       const span=Math.sqrt(q.area);
